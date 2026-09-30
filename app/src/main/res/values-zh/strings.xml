@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simplified Chinese localization. Keys must mirror values/strings.xml. -->
+<resources>
+    <string name="app_name">Spark ORG</string>
+
+    <string name="navigation_drawer_open">打开侧边栏</string>
+    <string name="navigation_drawer_close">关闭侧边栏</string>
+    <string name="nav_header_title">Spark ORG</string>
+    <string name="nav_header_subtitle">info@appdevforall.org</string>
+    <string name="nav_header_desc">侧边栏头部</string>
+
+    <string name="action_settings">设置</string>
+    <string name="menu_home">主页</string>
+    <string name="menu_settings">设置</string>
+    <string name="menu_gallery">相册</string>
+    <string name="menu_slideshow">幻灯片</string>
+
+    <string name="settings_use_github_target_title">使用 GitHub 备用页</string>
+    <string name="settings_use_github_target_summary">开启后，主页按钮将跳转到 GitHub 备用页；关闭则跳转到官方站点。</string>
+
+    <string name="settings_language_title">语言</string>
+    <string name="settings_language_follow_system">跟随系统</string>
+    <string name="settings_language_en">English</string>
+    <string name="settings_language_zh">简体中文</string>
+</resources>
