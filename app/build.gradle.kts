@@ -75,6 +75,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep debug installs side by side with release builds. Both
+            // variants share the same signing-less install otherwise, which
+            // makes reinstalling over the other impossible.
+            applicationIdSuffix = ".debug"
+        }
         release {
             if (hasValidSigningProps) {
                 signingConfig = signingConfigs.getByName("release")
@@ -163,4 +169,5 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.navigation.ui)
+    implementation(libs.androidx.recyclerview)
 }

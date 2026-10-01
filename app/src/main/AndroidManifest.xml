@@ -3,6 +3,10 @@
 <manifest 
     xmlns:android="http://schemas.android.com/apk/res/android" 
     xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Required for fetching the latest primary domain from the API. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application 
         android:allowBackup="true" 
         android:icon="@mipmap/ic_launcher" 

@@ -14,12 +14,61 @@
     <string name="menu_settings">设置</string>
     <string name="menu_gallery">相册</string>
     <string name="menu_slideshow">幻灯片</string>
+    <string name="menu_news">新闻</string>
+    <string name="menu_contact">联系人</string>
+    <string name="news_empty">暂无新闻。</string>
+    <string name="contact_empty">暂无联系人。</string>
 
-    <string name="settings_use_github_target_title">使用 GitHub 备用页</string>
-    <string name="settings_use_github_target_summary">开启后，主页按钮将跳转到 GitHub 备用页；关闭则跳转到官方站点。</string>
+    <string name="news_detail_title">新闻</string>
+    <string name="contact_detail_title">联系人</string>
+    <string name="detail_loading">正在加载…</string>
+    <string name="detail_load_failed">加载失败。</string>
+    <string name="detail_retry">重试</string>
+    <string name="detail_open_in_browser">用浏览器打开</string>
+    <string name="detail_dismiss">取消</string>
+    <string name="detail_no_browser">未找到可用的浏览器应用。</string>
+    <string name="detail_action_dial_title">请选择操作</string>
+
+    <string name="news_detail_date">发布时间：%1$s</string>
+    <string name="news_detail_place">地点：%1$s</string>
+    <string name="news_detail_accuracy_hour">%1$s（精确到小时）</string>
+    <string name="news_detail_accuracy_day">%1$s（日期）</string>
+    <string name="news_detail_accuracy_month">%1$s（月份）</string>
+    <string name="news_detail_accuracy_year">%1$s（年份）</string>
+    <string name="news_detail_image">图片 %1$d</string>
+
+    <string name="contact_section_tel">电话</string>
+    <string name="contact_section_email">邮箱</string>
+    <string name="contact_section_links">链接</string>
+    <string name="contact_pgp_fingerprint">PGP 指纹</string>
+    <string name="contact_copy_pgp_key">复制 PGP 公钥</string>
+    <string name="contact_pgp_key_copied">PGP 公钥已复制到剪贴板。</string>
+    <string name="contact_action_call">拨打 %1$s</string>
+    <string name="contact_action_mail">发送邮件至 %1$s</string>
+    <string name="contact_action_open">打开 %1$s</string>
+    <string name="contact_no_handler">没有应用可以处理此操作。</string>
+
+    <string name="settings_home_url_title">主页地址</string>
+    <string name="settings_update_home_url_action">更新主页地址</string>
+    <string name="settings_home_url_current">当前：%1$s</string>
+    <string name="settings_home_url_updating">正在更新…</string>
+    <string name="settings_home_url_update_success">已更新：%1$s</string>
+    <string name="settings_home_url_update_failed">更新失败，请检查网络后重试。</string>
 
     <string name="settings_language_title">语言</string>
+    <string name="settings_language_restart_hint">切换语言后应用将重启。</string>
+    <string name="settings_language_restart_message">是否重启应用以应用新语言？</string>
+    <string name="settings_language_restart_confirm">重启</string>
+    <string name="settings_language_restart_cancel">稍后</string>
     <string name="settings_language_follow_system">跟随系统</string>
     <string name="settings_language_en">English</string>
     <string name="settings_language_zh">简体中文</string>
+
+    <string name="settings_theme_title">主题</string>
+    <string name="settings_theme_follow_system">跟随系统</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色（纯黑）</string>
+
+    <string name="settings_logging_title">诊断</string>
+    <string name="settings_logging_switch">记录日志</string>
 </resources>

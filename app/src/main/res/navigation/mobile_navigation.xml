@@ -12,6 +12,36 @@
         tools:layout="@layout/fragment_home" />
 
     <fragment
+        android:id="@+id/nav_news"
+        android:name="org.sparkorg.sparkorg.ui.news.NewsFragment"
+        android:label="@string/menu_news"
+        tools:layout="@layout/fragment_news" />
+
+    <fragment
+        android:id="@+id/nav_news_detail"
+        android:name="org.sparkorg.sparkorg.ui.detail.NewsDetailFragment"
+        android:label="@string/news_detail_title">
+        <argument
+            android:name="slug"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_contact"
+        android:name="org.sparkorg.sparkorg.ui.contact.ContactFragment"
+        android:label="@string/menu_contact"
+        tools:layout="@layout/fragment_contact" />
+
+    <fragment
+        android:id="@+id/nav_contact_detail"
+        android:name="org.sparkorg.sparkorg.ui.detail.ContactDetailFragment"
+        android:label="@string/contact_detail_title">
+        <argument
+            android:name="slug"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
         android:id="@+id/nav_settings"
         android:name="org.sparkorg.sparkorg.ui.settings.SettingsFragment"
         android:label="@string/menu_settings"

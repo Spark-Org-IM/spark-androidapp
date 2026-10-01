@@ -5,20 +5,34 @@
     android:orientation="vertical"
     android:padding="20dp">
 
-    <!-- Home target switch -->
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/switch_github_target"
+    <!-- Home URL section -->
+    <TextView
+        android:id="@+id/text_home_url_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/settings_use_github_target_title"
+        android:text="@string/settings_home_url_title"
         android:textSize="16sp" />
 
     <TextView
-        android:id="@+id/text_switch_hint"
+        android:id="@+id/text_home_url_value"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:text="@string/settings_use_github_target_summary"
+        android:autoLink="web"
+        android:textSize="13sp" />
+
+    <Button
+        android:id="@+id/button_update_home_url"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_update_home_url_action" />
+
+    <TextView
+        android:id="@+id/text_home_url_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
         android:textSize="13sp" />
 
     <!-- Language selector -->
@@ -37,5 +51,45 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:spinnerMode="dropdown" />
+
+    <TextView
+        android:id="@+id/text_language_restart_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/settings_language_restart_hint"
+        android:textSize="12sp" />
+
+    <!-- Theme selector (follow system / light / dark) -->
+    <TextView
+        android:id="@+id/text_theme_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="@string/settings_theme_title"
+        android:textSize="16sp" />
+
+    <Spinner
+        android:id="@+id/dropdown_theme"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:spinnerMode="dropdown" />
+
+    <!-- Debug logging -->
+    <TextView
+        android:id="@+id/text_logging_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="@string/settings_logging_title"
+        android:textSize="16sp" />
+
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/switch_logging"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/settings_logging_switch" />
 
 </LinearLayout>

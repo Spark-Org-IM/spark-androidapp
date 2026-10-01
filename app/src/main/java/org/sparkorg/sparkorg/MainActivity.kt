@@ -12,7 +12,9 @@ import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 
 import org.sparkorg.sparkorg.data.AppLanguageManager
-import org.sparkorg.sparkorg.data.SettingsRepository
+import org.sparkorg.sparkorg.data.AppLog
+import org.sparkorg.sparkorg.data.AppThemeManager
+import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
 
 class MainActivity : AppCompatActivity() {
@@ -26,21 +28,30 @@ class MainActivity : AppCompatActivity() {
         // Apply the stored language before inflating any view.
         AppLanguageManager.applyStoredLanguage(this)
 
+        // Apply the stored theme (light / dark / follow system) before the
+        // first layout pass so the window never flashes the wrong background.
+        AppThemeManager.applyStoredTheme(this)
+
+        // Bind the context used by the logging gate before any log call.
+        AppLog.init(applicationContext)
+
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         setSupportActionBar(binding.appBarMain.toolbar)
 
-        // Home button opens the URL selected in Settings (official site or GitHub backup).
+        // Home button opens the resolved home URL (built-in default, or a
+        // user-updated domain fetched from the API).
         binding.appBarMain.fab.setOnClickListener { view ->
-            openUrl(SettingsRepository.resolveHomeTarget(this))
+            openUrl(HomeUrlRepository.getHomeUrl(this))
         }
 
         val navController = findNavController(R.id.nav_host_fragment_content_main)
 
-        // nav_home and nav_settings are both top-level destinations.
+        // Top-level destinations: show drawer toggle instead of up arrow.
         appBarConfiguration = AppBarConfiguration(
-            setOf(R.id.nav_home, R.id.nav_settings), binding.drawerLayout
+            setOf(R.id.nav_home, R.id.nav_news, R.id.nav_contact, R.id.nav_settings),
+            binding.drawerLayout
         )
 
         setupActionBarWithNavController(navController, appBarConfiguration)
