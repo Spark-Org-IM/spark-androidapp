@@ -28,5 +28,7 @@ class NewsViewModel : ViewModel() {
 data class NewsItem(
     val slug: String,
     val title: String,
-    val date: String
+    val date: String,
+    /** Whether the item is still current; inactive items go into the collapsed group. */
+    val active: Boolean
 )

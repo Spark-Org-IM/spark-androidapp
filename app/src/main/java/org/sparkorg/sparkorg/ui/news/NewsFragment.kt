@@ -16,8 +16,9 @@ import org.sparkorg.sparkorg.ui.detail.NewsDetailFragment
 import java.util.concurrent.Executors
 
 /**
- * News screen. Loads the list from the site JSON API on a background thread
- * and renders it in a simple vertical list.
+ * News screen. Renders the cached list immediately (no spinner) and refreshes
+ * it from the site JSON API in the background, so opening the tab is instant
+ * after the first successful load.
  */
 class NewsFragment : Fragment() {
 
@@ -47,25 +48,58 @@ class NewsFragment : Fragment() {
         loadNews()
     }
 
-    /** Fetches the news list and updates the UI when the result arrives. */
+    /**
+     * Shows the cached list right away, then refreshes it from the network.
+     *
+     * The spinner only appears when there is nothing to show: a warm cache
+     * renders instantly and the refresh happens silently behind it.
+     */
     private fun loadNews() {
         val context = requireContext().applicationContext
-        binding.progressNews.visibility = View.VISIBLE
-        binding.textNewsEmpty.visibility = View.GONE
 
         networkExecutor.execute {
-            val items = NewsRepository.loadNews(context)
-                .map { NewsItem(it.slug, it.title, it.date) }
+            val cached = NewsRepository.loadNewsCached(context)
+            if (cached != null) {
+                val items = cached.toItems()
+                mainHandler.post {
+                    if (_binding == null) return@post
+                    // Cache hit: render straight away, no spinner at all.
+                    binding.progressNews.visibility = View.GONE
+                    applyItems(items)
+                }
+            } else {
+                mainHandler.post {
+                    if (_binding == null) return@post
+                    // Cold start: nothing to show yet, so the spinner is fair.
+                    showLoading()
+                }
+            }
+
+            // Always refresh: a missing cache fills itself in, a stale one is
+            // replaced. A failed refresh keeps whatever is already on screen.
+            val refreshed = NewsRepository.refreshNews(context)
             mainHandler.post {
-                // The view may already be gone if the user left the screen.
                 if (_binding == null) return@post
+                if (refreshed != null) applyItems(refreshed.toItems())
                 binding.progressNews.visibility = View.GONE
-                binding.textNewsEmpty.visibility =
-                    if (items.isEmpty()) View.VISIBLE else View.GONE
-                adapter.submit(items)
             }
         }
     }
+
+    /** Shows the spinner; only reached when no cached list exists. */
+    private fun showLoading() {
+        binding.progressNews.visibility = View.VISIBLE
+        binding.textNewsEmpty.visibility = View.GONE
+    }
+
+    /** Pushes [items] into the list and toggles the empty placeholder. */
+    private fun applyItems(items: List<NewsItem>) {
+        binding.textNewsEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
+        adapter.submit(items)
+    }
+
+    private fun List<NewsRepository.NewsSummary>.toItems(): List<NewsItem> =
+        map { NewsItem(it.slug, it.title, it.date, it.active) }
 
     /** Navigates to the detail screen for the tapped news item. */
     private fun openDetail(slug: String) {

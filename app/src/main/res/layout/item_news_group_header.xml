@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Collapsible group header used by the news list for inactive entries. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingTop="12dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp">
+
+    <ImageView
+        android:id="@+id/image_news_group_arrow"
+        android:layout_width="20dp"
+        android:layout_height="20dp"
+        android:contentDescription="@string/news_group_inactive_toggle"
+        android:src="@drawable/ic_chevron_right" />
+
+    <TextView
+        android:id="@+id/text_news_group_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_weight="1"
+        android:textSize="15sp"
+        android:textStyle="bold" />
+</LinearLayout>

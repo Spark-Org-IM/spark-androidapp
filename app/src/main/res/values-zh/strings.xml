@@ -17,7 +17,18 @@
     <string name="menu_news">新闻</string>
     <string name="menu_contact">联系人</string>
     <string name="news_empty">暂无新闻。</string>
+    <string name="news_group_inactive">已归档（%1$d）</string>
+    <string name="news_group_inactive_toggle">展开或收起已归档新闻</string>
     <string name="contact_empty">暂无联系人。</string>
+
+    <string name="menu_search">搜索</string>
+    <string name="search_hint">搜索新闻与联系人</string>
+    <string name="search_empty_prompt">输入关键词以搜索新闻与联系人。</string>
+    <string name="search_no_result">未找到与“%1$s”相关的结果。</string>
+    <string name="search_result_count">共 %1$d 条结果</string>
+    <string name="search_kind_news">新闻</string>
+    <string name="search_kind_contact">联系人</string>
+    <string name="search_index_failed">加载站点内容失败，请检查网络后重试。</string>
 
     <string name="news_detail_title">新闻</string>
     <string name="contact_detail_title">联系人</string>

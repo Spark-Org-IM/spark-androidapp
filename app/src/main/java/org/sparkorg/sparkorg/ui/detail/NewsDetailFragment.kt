@@ -50,18 +50,36 @@ class NewsDetailFragment : Fragment() {
         loadDetail()
     }
 
-    /** Fetches the item from the API and renders it, falling back to the error group. */
+    /**
+     * Renders the cached item first (no spinner), then refreshes it from the API.
+     *
+     * The spinner only appears when no cached payload exists; a warm cache is
+     * shown immediately and the network result replaces it silently.
+     */
     private fun loadDetail() {
-        showLoading()
         viewLifecycleOwner.lifecycleScope.launch {
-            val detail = withContext(Dispatchers.IO) {
-                NewsRepository.loadNewsDetail(requireContext().applicationContext, slug)
+            val context = requireContext().applicationContext
+            val cached = withContext(Dispatchers.IO) {
+                NewsRepository.loadNewsDetailCached(context, slug)
             }
             if (_binding == null) return@launch
-            if (detail == null) {
-                showError()
+
+            if (cached != null) {
+                render(cached)
             } else {
-                render(detail)
+                showLoading()
+            }
+
+            // Opening an item always refreshes it: the cache is replaced when
+            // the request succeeds, and kept as-is when it fails.
+            val fresh = withContext(Dispatchers.IO) {
+                NewsRepository.loadNewsDetail(context, slug)
+            }
+            if (_binding == null) return@launch
+            if (fresh != null) {
+                render(fresh)
+            } else if (cached == null) {
+                showError()
             }
         }
     }

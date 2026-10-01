@@ -8,6 +8,9 @@ import org.json.JSONObject
  *
  * List endpoint:  /api/v1/{lang}/contact.json
  * Item endpoint:  /api/v1/{lang}/contact/{slug}.json
+ *
+ * Every read is cached on disk through [ContentCache]: callers can ask for a
+ * cached copy first (so the UI renders instantly) and refresh in the background.
  */
 object ContactRepository {
 
@@ -52,14 +55,43 @@ object ContactRepository {
     }
 
     /**
-     * Loads the contact list. Must run off the main thread.
-     * Returns an empty list when the request fails.
+     * Loads the contact list from the network. Must run off the main thread.
+     * On success the raw payload is cached. Returns an empty list on failure.
      */
     fun loadContacts(context: Context): List<ContactSummary> {
+        return fetchContacts(context)?.let { parseContactList(it) } ?: emptyList()
+    }
+
+    /**
+     * Returns the cached contact list while it is still fresh, without any
+     * network access. Must run off the main thread. Returns null when there is
+     * no cache, so callers can fall back to a loading indicator.
+     */
+    fun loadContactsCached(context: Context): List<ContactSummary>? {
+        val json = ContentCache.load(context, ContentCache.KEY_CONTACT_LIST) ?: return null
+        return parseContactList(json)
+    }
+
+    /**
+     * Fetches the contact list from the API and refreshes the cache.
+     * Returns null on failure so callers can keep showing cached data.
+     */
+    fun refreshContacts(context: Context): List<ContactSummary>? {
+        val json = fetchContacts(context) ?: return null
+        return parseContactList(json)
+    }
+
+    /** Performs the list request and caches a successful payload. */
+    private fun fetchContacts(context: Context): JSONObject? {
         val lang = SiteApi.apiLanguage(context)
         val url = SiteApi.buildUrl(String.format(PATH_CONTACT, lang))
-        val json = SiteApi.getJson(url) ?: return emptyList()
+        val json = SiteApi.getJson(url) ?: return null
+        ContentCache.put(context, ContentCache.KEY_CONTACT_LIST, json)
+        return json
+    }
 
+    /** Maps a list payload to [ContactSummary] entries. */
+    private fun parseContactList(json: JSONObject): List<ContactSummary> {
         val items = json.optJSONArray("items") ?: return emptyList()
         val result = ArrayList<ContactSummary>(items.length())
         for (i in 0 until items.length()) {
@@ -72,19 +104,35 @@ object ContactRepository {
                 )
             )
         }
-        AppLog.d(TAG, "Loaded ${result.size} contacts for $lang")
+        AppLog.d(TAG, "Parsed ${result.size} contacts")
         return result
     }
 
     /**
-     * Loads a single contact by slug. Must run off the main thread.
+     * Loads a single contact from the network. Must run off the main thread.
+     * The raw payload is cached, so the next open can render instantly.
      * Returns null when the request fails.
      */
     fun loadContactDetail(context: Context, slug: String): ContactDetail? {
         val lang = SiteApi.apiLanguage(context)
         val url = SiteApi.buildUrl(String.format(PATH_CONTACT_ITEM, lang, slug))
         val json = SiteApi.getJson(url) ?: return null
+        ContentCache.put(context, ContentCache.KEY_CONTACT_ITEM + slug, json)
+        return parseContactDetail(slug, json)
+    }
 
+    /**
+     * Returns the cached contact detail while it is still fresh, without any
+     * network access. Must run off the main thread. Returns null when there is
+     * no cache, so callers can fall back to a loading indicator.
+     */
+    fun loadContactDetailCached(context: Context, slug: String): ContactDetail? {
+        val json = ContentCache.load(context, ContentCache.KEY_CONTACT_ITEM + slug) ?: return null
+        return parseContactDetail(slug, json)
+    }
+
+    /** Maps an item payload to a [ContactDetail]. */
+    private fun parseContactDetail(slug: String, json: JSONObject): ContactDetail {
         return ContactDetail(
             slug = json.optString("slug", slug),
             name = json.optString("name"),

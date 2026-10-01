@@ -43,9 +43,9 @@ object SettingsRepository {
         prefs(context).edit().putString(KEY_APP_LANGUAGE, language).apply()
     }
 
-    /** Returns whether debug logging is enabled; defaults to true. */
+    /** Returns whether debug logging is enabled; defaults to false. */
     fun isLoggingEnabled(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_LOGGING_ENABLED, true)
+        prefs(context).getBoolean(KEY_LOGGING_ENABLED, false)
 
     /** Persists the debug logging preference. */
     fun setLoggingEnabled(context: Context, enabled: Boolean) {

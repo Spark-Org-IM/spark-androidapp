@@ -17,7 +17,18 @@
     <string name="menu_news">News</string>
     <string name="menu_contact">Contact</string>
     <string name="news_empty">No news yet.</string>
+    <string name="news_group_inactive">Archived (%1$d)</string>
+    <string name="news_group_inactive_toggle">Expand or collapse archived news</string>
     <string name="contact_empty">No contacts yet.</string>
+
+    <string name="menu_search">Search</string>
+    <string name="search_hint">Search news and contacts</string>
+    <string name="search_empty_prompt">Enter a keyword to search news and contacts.</string>
+    <string name="search_no_result">No results for “%1$s”.</string>
+    <string name="search_result_count">%1$d result(s)</string>
+    <string name="search_kind_news">News</string>
+    <string name="search_kind_contact">Contact</string>
+    <string name="search_index_failed">Failed to load site content. Please check your network and try again.</string>
 
     <string name="news_detail_title">News</string>
     <string name="contact_detail_title">Contact</string>
