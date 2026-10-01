@@ -6,23 +6,35 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-val keystorePropsFile = rootProject.file("release.properties")
-val keystoreProps = Properties()
+// Signing credentials live OUTSIDE the project tree (never committed).
+// Resolution order per key: external properties file -> environment variable -> Gradle property.
+// Point SPARK_SIGNING_PROPS at another file to override the default location.
+val signingPropsFile = file(
+    System.getenv("SPARK_SIGNING_PROPS")
+        ?: "/storage/emulated/0/Keys/APK/signing.properties"
+)
 
-if (keystorePropsFile.exists()) {
-    keystoreProps.load(FileInputStream(keystorePropsFile))
-}
-
-val hasValidSigningProps = keystorePropsFile.exists().also { exists ->
-    if (exists) {
-        FileInputStream(keystorePropsFile).use { keystoreProps.load(it) }
-    }
-}.let {
-    listOf("storeFile", "storePassword", 
-            "keyAlias", "keyPassword").all { key ->
-        keystoreProps[key] != null
+val keystoreProps = Properties().apply {
+    if (signingPropsFile.exists()) {
+        FileInputStream(signingPropsFile).use { load(it) }
     }
 }
+
+fun signingValue(key: String, envName: String): String? =
+    (keystoreProps.getProperty(key)
+        ?: System.getenv(envName)
+        ?: project.findProperty(key) as String?)
+        ?.takeIf { it.isNotBlank() }
+
+// Absolute path is required so the keystore can sit outside the project.
+val storeFilePath = signingValue("storeFile", "SPARK_STORE_FILE")
+val storePass = signingValue("storePassword", "SPARK_STORE_PASSWORD")
+val keyAliasValue = signingValue("keyAlias", "SPARK_KEY_ALIAS")
+val keyPass = signingValue("keyPassword", "SPARK_KEY_PASSWORD")
+
+val hasValidSigningProps =
+    listOf(storeFilePath, storePass, keyAliasValue, keyPass).all { it != null } &&
+        file(storeFilePath!!).exists()
 
 
 android {
@@ -37,10 +49,10 @@ android {
     signingConfigs {
         if (hasValidSigningProps) {
             create("release") {
-                storeFile = rootProject.file(keystoreProps["storeFile"] as String)
-                storePassword = keystoreProps["storePassword"] as String
-                keyAlias = keystoreProps["keyAlias"] as String
-                keyPassword = keystoreProps["keyPassword"] as String
+                storeFile = file(storeFilePath!!)
+                storePassword = storePass
+                keyAlias = keyAliasValue
+                keyPassword = keyPass
             }
         }
     }
