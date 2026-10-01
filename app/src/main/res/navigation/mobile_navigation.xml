@@ -15,7 +15,14 @@
         android:id="@+id/nav_news"
         android:name="org.sparkorg.sparkorg.ui.news.NewsFragment"
         android:label="@string/menu_news"
-        tools:layout="@layout/fragment_news" />
+        tools:layout="@layout/fragment_news">
+        <!-- Explicit action so the detail screen is pushed onto the fragment
+             back stack. Direct navigation between siblings of the same graph
+             replaces the current entry instead of stacking it. -->
+        <action
+            android:id="@+id/action_nav_news_to_nav_news_detail"
+            app:destination="@id/nav_news_detail" />
+    </fragment>
 
     <fragment
         android:id="@+id/nav_news_detail"
@@ -30,13 +37,27 @@
         android:id="@+id/nav_contact"
         android:name="org.sparkorg.sparkorg.ui.contact.ContactFragment"
         android:label="@string/menu_contact"
-        tools:layout="@layout/fragment_contact" />
+        tools:layout="@layout/fragment_contact">
+        <!-- Same as nav_news: the contact detail must be stacked, not replaced. -->
+        <action
+            android:id="@+id/action_nav_contact_to_nav_contact_detail"
+            app:destination="@id/nav_contact_detail" />
+    </fragment>
 
     <fragment
         android:id="@+id/nav_search"
         android:name="org.sparkorg.sparkorg.ui.search.SearchFragment"
         android:label="@string/menu_search"
-        tools:layout="@layout/fragment_search" />
+        tools:layout="@layout/fragment_search">
+        <!-- Search results can point at either detail screen, so both
+             destinations need an action from nav_search to stay stacked. -->
+        <action
+            android:id="@+id/action_nav_search_to_nav_news_detail"
+            app:destination="@id/nav_news_detail" />
+        <action
+            android:id="@+id/action_nav_search_to_nav_contact_detail"
+            app:destination="@id/nav_contact_detail" />
+    </fragment>
 
     <fragment
         android:id="@+id/nav_contact_detail"

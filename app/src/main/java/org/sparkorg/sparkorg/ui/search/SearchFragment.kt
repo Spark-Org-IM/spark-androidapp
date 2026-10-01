@@ -143,9 +143,12 @@ class SearchFragment : Fragment() {
     private fun openDetail(result: SearchRepository.SearchResult) {
         val slug = result.document.slug
         val args = Bundle().apply { putString(NewsDetailFragment.ARG_SLUG, slug) }
+        // Action ids keep the detail entry stacked so back returns to search.
         val destination = when (result.document.kind) {
-            SearchRepository.SearchDocument.Kind.NEWS -> R.id.nav_news_detail
-            SearchRepository.SearchDocument.Kind.CONTACT -> R.id.nav_contact_detail
+            SearchRepository.SearchDocument.Kind.NEWS ->
+                R.id.action_nav_search_to_nav_news_detail
+            SearchRepository.SearchDocument.Kind.CONTACT ->
+                R.id.action_nav_search_to_nav_contact_detail
         }
         // ContactDetailFragment reuses the same argument key name.
         findNavController().navigate(destination, args)
@@ -166,9 +169,18 @@ class SearchFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        // Only the view is gone here; the fragment itself may come back (for
+        // example after returning from a detail screen). The executor must
+        // survive that, otherwise a rebuilt view would submit to a terminated
+        // pool and crash with RejectedExecutionException.
         mainHandler.removeCallbacks(searchRunnable)
-        networkExecutor.shutdownNow()
         _binding = null
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // The fragment is leaving for good, so the worker thread can stop.
+        networkExecutor.shutdownNow()
     }
 
     private companion object {

@@ -104,12 +104,23 @@ class NewsFragment : Fragment() {
     /** Navigates to the detail screen for the tapped news item. */
     private fun openDetail(slug: String) {
         val args = Bundle().apply { putString(NewsDetailFragment.ARG_SLUG, slug) }
-        findNavController().navigate(R.id.nav_news_detail, args)
+        // Use the action id so the detail entry is pushed onto the back stack.
+        findNavController().navigate(R.id.action_nav_news_to_nav_news_detail, args)
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
-        networkExecutor.shutdownNow()
+        // Only the view is gone here; the fragment itself may come back (for
+        // example after returning from a detail screen). The executor must
+        // survive that, otherwise a rebuilt view would submit to a terminated
+        // pool and crash with RejectedExecutionException.
+        mainHandler.removeCallbacksAndMessages(null)
         _binding = null
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // The fragment is leaving for good, so the worker thread can stop.
+        networkExecutor.shutdownNow()
     }
 }

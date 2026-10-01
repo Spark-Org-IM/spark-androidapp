@@ -227,7 +227,17 @@ class SettingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        networkExecutor.shutdownNow()
+        // Only the view is gone here; the fragment itself may come back (for
+        // example after returning from a detail screen). The executor must
+        // survive that, otherwise a rebuilt view would submit to a terminated
+        // pool and crash with RejectedExecutionException.
+        mainHandler.removeCallbacksAndMessages(null)
         _binding = null
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        // The fragment is leaving for good, so the worker thread can stop.
+        networkExecutor.shutdownNow()
     }
 }

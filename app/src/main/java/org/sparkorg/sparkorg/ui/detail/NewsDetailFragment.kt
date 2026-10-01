@@ -3,7 +3,10 @@ package org.sparkorg.sparkorg.ui.detail
 import android.os.Build
 import android.os.Bundle
 import android.text.Html
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +20,7 @@ import kotlinx.coroutines.withContext
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.data.NewsRepository
+import org.sparkorg.sparkorg.data.SiteApi
 import org.sparkorg.sparkorg.databinding.FragmentNewsDetailBinding
 
 /**
@@ -121,8 +125,34 @@ class NewsDetailFragment : Fragment() {
             return
         }
         binding.textNewsDetailDesc.visibility = View.VISIBLE
-        binding.textNewsDetailDesc.text = fromHtml(desc)
+        binding.textNewsDetailDesc.text = fromHtml(desc).withAbsoluteLinks()
         binding.textNewsDetailDesc.movementMethod = LinkMovementMethod.getInstance()
+    }
+
+    /**
+     * Rewrites every link span produced by Html.fromHtml so its URL is absolute.
+     *
+     * The API emits site-relative hrefs (for example "/zh-cn/page/news.html#x").
+     * A relative URL has no scheme, so Intent.ACTION_VIEW cannot resolve it and
+     * the tap is silently dropped. Resolving each href against the configured
+     * home URL - exactly like the repository does for images - gives the span a
+     * real https URL that the browser can open.
+     */
+    private fun CharSequence.withAbsoluteLinks(): CharSequence {
+        val spannable = if (this is Spannable) this else SpannableString(this)
+        val context = requireContext().applicationContext
+        val spans = spannable.getSpans(0, spannable.length, URLSpan::class.java)
+        for (span in spans) {
+            val raw = span.url ?: continue
+            val absolute = SiteApi.toAbsoluteUrl(context, raw)
+            if (absolute == raw) continue
+            val start = spannable.getSpanStart(span)
+            val end = spannable.getSpanEnd(span)
+            val flags = spannable.getSpanFlags(span)
+            spannable.removeSpan(span)
+            spannable.setSpan(URLSpan(absolute), start, end, flags)
+        }
+        return spannable
     }
 
     /**
