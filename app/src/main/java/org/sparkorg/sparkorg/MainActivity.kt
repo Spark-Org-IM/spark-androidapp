@@ -68,11 +68,10 @@ class MainActivity : AppCompatActivity() {
         setupActionBarWithNavController(navController, appBarConfiguration)
         binding.navView.setupWithNavController(navController)
 
-        // Bind the toolbar icon to the drawer explicitly. Setting the icon is
-        // normally inferred from the current destination, but that inference
-        // turned the home icon into an up arrow whose click did nothing (or
-        // navigated home) instead of opening the drawer. The toggle owns the
-        // icon and the click from now on.
+        // The toggle owns the hamburger icon and keeps the drawer state in
+        // sync with the navigation component. It is created before the
+        // content of the drawer is wired so that the icon is correct on the
+        // very first frame.
         val drawerToggle = ActionBarDrawerToggle(
             this,
             binding.drawerLayout,
@@ -82,6 +81,21 @@ class MainActivity : AppCompatActivity() {
         )
         binding.drawerLayout.addDrawerListener(drawerToggle)
         drawerToggle.syncState()
+
+        // On non top-level screens the hamburger must turn back into an up
+        // arrow, otherwise a detail screen would still offer the drawer icon
+        // and open the drawer instead of going back. Toggle updates the icon
+        // on every destination change: the drawer indicator is only enabled
+        // while a top-level destination is showing.
+        drawerToggle.setToolbarNavigationClickListener {
+            // Reached when the indicator is disabled (detail screens). Reuse
+            // the same rule as the physical back button.
+            onSupportNavigateUp()
+        }
+        navController.addOnDestinationChangedListener { _, destination, _ ->
+            drawerToggle.isDrawerIndicatorEnabled =
+                appBarConfiguration.topLevelDestinations.contains(destination.id)
+        }
 
         // The physical back button must walk the back stack instead of closing
         // the activity. The drawer gets priority: while it is open a back press
