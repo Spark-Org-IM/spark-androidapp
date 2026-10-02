@@ -124,4 +124,41 @@
 
     <string name="settings_logging_title">Diagnostics</string>
     <string name="settings_logging_switch">Record logs</string>
+
+    <!-- Account: a dedicated screen hosting one tab per account, so several
+         accounts (home, status, ...) can be inspected and signed in. -->
+    <string name="menu_account">Account</string>
+    <string name="account_title">Account</string>
+    <string name="account_tab_default">Account %1$d</string>
+    <string name="account_name_unknown">Not signed in</string>
+    <string name="account_kind_home">Home</string>
+    <string name="account_kind_status">Status</string>
+    <string name="account_sign_in">Sign in</string>
+    <string name="account_sign_out">Sign out</string>
+    <string name="account_sign_in_hint">Credentials are sent to the account server.</string>
+    <string name="account_empty">No account configured.</string>
+    <string name="account_add">Add account</string>
+    <string name="account_username_hint">Username</string>
+    <string name="account_password_hint">Password</string>
+    <string name="account_submit">Submit</string>
+    <string name="account_cancel">Cancel</string>
+    <string name="account_error_empty_credentials">Enter your username and password.</string>
+    <string name="account_error_invalid_credentials">Incorrect username or password.</string>
+    <string name="account_error_password_login_disabled">Password sign-in is disabled on this server.</string>
+    <string name="account_error_two_factor_required">This account requires a two-factor code.</string>
+    <string name="account_error_unreachable">Cannot reach the server. Check your connection.</string>
+
+    <!--
+        Digital Asset Links statement.
+
+        Declares that this app belongs to sparkorg.dpdns.org, so the system can
+        fetch https://sparkorg.dpdns.org/.well-known/assetlinks.json and verify
+        the signing certificate. Autofill services (e.g. Bitwarden) rely on this
+        link to match the credentials saved for that domain against the login
+        form in the account screen.
+
+        The JSON is deliberately not translated: it is a machine-readable
+        statement, not user-visible text.
+    -->
+    <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.get_login_creds\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://sparkorg.dpdns.org\"}}]</string>
 </resources>

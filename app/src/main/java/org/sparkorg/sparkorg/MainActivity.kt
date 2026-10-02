@@ -11,6 +11,7 @@ import androidx.core.view.GravityCompat
 import androidx.navigation.NavController
 import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration
+import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
 
@@ -67,6 +68,29 @@ class MainActivity : AppCompatActivity() {
 
         setupActionBarWithNavController(navController, appBarConfiguration)
         binding.navView.setupWithNavController(navController)
+
+        // The account entry has no destination in the navigation graph: it
+        // opens a standalone multi-tab activity instead. Handle it here and
+        // leave every other item to the default NavigationUI behaviour.
+        binding.navView.setNavigationItemSelectedListener { item ->
+            if (item.itemId == R.id.nav_account) {
+                binding.drawerLayout.closeDrawer(GravityCompat.START)
+                startActivity(Intent(this, AccountActivity::class.java))
+                true
+            } else {
+                // Delegate to the navigation component for the graph-backed
+                // entries. It navigates but does NOT close the drawer: the
+                // default auto-close is installed by setupWithNavController,
+                // and setting a custom listener replaces it. Close the drawer
+                // explicitly after a successful navigation.
+                val handled = NavigationUI.onNavDestinationSelected(item, navController) ||
+                    super.onOptionsItemSelected(item)
+                if (handled) {
+                    binding.drawerLayout.closeDrawer(GravityCompat.START)
+                }
+                handled
+            }
+        }
 
         // The toggle owns the hamburger icon and keeps the drawer state in
         // sync with the navigation component. It is created before the

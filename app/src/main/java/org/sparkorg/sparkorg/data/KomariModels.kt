@@ -48,15 +48,20 @@ object KomariModels {
         /**
          * Epoch millis of the newest live sample, taken from the tail of
          * /api/recent/{uuid}. This is the value the web UI uses to draw the
-         * online dot. Null when the sample list is unavailable, in which case
-         * online detection falls back to [updatedAtMillis].
+         * online dot. Null when the sample list is unavailable, which is
+         * reported as "offline" without guessing from [updatedAtMillis].
          */
         val heartbeatMillis: Long?
     ) {
         /** A node is considered online when its heartbeat is younger than the timeout. */
         fun isOnline(nowMillis: Long, timeoutMillis: Long): Boolean {
-            val updated = heartbeatMillis ?: updatedAtMillis ?: return false
-            return nowMillis - updated in 0..timeoutMillis
+            // Only the live heartbeat counts. [updatedAtMillis] is a lazily
+            // refreshed metadata stamp (see its doc) and using it as a fallback
+            // made a healthy node whose /api/recent call failed look offline.
+            // No heartbeat therefore means "unknown", which is drawn as offline
+            // but is never inferred from stale metadata.
+            val heartbeat = heartbeatMillis ?: return false
+            return nowMillis - heartbeat in 0..timeoutMillis
         }
     }
 

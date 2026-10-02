@@ -26,6 +26,13 @@
             android:title="@string/menu_search" />
     </group>
 
+    <!-- Bottom group: standalone entries that do not belong to the main
+         navigation graph. Kept outside the single-choice group so they never
+         steal the check mark from the five top-level destinations. -->
+    <item
+        android:id="@+id/nav_account"
+        android:icon="@drawable/ic_account"
+        android:title="@string/menu_account" />
     <item
         android:id="@+id/nav_settings"
         android:icon="@android:drawable/ic_menu_info_details"

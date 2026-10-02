@@ -161,6 +161,20 @@ class StatusFragment : Fragment() {
         _binding = null
     }
 
+    /**
+     * Refetches as soon as the screen becomes visible again.
+     *
+     * Signing in or out happens on a different screen, so the identity used by
+     * the poll can change while this fragment is stopped. Waiting for the next
+     * tick would leave the list showing rows that belong to the previous
+     * session (a hidden node missing right after sign-in, or still present
+     * right after sign-out).
+     */
+    override fun onStart() {
+        super.onStart()
+        if ((adapter?.itemCount ?: 0) > 0) refresh(initial = false)
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         // Defensive: only needed if the fragment is torn down without a matching

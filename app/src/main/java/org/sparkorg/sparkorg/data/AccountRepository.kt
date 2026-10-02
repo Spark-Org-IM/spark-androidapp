@@ -1,0 +1,139 @@
+package org.sparkorg.sparkorg.data
+
+import android.content.Context
+
+/**
+ * Data layer behind the Account screen.
+ *
+ * The screen hosts one tab per account so several accounts can be inspected
+ * and signed in. Accounts that have a registered [AccountBackend] authenticate
+ * against their real service; the others fall back to a local-only stub until
+ * their contract is defined.
+ *
+ * Internal because [signIn] returns the module-private [SignInResult]: the
+ * repository is only consumed by the account screens in this module.
+ */
+internal object AccountRepository {
+
+    private const val TAG = "AccountRepository"
+
+    private const val PREFS_NAME = "spark_accounts"
+    private const val KEY_SIGNED_IN_IDS = "signed_in_ids"
+
+    /** Kind of account: each one maps to a different backend concern. */
+    enum class Kind {
+        /** The main site / home account. */
+        HOME,
+
+        /** The Komari status service account. */
+        STATUS
+    }
+
+    /**
+     * One account shown as a single tab.
+     *
+     * @param id stable identifier, used to persist the signed-in state.
+     * @param displayName label shown in the tab and the account card.
+     * @param kind which backend the account belongs to.
+     * @param endpoint base URL of the service backing this account.
+     */
+    data class Account(
+        val id: String,
+        val displayName: String,
+        val kind: Kind,
+        val endpoint: String
+    )
+
+    /**
+     * Accounts available on this build.
+     *
+     * The list is intentionally hard-coded for now: it is the placeholder until
+     * accounts can be added at runtime. Every entry gets its own tab.
+     */
+    private val ACCOUNTS: List<Account> = listOf(
+        Account(
+            id = "home",
+            displayName = "Home",
+            kind = Kind.HOME,
+            endpoint = SettingsRepository.DEFAULT_HOME_URL
+        ),
+        Account(
+            id = "status",
+            displayName = "Status",
+            kind = Kind.STATUS,
+            endpoint = KomariApi.BASE_URL
+        )
+    )
+
+    private fun prefs(context: Context) =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    /** Returns every configured account, in tab order. */
+    fun getAccounts(): List<Account> = ACCOUNTS
+
+    /** Returns whether the given account is currently signed in. */
+    fun isSignedIn(context: Context, accountId: String): Boolean =
+        signedInIds(context).contains(accountId)
+
+    /**
+     * Signs in an account with the given credentials.
+     *
+     * The work is delegated to the backend registered for [accountId]; on success
+     * the session token is stored encrypted and the local signed-in flag flips.
+     * Accounts with no backend keep the legacy stub behaviour so the screen
+     * still works while their contract is unknown.
+     *
+     * Blocking: must be called off the main thread.
+     */
+    fun signIn(context: Context, accountId: String, username: String, password: String): SignInResult {
+        val backend = AccountBackends.byAccountId(accountId)
+        if (backend == null) {
+            // No backend yet: keep the stub so the UI can still be exercised.
+            AppLog.d(TAG, "Stub sign-in for account=$accountId")
+            markSignedIn(context, accountId)
+            return SignInResult.Success(sessionToken = "", username = username)
+        }
+
+        val result = backend.signIn(username, password)
+        if (result is SignInResult.Success) {
+            SessionStore.saveToken(context, accountId, result.sessionToken)
+            markSignedIn(context, accountId)
+            // The status page caches node rows per identity: an administrator-only
+            // ("hidden") node is absent from the anonymous list, so the cache must
+            // be dropped for the next poll to include it.
+            KomariRepository.invalidateCache()
+        }
+        return result
+    }
+
+    /**
+     * Signs the account out and clears its local signed-in flag.
+     *
+     * The stored token is invalidated on the server first (best effort), then
+     * removed locally so it cannot be replayed.
+     */
+    fun signOut(context: Context, accountId: String) {
+        AppLog.d(TAG, "Sign-out for account=$accountId")
+        val token = SessionStore.getToken(context, accountId)
+        if (!token.isNullOrBlank()) {
+            AccountBackends.byAccountId(accountId)?.signOut(token)
+        }
+        SessionStore.clearToken(context, accountId)
+        // Signed-out callers no longer see the administrator-only ("hidden")
+        // nodes the previous session had returned, so the cached rows must go.
+        KomariRepository.invalidateCache()
+        val ids = signedInIds(context).toMutableSet()
+        ids.remove(accountId)
+        prefs(context).edit().putStringSet(KEY_SIGNED_IN_IDS, ids).apply()
+    }
+
+    /** Flips the local signed-in flag for [accountId]. */
+    private fun markSignedIn(context: Context, accountId: String) {
+        val ids = signedInIds(context).toMutableSet()
+        ids.add(accountId)
+        prefs(context).edit().putStringSet(KEY_SIGNED_IN_IDS, ids).apply()
+    }
+
+    private fun signedInIds(context: Context): Set<String> =
+        prefs(context).getStringSet(KEY_SIGNED_IN_IDS, emptySet()) ?: emptySet()
+}

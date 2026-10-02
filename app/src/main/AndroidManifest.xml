@@ -25,5 +25,19 @@
                     android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Standalone account screen, opened from the drawer's account entry.
+             Not exported: it is only started from inside the app. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.AccountActivity"
+            android:exported="false" />
+
+        <!-- Digital Asset Links declaration for the Autofill service (Bitwarden).
+             Tells the system which website this app is associated with, so that
+             the login form declared with autofillHints can be matched against
+             credentials stored for https://sparkorg.dpdns.org.
+             Must stay in sync with /.well-known/assetlinks.json on that domain. -->
+        <meta-data
+            android:name="asset_statements"
+            android:resource="@string/asset_statements" />
     </application>
 </manifest>

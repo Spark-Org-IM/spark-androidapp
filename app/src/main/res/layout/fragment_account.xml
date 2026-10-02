@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One account card. The activity creates one instance per account tab. -->
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    tools:context=".AccountFragment">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Account display name -->
+        <TextView
+            android:id="@+id/text_account_name"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            tools:text="Home" />
+
+        <!-- Account kind (home / status / ...) -->
+        <TextView
+            android:id="@+id/text_account_kind"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:textSize="13sp"
+            tools:text="Home" />
+
+        <!-- Signed-in state -->
+        <TextView
+            android:id="@+id/text_account_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textSize="15sp"
+            tools:text="Not signed in" />
+
+        <!-- Backend endpoint of this account -->
+        <TextView
+            android:id="@+id/text_account_endpoint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:autoLink="web"
+            android:textSize="13sp"
+            tools:text="https://sparkorg.dpdns.org" />
+
+        <!--
+            Sign-in form, revealed by tapping the sign-in button.
+
+            The two fields carry explicit autofill hints so the system
+            autofill service (e.g. Bitwarden) recognizes the pair as a login
+            form and offers the credentials saved for the domain declared by
+            the app's asset_statements entry.
+
+            Submit and cancel are separate buttons so the form has an explicit
+            commit action (which autofill services use to decide when to save)
+            and an explicit way out without submitting.
+        -->
+        <LinearLayout
+            android:id="@+id/group_account_form"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/input_account_username"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:autofillHints="username"
+                android:hint="@string/account_username_hint"
+                android:importantForAutofill="yes"
+                android:inputType="text"
+                android:maxLines="1" />
+
+            <EditText
+                android:id="@+id/input_account_password"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:autofillHints="password"
+                android:hint="@string/account_password_hint"
+                android:importantForAutofill="yes"
+                android:inputType="textPassword"
+                android:maxLines="1" />
+
+            <!-- Error line, hidden until a sign-in attempt fails -->
+            <TextView
+                android:id="@+id/text_account_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="12sp"
+                android:visibility="gone"
+                tools:text="Invalid username or password"
+                tools:visibility="visible" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/button_account_submit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_submit" />
+
+                <Button
+                    android:id="@+id/button_account_cancel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/account_cancel" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Sign in / sign out; label depends on the current state -->
+        <Button
+            android:id="@+id/button_account_action"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="@string/account_sign_in" />
+
+        <!-- Shows that the accounts server is not wired up yet -->
+        <TextView
+            android:id="@+id/text_account_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/account_sign_in_hint"
+            android:textSize="12sp" />
+
+        <!-- Placeholder entry point for future account management -->
+        <Button
+            android:id="@+id/button_account_add"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:text="@string/account_add" />
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

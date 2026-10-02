@@ -123,7 +123,7 @@ class StatusDetailFragment : Fragment() {
         val context = requireContext().applicationContext
         val id = uuid
         executor.execute {
-            val samples = KomariRepository.loadRecentMetrics(id)
+            val samples = KomariRepository.loadRecentMetrics(context, id)
             val resolved = if (initial && node == null) resolveNode(context, id) else node
             mainHandler.post {
                 if (_binding == null) return@post

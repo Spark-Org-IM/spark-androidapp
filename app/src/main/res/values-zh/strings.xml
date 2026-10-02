@@ -124,4 +124,26 @@
 
     <string name="settings_logging_title">诊断</string>
     <string name="settings_logging_switch">记录日志</string>
+
+    <!-- 账户：独立页面，每个选项卡对应一个账户，可查看信息并登录。 -->
+    <string name="menu_account">账户</string>
+    <string name="account_title">账户</string>
+    <string name="account_tab_default">账户 %1$d</string>
+    <string name="account_name_unknown">未登录</string>
+    <string name="account_kind_home">主页</string>
+    <string name="account_kind_status">服务器状态</string>
+    <string name="account_sign_in">登录</string>
+    <string name="account_sign_out">退出登录</string>
+    <string name="account_sign_in_hint">凭据将发送至账户服务器。</string>
+    <string name="account_empty">尚未配置账户。</string>
+    <string name="account_add">添加账户</string>
+    <string name="account_username_hint">用户名</string>
+    <string name="account_password_hint">密码</string>
+    <string name="account_submit">提交</string>
+    <string name="account_cancel">取消</string>
+    <string name="account_error_empty_credentials">请输入用户名和密码。</string>
+    <string name="account_error_invalid_credentials">用户名或密码错误。</string>
+    <string name="account_error_password_login_disabled">该服务器已关闭密码登录。</string>
+    <string name="account_error_two_factor_required">该账户需要两步验证码。</string>
+    <string name="account_error_unreachable">无法连接服务器，请检查网络。</string>
 </resources>

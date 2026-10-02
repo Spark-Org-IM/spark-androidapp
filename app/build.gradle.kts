@@ -59,10 +59,12 @@ android {
 
     defaultConfig {
         applicationId = "org.sparkorg.sparkorg"
-        minSdk = 21 
+        // 23 is required by androidx.security:security-crypto, which backs
+        // SessionStore (encrypted credential storage for account sign-in).
+        minSdk = 23 
         targetSdk = 36  
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 9
+        versionName = "0.0.9"
         
         vectorDrawables { 
             useSupportLibrary = true
@@ -170,4 +172,5 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.navigation.ui)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.security.crypto)
 }
