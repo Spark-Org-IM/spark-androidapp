@@ -16,12 +16,49 @@
     <string name="menu_slideshow">Slideshow</string>
     <string name="menu_news">News</string>
     <string name="menu_contact">Contact</string>
+    <string name="menu_search">Search</string>
     <string name="news_empty">No news yet.</string>
     <string name="news_group_inactive">Archived (%1$d)</string>
     <string name="news_group_inactive_toggle">Expand or collapse archived news</string>
     <string name="contact_empty">No contacts yet.</string>
 
-    <string name="menu_search">Search</string>
+    <string name="menu_status">Status</string>
+    <string name="status_empty">No server status available.</string>
+    <string name="status_node_specs">%1$s · %2$d cores</string>
+    <string name="status_node_online">Online</string>
+    <string name="status_node_offline">Offline</string>
+
+    <string name="status_detail_unknown_node">Unknown node</string>
+    <string name="status_detail_no_data">Waiting for data…</string>
+    <string name="status_detail_updated_at">Updated %1$s</string>
+    <string name="status_detail_cores">%1$d cores</string>
+    <string name="status_detail_cores_physical">%1$d (%2$d physical)</string>
+
+    <string name="status_detail_cpu">CPU</string>
+    <string name="status_detail_memory">Memory</string>
+    <string name="status_detail_swap">Swap</string>
+    <string name="status_detail_load">Load average</string>
+    <string name="status_detail_network">Network</string>
+    <string name="status_detail_connections">Connections</string>
+    <string name="status_detail_disk">Storage</string>
+    <string name="status_detail_specs">Specifications</string>
+
+    <string name="status_detail_value_pair">%1$s / %2$s</string>
+    <string name="status_detail_load_value">1m %1$.2f · 5m %2$.2f · 15m %3$.2f</string>
+    <string name="status_detail_network_value">↑ %1$s · ↓ %2$s</string>
+    <string name="status_detail_connections_value">TCP %1$d · UDP %2$d</string>
+
+    <string name="status_detail_spec_cpu">Processor</string>
+    <string name="status_detail_spec_cores">CPU cores</string>
+    <string name="status_detail_spec_arch">Architecture</string>
+    <string name="status_detail_spec_os">Operating system</string>
+    <string name="status_detail_spec_kernel">Kernel</string>
+    <string name="status_detail_spec_gpu">GPU</string>
+    <string name="status_detail_spec_virtualization">Virtualization</string>
+    <string name="status_detail_spec_region">Region</string>
+    <string name="status_detail_spec_mem">Memory total</string>
+    <string name="status_detail_spec_disk">Disk total</string>
+
     <string name="search_hint">Search news and contacts</string>
     <string name="search_empty_prompt">Enter a keyword to search news and contacts.</string>
     <string name="search_no_result">No results for “%1$s”.</string>
@@ -79,6 +116,11 @@
     <string name="settings_theme_follow_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark (pure black)</string>
+
+    <string name="settings_status_poll_title">Status refresh interval</string>
+    <string name="settings_status_poll_15s">Every 15 seconds</string>
+    <string name="settings_status_poll_30s">Every 30 seconds</string>
+    <string name="settings_status_poll_60s">Every 60 seconds</string>
 
     <string name="settings_logging_title">Diagnostics</string>
     <string name="settings_logging_switch">Record logs</string>

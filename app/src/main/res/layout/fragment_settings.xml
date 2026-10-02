@@ -76,6 +76,22 @@
         android:layout_marginTop="8dp"
         android:spinnerMode="dropdown" />
 
+    <!-- Status poll interval -->
+    <TextView
+        android:id="@+id/text_status_poll_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="@string/settings_status_poll_title"
+        android:textSize="16sp" />
+
+    <Spinner
+        android:id="@+id/dropdown_status_poll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:spinnerMode="dropdown" />
+
     <!-- Debug logging -->
     <TextView
         android:id="@+id/text_logging_title"

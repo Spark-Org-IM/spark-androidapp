@@ -13,6 +13,7 @@ import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ContactRepository
 import org.sparkorg.sparkorg.databinding.FragmentContactBinding
 import org.sparkorg.sparkorg.ui.detail.ContactDetailFragment
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
@@ -25,7 +26,15 @@ class ContactFragment : Fragment() {
     private var _binding: FragmentContactBinding? = null
     private val binding get() = _binding!!
 
-    private val networkExecutor = Executors.newSingleThreadExecutor()
+    /**
+     * Worker thread for the cached read and the network refresh.
+     *
+     * Created per view lifetime and shut down in [onDestroyView]: a fragment
+     * instance outlives its view (back stack, configuration change), so a
+     * fragment-scoped executor would be reused after it was already shut down
+     * and every new task would be rejected with RejectedExecutionException.
+     */
+    private var networkExecutor: ExecutorService? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val adapter = ContactAdapter { slug -> openDetail(slug) }
@@ -45,6 +54,8 @@ class ContactFragment : Fragment() {
         binding.listContact.layoutManager = LinearLayoutManager(requireContext())
         binding.listContact.adapter = adapter
 
+        // Fresh pool for this view; the previous one was stopped in onDestroyView.
+        networkExecutor = Executors.newSingleThreadExecutor()
         loadContacts()
     }
 
@@ -56,8 +67,9 @@ class ContactFragment : Fragment() {
      */
     private fun loadContacts() {
         val context = requireContext().applicationContext
+        val executor = networkExecutor ?: return
 
-        networkExecutor.execute {
+        executor.execute {
             val cached = ContactRepository.loadContactsCached(context)
             if (cached != null) {
                 val items = cached.toItems()
@@ -111,16 +123,21 @@ class ContactFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         // Only the view is gone here; the fragment itself may come back (for
-        // example after returning from a detail screen). The executor must
-        // survive that, otherwise a rebuilt view would submit to a terminated
-        // pool and crash with RejectedExecutionException.
+        // example after returning from a detail screen). The pool belongs to
+        // the view, so it stops here and a fresh one is created on the next
+        // onViewCreated. Leaving it alive would leak the thread; keeping the
+        // reference and reusing a shut-down pool is what caused the crash.
         mainHandler.removeCallbacksAndMessages(null)
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
         _binding = null
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // The fragment is leaving for good, so the worker thread can stop.
-        networkExecutor.shutdownNow()
+        // View teardown already stopped the pool; this covers the case where
+        // the fragment is destroyed without a prior onDestroyView.
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
     }
 }

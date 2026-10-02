@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_home,
                 R.id.nav_news,
                 R.id.nav_contact,
+                R.id.nav_status,
                 R.id.nav_search,
                 R.id.nav_settings
             ),

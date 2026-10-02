@@ -19,6 +19,7 @@ import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.SettingsRepository
 import org.sparkorg.sparkorg.databinding.FragmentSettingsBinding
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
@@ -31,7 +32,7 @@ class SettingsFragment : Fragment() {
     private val binding get() = _binding!!
 
     /** Single background thread used for the blocking domain request. */
-    private val networkExecutor = Executors.newSingleThreadExecutor()
+    private var networkExecutor: ExecutorService? = null
 
     /** Posts refresh results back onto the UI thread. */
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -53,7 +54,11 @@ class SettingsFragment : Fragment() {
 
         setupLanguageDropdown()
         setupThemeDropdown()
+        setupStatusPollDropdown()
         setupLoggingSwitch()
+
+        // Fresh pool for this view; the previous one was stopped in onDestroyView.
+        networkExecutor = Executors.newSingleThreadExecutor()
     }
 
     /** Binds the "record logs" switch to the stored preference. */
@@ -80,7 +85,7 @@ class SettingsFragment : Fragment() {
         binding.buttonUpdateHomeUrl.isEnabled = false
         binding.textHomeUrlStatus.setText(R.string.settings_home_url_updating)
 
-        networkExecutor.execute {
+        networkExecutor?.execute {
             val updatedUrl = HomeUrlRepository.refreshHomeUrl(context)
             mainHandler.post {
                 // The view may already be gone if the user left the screen.
@@ -199,6 +204,52 @@ class SettingsFragment : Fragment() {
     }
 
     /**
+     * Populates the status refresh interval dropdown and persists the choice.
+     * Both the node list and the detail screen read this value on every poll,
+     * so the change applies as soon as those screens are reopened.
+     */
+    private fun setupStatusPollDropdown() {
+        val labels = STATUS_POLL_OPTIONS.map { seconds ->
+            when (seconds) {
+                SettingsRepository.STATUS_POLL_15S -> getString(R.string.settings_status_poll_15s)
+                SettingsRepository.STATUS_POLL_60S -> getString(R.string.settings_status_poll_60s)
+                else -> getString(R.string.settings_status_poll_30s)
+            }
+        }
+
+        val adapter = ArrayAdapter(
+            requireContext(), R.layout.item_language_dropdown, labels
+        )
+        binding.dropdownStatusPoll.adapter = adapter
+
+        val currentSeconds = SettingsRepository.getStatusPollIntervalSeconds(requireContext())
+        val currentIndex = STATUS_POLL_OPTIONS.indexOf(currentSeconds).coerceAtLeast(0)
+        // setSelection fires onItemSelected immediately, which would overwrite
+        // the stored preference on every screen open. Skip that first callback.
+        var isInitializing = true
+        binding.dropdownStatusPoll.setSelection(currentIndex)
+        binding.dropdownStatusPoll.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    if (isInitializing) {
+                        isInitializing = false
+                        return
+                    }
+                    SettingsRepository.setStatusPollIntervalSeconds(
+                        requireContext(), STATUS_POLL_OPTIONS[position]
+                    )
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+    }
+
+    /**
      * Asks the user whether to restart now. The choice is already persisted,
      * so cancelling simply keeps the current screen with the old language
      * until the app is restarted manually.
@@ -228,16 +279,33 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         // Only the view is gone here; the fragment itself may come back (for
-        // example after returning from a detail screen). The executor must
-        // survive that, otherwise a rebuilt view would submit to a terminated
-        // pool and crash with RejectedExecutionException.
+        // example after returning from a detail screen). The pool belongs to
+        // the view, so it stops here and a fresh one is created on the next
+        // onViewCreated. Leaving it alive would leak the thread; keeping the
+        // reference and reusing a shut-down pool is what caused the crash.
         mainHandler.removeCallbacksAndMessages(null)
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
         _binding = null
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // The fragment is leaving for good, so the worker thread can stop.
-        networkExecutor.shutdownNow()
+        // View teardown already stopped the pool; this covers the case where
+        // the fragment is destroyed without a prior onDestroyView.
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
+    }
+
+    companion object {
+        /**
+         * Selectable status refresh intervals, in seconds. Order defines the
+         * dropdown order and must stay in sync with [SettingsRepository].
+         */
+        private val STATUS_POLL_OPTIONS = intArrayOf(
+            SettingsRepository.STATUS_POLL_15S,
+            SettingsRepository.STATUS_POLL_30S,
+            SettingsRepository.STATUS_POLL_60S
+        )
     }
 }

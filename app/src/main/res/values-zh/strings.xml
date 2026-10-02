@@ -16,12 +16,49 @@
     <string name="menu_slideshow">幻灯片</string>
     <string name="menu_news">新闻</string>
     <string name="menu_contact">联系人</string>
+    <string name="menu_search">搜索</string>
     <string name="news_empty">暂无新闻。</string>
     <string name="news_group_inactive">已归档（%1$d）</string>
     <string name="news_group_inactive_toggle">展开或收起已归档新闻</string>
     <string name="contact_empty">暂无联系人。</string>
 
-    <string name="menu_search">搜索</string>
+    <string name="menu_status">服务器状态</string>
+    <string name="status_empty">暂无服务器状态。</string>
+    <string name="status_node_specs">%1$s · %2$d 核</string>
+    <string name="status_node_online">在线</string>
+    <string name="status_node_offline">离线</string>
+
+    <string name="status_detail_unknown_node">未知节点</string>
+    <string name="status_detail_no_data">正在等待数据…</string>
+    <string name="status_detail_updated_at">更新于 %1$s</string>
+    <string name="status_detail_cores">%1$d 核</string>
+    <string name="status_detail_cores_physical">%1$d（%2$d 物理核）</string>
+
+    <string name="status_detail_cpu">CPU</string>
+    <string name="status_detail_memory">内存</string>
+    <string name="status_detail_swap">交换空间</string>
+    <string name="status_detail_load">负载</string>
+    <string name="status_detail_network">网络</string>
+    <string name="status_detail_connections">连接数</string>
+    <string name="status_detail_disk">存储</string>
+    <string name="status_detail_specs">规格参数</string>
+
+    <string name="status_detail_value_pair">%1$s / %2$s</string>
+    <string name="status_detail_load_value">1 分钟 %1$.2f · 5 分钟 %2$.2f · 15 分钟 %3$.2f</string>
+    <string name="status_detail_network_value">↑ %1$s · ↓ %2$s</string>
+    <string name="status_detail_connections_value">TCP %1$d · UDP %2$d</string>
+
+    <string name="status_detail_spec_cpu">处理器</string>
+    <string name="status_detail_spec_cores">CPU 核心</string>
+    <string name="status_detail_spec_arch">架构</string>
+    <string name="status_detail_spec_os">操作系统</string>
+    <string name="status_detail_spec_kernel">内核</string>
+    <string name="status_detail_spec_gpu">GPU</string>
+    <string name="status_detail_spec_virtualization">虚拟化</string>
+    <string name="status_detail_spec_region">地区</string>
+    <string name="status_detail_spec_mem">内存总量</string>
+    <string name="status_detail_spec_disk">磁盘总量</string>
+
     <string name="search_hint">搜索新闻与联系人</string>
     <string name="search_empty_prompt">输入关键词以搜索新闻与联系人。</string>
     <string name="search_no_result">未找到与“%1$s”相关的结果。</string>
@@ -79,6 +116,11 @@
     <string name="settings_theme_follow_system">跟随系统</string>
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色（纯黑）</string>
+
+    <string name="settings_status_poll_title">状态刷新间隔</string>
+    <string name="settings_status_poll_15s">每 15 秒</string>
+    <string name="settings_status_poll_30s">每 30 秒</string>
+    <string name="settings_status_poll_60s">每 60 秒</string>
 
     <string name="settings_logging_title">诊断</string>
     <string name="settings_logging_switch">记录日志</string>

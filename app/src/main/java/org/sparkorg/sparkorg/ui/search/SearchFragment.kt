@@ -20,6 +20,7 @@ import org.sparkorg.sparkorg.data.SearchRepository
 import org.sparkorg.sparkorg.databinding.FragmentSearchBinding
 import org.sparkorg.sparkorg.ui.detail.ContactDetailFragment
 import org.sparkorg.sparkorg.ui.detail.NewsDetailFragment
+import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
@@ -34,7 +35,15 @@ class SearchFragment : Fragment() {
     private var _binding: FragmentSearchBinding? = null
     private val binding get() = _binding!!
 
-    private val networkExecutor = Executors.newSingleThreadExecutor()
+    /**
+     * Worker thread for index building and matching.
+     *
+     * Created per view lifetime and shut down in [onDestroyView]: a fragment
+     * instance outlives its view (back stack, configuration change), so a
+     * fragment-scoped executor would be reused after it was already shut down
+     * and every new task would be rejected with RejectedExecutionException.
+     */
+    private var networkExecutor: ExecutorService? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private val adapter = SearchAdapter { result -> openDetail(result) }
@@ -82,6 +91,8 @@ class SearchFragment : Fragment() {
             }
         }
 
+        // Fresh pool for this view; the previous one was stopped in onDestroyView.
+        networkExecutor = Executors.newSingleThreadExecutor()
         buildIndex()
     }
 
@@ -97,7 +108,7 @@ class SearchFragment : Fragment() {
         binding.progressSearch.visibility = View.VISIBLE
         showStatus(null)
 
-        networkExecutor.execute {
+        networkExecutor?.execute {
             // Cheap, offline: gives the user something to search immediately.
             val cachedIndex = SearchRepository.buildCachedIndex(context)
             mainHandler.post {
@@ -170,17 +181,23 @@ class SearchFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         // Only the view is gone here; the fragment itself may come back (for
-        // example after returning from a detail screen). The executor must
-        // survive that, otherwise a rebuilt view would submit to a terminated
-        // pool and crash with RejectedExecutionException.
+        // example after returning from a detail screen). The pool belongs to
+        // the view, so it stops here and a fresh one is created on the next
+        // onViewCreated. Leaving it alive would leak the thread; keeping the
+        // reference and reusing a shut-down pool is what caused the crash.
         mainHandler.removeCallbacks(searchRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
         _binding = null
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // The fragment is leaving for good, so the worker thread can stop.
-        networkExecutor.shutdownNow()
+        // View teardown already stopped the pool; this covers the case where
+        // the fragment is destroyed without a prior onDestroyView.
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
     }
 
     private companion object {

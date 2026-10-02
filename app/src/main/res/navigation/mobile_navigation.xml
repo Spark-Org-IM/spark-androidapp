@@ -69,6 +69,27 @@
     </fragment>
 
     <fragment
+        android:id="@+id/nav_status"
+        android:name="org.sparkorg.sparkorg.ui.status.StatusFragment"
+        android:label="@string/menu_status"
+        tools:layout="@layout/fragment_status">
+        <!-- Same as nav_news: the node detail must be stacked, not replaced. -->
+        <action
+            android:id="@+id/action_nav_status_to_nav_status_detail"
+            app:destination="@id/nav_status_detail" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_status_detail"
+        android:name="org.sparkorg.sparkorg.ui.status.StatusDetailFragment"
+        android:label="@string/menu_status"
+        tools:layout="@layout/fragment_status_detail">
+        <argument
+            android:name="uuid"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
         android:id="@+id/nav_settings"
         android:name="org.sparkorg.sparkorg.ui.settings.SettingsFragment"
         android:label="@string/menu_settings"
