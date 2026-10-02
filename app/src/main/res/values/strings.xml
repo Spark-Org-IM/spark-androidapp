@@ -6,7 +6,7 @@
     <string name="navigation_drawer_open">Open navigation drawer</string>
     <string name="navigation_drawer_close">Close navigation drawer</string>
     <string name="nav_header_title">Spark ORG</string>
-    <string name="nav_header_subtitle">info@appdevforall.org</string>
+    <string name="nav_header_subtitle">A student organization and community dedicated to free software</string>
     <string name="nav_header_desc">Navigation header</string>
 
     <string name="action_settings">Settings</string>
@@ -160,5 +160,19 @@
         The JSON is deliberately not translated: it is a machine-readable
         statement, not user-visible text.
     -->
+    <string name="home_logo_desc">Spark ORG logo</string>
+    <string name="home_title">Spark ORG</string>
+    <string name="home_subtitle">Production, use, improvement and promotion of free software.</string>
+    <string name="home_section_news">Latest updates</string>
+    <string name="home_section_explore">Explore</string>
+    <string name="home_footer">© 2026 Spark ORG. Free software, free spirit.</string>
+    <string name="home_card_about_title">About us</string>
+    <string name="home_card_about_desc">A student organization and community dedicated to free software.</string>
+    <string name="home_card_repos_title">Code repositories</string>
+    <string name="home_card_repos_desc">Browse our projects hosted on Spark Git.</string>
+    <string name="home_card_platform_title">Open platform</string>
+    <string name="home_card_platform_desc">Spark Git, Spark Forum and Spark ORG Cloud.</string>
+    <string name="home_card_contact_title">Contact us</string>
+    <string name="home_card_contact_desc">Reach the team behind Spark ORG.</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.get_login_creds\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://sparkorg.dpdns.org\"}}]</string>
 </resources>

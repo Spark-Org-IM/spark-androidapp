@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- White rounded plate behind the brand mark.
+     The launcher icon is a white-backed adaptive icon; placing it on a plain
+     surface would show a hard white square on dark themes. This plate gives it
+     a consistent, theme-independent backing. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FFFFFFFF" />
+    <corners android:radius="16dp" />
+</shape>

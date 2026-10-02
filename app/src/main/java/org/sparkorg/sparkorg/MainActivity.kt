@@ -168,7 +168,8 @@ class MainActivity : AppCompatActivity() {
         return super.onSupportNavigateUp()
     }
 
-    private fun openUrl(url: String) {
+    /** Opens [url] in the system browser. Shared with the home screen cards. */
+    internal fun openUrl(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         startActivity(intent)
     }

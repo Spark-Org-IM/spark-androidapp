@@ -1,43 +1,150 @@
 package org.sparkorg.sparkorg.ui.home
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-
+import androidx.navigation.fragment.findNavController
+import org.sparkorg.sparkorg.MainActivity
+import org.sparkorg.sparkorg.R
+import org.sparkorg.sparkorg.data.NewsRepository
 import org.sparkorg.sparkorg.databinding.FragmentHomeBinding
+import org.sparkorg.sparkorg.databinding.ItemHomeCardBinding
+import org.sparkorg.sparkorg.databinding.ItemHomeNewsBinding
+import org.sparkorg.sparkorg.ui.detail.NewsDetailFragment
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
+/**
+ * Home screen: brand block, latest news and quick entry cards.
+ *
+ * The news block reads the three newest headlines from [NewsRepository] just
+ * like the news tab does: a cached list renders instantly and a background
+ * refresh replaces it. Tapping a headline opens the news detail screen;
+ * tapping a card opens the matching page of the website.
+ */
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
-
-    // This property is only valid between onCreateView and
-    // onDestroyView.
     private val binding get() = _binding!!
+
+    /** Number of headlines shown on the home screen. */
+    private val headlineCount = 3
+
+    /** Worker thread for the cached read and the network refresh. */
+    private var networkExecutor: ExecutorService? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
-        val homeViewModel =
-            ViewModelProvider(this).get(HomeViewModel::class.java)
-
         _binding = FragmentHomeBinding.inflate(inflater, container, false)
-        val root: View = binding.root
+        return binding.root
+    }
 
-        val textView: TextView = binding.textHome
-        homeViewModel.text.observe(viewLifecycleOwner) {
-            textView.text = it
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        ViewModelProvider(this).get(HomeViewModel::class.java)
+        bindCards()
+        // Fresh pool for this view; the previous one is stopped in onDestroyView.
+        networkExecutor = Executors.newSingleThreadExecutor()
+        loadHeadlines()
+    }
+
+    /**
+     * Renders the cached headlines first, then refreshes them from the API.
+     * A failed refresh keeps whatever is already on screen, and an empty result
+     * hides the news block instead of leaving a blank gap.
+     */
+    private fun loadHeadlines() {
+        val context = requireContext().applicationContext
+        val executor = networkExecutor ?: return
+
+        executor.execute {
+            val cached = NewsRepository.loadNewsCached(context)
+            if (cached != null) {
+                mainHandler.post {
+                    if (_binding != null) bindNews(cached.toHeadlines())
+                }
+            }
+            val refreshed = NewsRepository.refreshNews(context)
+            mainHandler.post {
+                if (_binding == null) return@post
+                if (refreshed != null) bindNews(refreshed.toHeadlines())
+            }
         }
-        return root
+    }
+
+    /** Takes the newest [headlineCount] active entries, already date-ordered. */
+    private fun List<NewsRepository.NewsSummary>.toHeadlines(): List<NewsRepository.NewsSummary> =
+        filter { it.active }.take(headlineCount)
+
+    /** Inflates the headline rows; tapping one opens its detail screen. */
+    private fun bindNews(items: List<NewsRepository.NewsSummary>) {
+        val container = binding.containerHomeNews
+        container.removeAllViews()
+        container.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        items.forEach { item ->
+            val row = ItemHomeNewsBinding.inflate(layoutInflater, container, false)
+            row.textHomeNewsDate.text = item.date
+            row.textHomeNewsTitle.text = item.title
+            row.root.setOnClickListener { openDetail(item.slug) }
+            container.addView(row.root)
+        }
+    }
+
+    /** Inflates the quick entry cards below the news block. */
+    private fun bindCards() {
+        val container = binding.containerHomeCards
+        container.removeAllViews()
+        HomeContent.cards.forEach { item ->
+            val card = ItemHomeCardBinding.inflate(layoutInflater, container, false)
+            card.textHomeCardTitle.setText(item.titleRes)
+            card.textHomeCardDesc.setText(item.descRes)
+            card.root.setOnClickListener { openUrl(item.url) }
+            container.addView(card.root)
+        }
+    }
+
+    /** Opens the news detail screen for [slug]. */
+    private fun openDetail(slug: String) {
+        val args = Bundle().apply { putString(NewsDetailFragment.ARG_SLUG, slug) }
+        findNavController().navigate(R.id.action_nav_home_to_nav_news_detail, args)
+    }
+
+    /** Hands the page over to the system browser, like the toolbar menu does. */
+    private fun openUrl(url: String) {
+        (activity as? MainActivity)?.openUrl(url)
     }
 
     override fun onDestroyView() {
         super.onDestroyView()
+        // The pool belongs to the view; a fragment instance outlives its view,
+        // so reusing a shut-down pool would reject every later task.
+        mainHandler.removeCallbacksAndMessages(null)
+        networkExecutor?.shutdownNow()
+        networkExecutor = null
         _binding = null
     }
+}
+
+/** Static description of the home screen content. */
+private object HomeContent {
+
+    private const val DOMAIN = "https://sparkorg.dpdns.org"
+
+    data class CardItem(val titleRes: Int, val descRes: Int, val url: String)
+
+    val cards: List<CardItem> = listOf(
+        CardItem(R.string.home_card_about_title, R.string.home_card_about_desc, "$DOMAIN/en-us/page/about.html"),
+        CardItem(R.string.home_card_repos_title, R.string.home_card_repos_desc, "https://git.sparkorg.dpdns.org"),
+        CardItem(R.string.home_card_platform_title, R.string.home_card_platform_desc, "$DOMAIN/en-us/page/platform.html"),
+        CardItem(R.string.home_card_contact_title, R.string.home_card_contact_desc, "$DOMAIN/en-us/page/contact.html")
+    )
 }

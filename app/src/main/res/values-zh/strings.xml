@@ -6,7 +6,7 @@
     <string name="navigation_drawer_open">打开侧边栏</string>
     <string name="navigation_drawer_close">关闭侧边栏</string>
     <string name="nav_header_title">Spark ORG</string>
-    <string name="nav_header_subtitle">info@appdevforall.org</string>
+    <string name="nav_header_subtitle">一个致力于自由软件事业的学生组织和社区</string>
     <string name="nav_header_desc">侧边栏头部</string>
 
     <string name="action_settings">设置</string>
@@ -146,4 +146,18 @@
     <string name="account_error_password_login_disabled">该服务器已关闭密码登录。</string>
     <string name="account_error_two_factor_required">该账户需要两步验证码。</string>
     <string name="account_error_unreachable">无法连接服务器，请检查网络。</string>
+    <string name="home_logo_desc">Spark ORG 弽标</string>
+    <string name="home_title">Spark ORG</string>
+    <string name="home_subtitle">制作，使用，改进，推广自由软件</string>
+    <string name="home_section_news">最新动态</string>
+    <string name="home_section_explore">探索</string>
+    <string name="home_footer">© 2026 Spark ORG. 自由软件，自由精神。</string>
+    <string name="home_card_about_title">关于我们</string>
+    <string name="home_card_about_desc">一个致力于自由软件事业的学生组繇和社区。</string>
+    <string name="home_card_repos_title">代码仓库</string>
+    <string name="home_card_repos_desc">浏览我们托载在 Spark Git 上的项目。</string>
+    <string name="home_card_platform_title">开放平台</string>
+    <string name="home_card_platform_desc">Spark Git、Spark Forum 与 Spark ORG Cloud。</string>
+    <string name="home_card_contact_title">联系我们</string>
+    <string name="home_card_contact_desc">联系 Spark ORG 背后的团队。</string>
 </resources>
