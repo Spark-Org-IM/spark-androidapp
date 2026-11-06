@@ -60,6 +60,14 @@ class StatusDetailFragment : Fragment() {
     private var firstLoad = true
 
     /**
+     * End of the active fast-refresh window (epoch millis), 0 when idle.
+     *
+     * While active the poll runs every second instead of the settings interval;
+     * [fastCountdownTask] keeps the button label in sync and ends the window.
+     */
+    private var fastUntilMillis = 0L
+
+    /**
      * Metrics kept across polls. The API window (~1 minute) is shorter than a
      * useful chart, so each poll appends its samples and the union is plotted.
      * Bounded by [MAX_HISTORY] to keep memory and chart cost constant.
@@ -74,6 +82,22 @@ class StatusDetailFragment : Fragment() {
         override fun run() {
             load(initial = false)
             mainHandler.postDelayed(this, pollIntervalMillis())
+        }
+    }
+
+    /**
+     * Ticks once per second while fast refresh is active: repaints the button
+     * countdown and ends the window when its deadline passes.
+     */
+    private val fastCountdownTask = object : Runnable {
+        override fun run() {
+            val remainingMillis = fastUntilMillis - System.currentTimeMillis()
+            if (remainingMillis <= 0L) {
+                stopFastRefresh()
+                return
+            }
+            renderFastButton()
+            mainHandler.postDelayed(this, 1000L)
         }
     }
 
@@ -95,12 +119,22 @@ class StatusDetailFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.buttonStatusDetailRetry.setOnClickListener { load(initial = true) }
+        binding.buttonStatusDetailFast.setOnClickListener {
+            if (isFastRefreshActive()) stopFastRefresh() else startFastRefresh()
+        }
 
         if (uuid.isBlank()) {
             // Defensive: navigation always supplies an argument, but a blank id
             // can never be resolved, so fail fast into the error state.
             showError()
             return
+        }
+
+        // A view recreated mid-window must resume the countdown; the deadline
+        // itself survives because it is stored as an absolute timestamp.
+        if (isFastRefreshActive()) {
+            renderFastButton()
+            mainHandler.post(fastCountdownTask)
         }
 
         // Fresh pool for this view; the previous one was stopped in onDestroyView.
@@ -186,7 +220,10 @@ class StatusDetailFragment : Fragment() {
         val info = node
         val online = info?.isOnline(
             now,
-            KomariRepository.onlineTimeoutMillis(pollIntervalMillis())
+            // The timeout tracks the normal interval on purpose: a Komari node
+            // heartbeats every 3-4s, so tying it to the 1s fast-refresh poll
+            // would flip a healthy node to "offline" between heartbeats.
+            KomariRepository.onlineTimeoutMillis(settingsPollIntervalMillis())
         ) ?: false
         val onlineColor = if (online) ONLINE_COLOR else OFFLINE_COLOR
 
@@ -386,8 +423,54 @@ class StatusDetailFragment : Fragment() {
     }
 
     /** Reads the poll interval preference, falling back to the default. */
-    private fun pollIntervalMillis(): Long =
+    private fun settingsPollIntervalMillis(): Long =
         SettingsRepository.getStatusPollIntervalSeconds(requireContext()) * 1000L
+
+    /**
+     * Effective delay until the next poll: 1s while the fast-refresh window is
+     * open, otherwise the user-configured interval. Once the window expires
+     * every later schedule naturally falls back to the setting.
+     */
+    private fun pollIntervalMillis(): Long =
+        if (isFastRefreshActive()) FAST_POLL_INTERVAL_MILLIS else settingsPollIntervalMillis()
+
+    /** True while the 30s fast-refresh window has not yet reached its deadline. */
+    private fun isFastRefreshActive(): Boolean = fastUntilMillis > System.currentTimeMillis()
+
+    /**
+     * Opens the 30s fast-refresh window: the poll is re-armed immediately (so
+     * the first fast refresh lands right away) and the countdown starts.
+     */
+    private fun startFastRefresh() {
+        fastUntilMillis = System.currentTimeMillis() + FAST_REFRESH_WINDOW_MILLIS
+        renderFastButton()
+        mainHandler.removeCallbacks(fastCountdownTask)
+        mainHandler.post(fastCountdownTask)
+        // Re-arm the poll now instead of waiting out the previous delay.
+        mainHandler.removeCallbacks(pollTask)
+        mainHandler.post(pollTask)
+    }
+
+    /** Closes the fast-refresh window and returns to the configured interval. */
+    private fun stopFastRefresh() {
+        fastUntilMillis = 0L
+        mainHandler.removeCallbacks(fastCountdownTask)
+        renderFastButton()
+        schedulePoll()
+    }
+
+    /** Repaints the button: countdown label while active, idle label otherwise. */
+    private fun renderFastButton() {
+        if (_binding == null) return
+        binding.buttonStatusDetailFast.text = if (isFastRefreshActive()) {
+            // Round up so the label starts at 30s and never shows 0s.
+            val remainingSeconds =
+                ((fastUntilMillis - System.currentTimeMillis() + 999L) / 1000L).toInt()
+            getString(R.string.status_detail_fast_stop, remainingSeconds)
+        } else {
+            getString(R.string.status_detail_fast_refresh)
+        }
+    }
 
     /** Shows the spinner; used for the cold start only. */
     private fun showLoading() {
@@ -429,6 +512,10 @@ class StatusDetailFragment : Fragment() {
 
         /** Upper bound on the retained metric samples (roughly 10 minutes at 15s). */
         private const val MAX_HISTORY = 60
+
+        /** Fast refresh: 30s window polling once per second, see startFastRefresh. */
+        private const val FAST_REFRESH_WINDOW_MILLIS = 30_000L
+        private const val FAST_POLL_INTERVAL_MILLIS = 1_000L
 
         /** Font size of the specs table rows, in scaled pixels. */
         private const val SPEC_TEXT_SIZE_SP = 13f

@@ -47,6 +47,16 @@
                     android:layout_height="wrap_content"
                     android:textAppearance="?attr/textAppearanceCaption"
                     android:textColor="?android:attr/textColorSecondary" />
+
+                <!-- Toggles a 30s window polling every second; shows the countdown while active. -->
+                <Button
+                    android:id="@+id/button_status_detail_fast"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:minHeight="0dp"
+                    android:text="@string/status_detail_fast_refresh"
+                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView

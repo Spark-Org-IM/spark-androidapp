@@ -34,6 +34,10 @@
     <string name="status_detail_cores">%1$d cores</string>
     <string name="status_detail_cores_physical">%1$d (%2$d physical)</string>
 
+    <!-- Fast refresh: 30s window of 1s polls; the stop label carries the remaining seconds. -->
+    <string name="status_detail_fast_refresh">Fast refresh</string>
+    <string name="status_detail_fast_stop">Stop (%1$ds)</string>
+
     <string name="status_detail_cpu">CPU</string>
     <string name="status_detail_memory">Memory</string>
     <string name="status_detail_swap">Swap</string>
@@ -171,7 +175,7 @@
     <string name="home_card_repos_title">Code repositories</string>
     <string name="home_card_repos_desc">Browse our projects hosted on Spark Git.</string>
     <string name="home_card_platform_title">Open platform</string>
-    <string name="home_card_platform_desc">Spark Git, Spark Forum and Spark ORG Cloud.</string>
+    <string name="home_card_platform_desc">Explore the open services and tools we provide.</string>
     <string name="home_card_contact_title">Contact us</string>
     <string name="home_card_contact_desc">Reach the team behind Spark ORG.</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.get_login_creds\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://sparkorg.dpdns.org\"}}]</string>

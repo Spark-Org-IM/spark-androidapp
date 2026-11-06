@@ -34,6 +34,10 @@
     <string name="status_detail_cores">%1$d 核</string>
     <string name="status_detail_cores_physical">%1$d（%2$d 物理核）</string>
 
+    <!-- 高速刷新：30 秒窗口内每秒轮询；停止文案携带剩余秒数。 -->
+    <string name="status_detail_fast_refresh">高速刷新</string>
+    <string name="status_detail_fast_stop">停止（%1$ds）</string>
+
     <string name="status_detail_cpu">CPU</string>
     <string name="status_detail_memory">内存</string>
     <string name="status_detail_swap">交换空间</string>
@@ -153,11 +157,11 @@
     <string name="home_section_explore">探索</string>
     <string name="home_footer">© 2026 Spark ORG. 自由软件，自由精神。</string>
     <string name="home_card_about_title">关于我们</string>
-    <string name="home_card_about_desc">一个致力于自由软件事业的学生组繇和社区。</string>
+    <string name="home_card_about_desc">一个致力于自由软件事业的学生组织和社区</string>
     <string name="home_card_repos_title">代码仓库</string>
-    <string name="home_card_repos_desc">浏览我们托载在 Spark Git 上的项目。</string>
+    <string name="home_card_repos_desc">浏览我们托管在 Spark Git 上的项目</string>
     <string name="home_card_platform_title">开放平台</string>
-    <string name="home_card_platform_desc">Spark Git、Spark Forum 与 Spark ORG Cloud。</string>
+    <string name="home_card_platform_desc">了解我们提供的开放服务和工具</string>
     <string name="home_card_contact_title">联系我们</string>
-    <string name="home_card_contact_desc">联系 Spark ORG 背后的团队。</string>
+    <string name="home_card_contact_desc">联系 Spark ORG 背后的团队</string>
 </resources>
