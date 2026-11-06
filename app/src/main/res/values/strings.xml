@@ -106,6 +106,15 @@
     <string name="settings_home_url_updating">Updating…</string>
     <string name="settings_home_url_update_success">Updated: %1$s</string>
     <string name="settings_home_url_update_failed">Update failed. Please check your network and try again.</string>
+    <string name="settings_home_url_long_press_hint">Long-press the button to set a custom address.</string>
+    <string name="settings_home_url_custom_title">Set custom home address</string>
+    <string name="settings_home_url_custom_hint">https://example.com</string>
+    <string name="settings_home_url_custom_save">Save</string>
+    <string name="settings_home_url_custom_cancel">Cancel</string>
+    <string name="settings_home_url_custom_restore">Restore automatic</string>
+    <string name="settings_home_url_custom_invalid">Please enter an address.</string>
+    <string name="settings_home_url_custom_saved">Custom address saved: %1$s</string>
+    <string name="settings_home_url_custom_active">Using a custom address. Long-press the button to change it or restore the automatic address.</string>
 
     <string name="settings_language_title">Language</string>
     <string name="settings_language_restart_hint">The app restarts after switching language.</string>

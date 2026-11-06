@@ -29,6 +29,14 @@
         android:text="@string/settings_update_home_url_action" />
 
     <TextView
+        android:id="@+id/text_home_url_long_press_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/settings_home_url_long_press_hint"
+        android:textSize="12sp" />
+
+    <TextView
         android:id="@+id/text_home_url_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

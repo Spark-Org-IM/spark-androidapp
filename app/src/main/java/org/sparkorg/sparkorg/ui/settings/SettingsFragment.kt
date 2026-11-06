@@ -5,11 +5,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import org.sparkorg.sparkorg.MainActivity
@@ -50,6 +53,11 @@ class SettingsFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.buttonUpdateHomeUrl.setOnClickListener { startHomeUrlRefresh() }
+        // Long-press stores a manual override instead of syncing from the API.
+        binding.buttonUpdateHomeUrl.setOnLongClickListener {
+            showCustomHomeUrlDialog()
+            true
+        }
         renderCurrentHomeUrl()
 
         setupLanguageDropdown()
@@ -71,14 +79,21 @@ class SettingsFragment : Fragment() {
 
     /** Shows the URL the home button currently resolves to. */
     private fun renderCurrentHomeUrl() {
-        val url = HomeUrlRepository.getHomeUrl(requireContext())
+        val context = requireContext()
+        val url = HomeUrlRepository.getHomeUrl(context)
         binding.textHomeUrlValue.text =
             getString(R.string.settings_home_url_current, url)
+        if (HomeUrlRepository.hasCustomHomeUrl(context)) {
+            binding.textHomeUrlStatus.setText(R.string.settings_home_url_custom_active)
+        }
     }
 
     /**
      * Requests the latest primary domain on a background thread, disabling the
      * button and showing progress until the result comes back.
+     *
+     * A successful refresh also drops any custom override, because tapping the
+     * button is an explicit request to go back to the API-provided address.
      */
     private fun startHomeUrlRefresh() {
         val context = requireContext().applicationContext
@@ -92,6 +107,7 @@ class SettingsFragment : Fragment() {
                 if (_binding == null) return@post
                 binding.buttonUpdateHomeUrl.isEnabled = true
                 if (updatedUrl != null) {
+                    HomeUrlRepository.clearCustomHomeUrl(context)
                     binding.textHomeUrlValue.text =
                         getString(R.string.settings_home_url_current, updatedUrl)
                     binding.textHomeUrlStatus.text =
@@ -102,6 +118,63 @@ class SettingsFragment : Fragment() {
                 }
             }
         }
+    }
+
+    /**
+     * Opens the long-press dialog for a custom home address. Saving stores an
+     * override that automatic syncs will not replace; "Restore automatic"
+     * removes it and syncs again.
+     */
+    private fun showCustomHomeUrlDialog() {
+        val context = requireContext()
+        val input = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setSingleLine()
+            setText(HomeUrlRepository.getHomeUrl(context))
+            setSelection(text.length)
+            hint = getString(R.string.settings_home_url_custom_hint)
+        }
+        val container = FrameLayout(context).apply {
+            val horizontal = (resources.displayMetrics.density * 24).toInt()
+            setPadding(horizontal, 0, horizontal, 0)
+            addView(input)
+        }
+
+        val builder = AlertDialog.Builder(context)
+            .setTitle(R.string.settings_home_url_custom_title)
+            .setView(container)
+            .setPositiveButton(R.string.settings_home_url_custom_save, null)
+            .setNegativeButton(R.string.settings_home_url_custom_cancel, null)
+
+        if (HomeUrlRepository.hasCustomHomeUrl(context)) {
+            builder.setNeutralButton(R.string.settings_home_url_custom_restore) { _, _ ->
+                HomeUrlRepository.clearCustomHomeUrl(context)
+                renderCurrentHomeUrl()
+                startHomeUrlRefresh()
+            }
+        }
+
+        val dialog = builder.create()
+        // The default positive-button listener dismisses the dialog even when
+        // the input is empty, so validate manually and keep it open on error.
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val raw = input.text.toString().trim()
+                if (raw.isEmpty()) {
+                    input.error = getString(R.string.settings_home_url_custom_invalid)
+                    return@setOnClickListener
+                }
+                val saved = HomeUrlRepository.setCustomHomeUrl(context, raw)
+                if (_binding != null) {
+                    binding.textHomeUrlValue.text =
+                        getString(R.string.settings_home_url_current, saved)
+                    binding.textHomeUrlStatus.text =
+                        getString(R.string.settings_home_url_custom_saved, saved)
+                }
+                dialog.dismiss()
+            }
+        }
+        dialog.show()
     }
 
     /**
