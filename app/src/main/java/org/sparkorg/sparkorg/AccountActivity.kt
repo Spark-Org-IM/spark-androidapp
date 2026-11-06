@@ -30,7 +30,7 @@ class AccountActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityAccountBinding
 
-    private val accounts by lazy { AccountRepository.getAccounts() }
+    private val accounts by lazy { AccountRepository.getAccounts(applicationContext) }
 
     /** Index of the tab currently displayed. Restored across recreation. */
     private var selectedIndex = 0

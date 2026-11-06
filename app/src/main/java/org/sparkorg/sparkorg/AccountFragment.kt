@@ -1,10 +1,15 @@
 package org.sparkorg.sparkorg
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import org.sparkorg.sparkorg.data.AccountProfile
 import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AccountRepository.Account
 import org.sparkorg.sparkorg.data.AccountRepository.Kind
@@ -20,9 +25,15 @@ import java.util.concurrent.Executors
  * looked up by id in [AccountRepository], so the fragment survives being
  * recreated by the framework.
  *
- * The credential form stays collapsed until the user asks to sign in: autofill
- * services only offer to save credentials when they can see an explicit submit
- * step, so the form is revealed on demand and committed with its own button.
+ * Two sign-in paths share the same template:
+ *  - the web button hands off to the system browser (passkeys and the browser's
+ *    password manager keep working, unlike in an old embedded WebView);
+ *  - the username/password form authenticates in the app, including a second
+ *    step for TOTP / recovery codes so non-passkey 2FA users never have to
+ *    finish the login in the web UI.
+ *
+ * After sign-in only non-private profile fields are shown. Signing out always
+ * asks for confirmation first.
  */
 class AccountFragment : Fragment() {
 
@@ -34,6 +45,13 @@ class AccountFragment : Fragment() {
 
     /** True while a request is in flight, so repeated taps are ignored. */
     private var busy = false
+
+    /**
+     * Short-lived session returned by the password step while waiting for a
+     * TOTP / recovery code. Kept in memory only: rotating the screen simply
+     * asks for the password again, which is safer than persisting it.
+     */
+    private var pendingTwoFactorToken: String? = null
 
     /**
      * Single worker for the blocking account calls.
@@ -60,14 +78,17 @@ class AccountFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val account = AccountRepository.getAccounts().firstOrNull { it.id == accountId }
+        val account = AccountRepository.getAccounts(requireContext())
+            .firstOrNull { it.id == accountId }
         if (account == null) {
             // The account list changed under us: show the empty state instead
             // of a blank card.
             binding.textAccountName.setText(R.string.account_empty)
-            binding.buttonAccountAction.visibility = View.GONE
-            binding.buttonAccountAdd.visibility = View.GONE
+            binding.textAccountState.visibility = View.GONE
+            binding.groupAccountSignedOut.visibility = View.GONE
             binding.groupAccountForm.visibility = View.GONE
+            binding.groupAccountTwoFactor.visibility = View.GONE
+            binding.groupAccountProfile.visibility = View.GONE
             return
         }
 
@@ -75,28 +96,38 @@ class AccountFragment : Fragment() {
         binding.textAccountKind.text = getString(kindLabel(account.kind))
         binding.textAccountEndpoint.text = account.endpoint
 
-        binding.buttonAccountAction.setOnClickListener {
-            if (AccountRepository.isSignedIn(requireContext(), account.id)) {
-                signOut(account)
-            } else {
-                showForm()
-            }
-        }
+        binding.buttonAccountWebLogin.setOnClickListener { openWebLogin(account) }
+        binding.buttonAccountAction.setOnClickListener { showForm() }
         binding.buttonAccountSubmit.setOnClickListener { submit(account) }
         binding.buttonAccountCancel.setOnClickListener { hideForm() }
-
-        // Account management is not implemented yet: keep the entry point
-        // visible but inert so the screen does not look unfinished.
-        binding.buttonAccountAdd.setOnClickListener { /* TODO: add account */ }
+        binding.buttonAccountTwoFactorSubmit.setOnClickListener { submitTwoFactor(account) }
+        binding.buttonAccountTwoFactorCancel.setOnClickListener { cancelTwoFactor() }
+        binding.buttonAccountSignOut.setOnClickListener { confirmSignOut(account) }
 
         renderState(account)
+    }
+
+    /** Opens the service's web login in the system browser (never a WebView). */
+    private fun openWebLogin(account: Account) {
+        if (busy) return
+        val url = AccountRepository.webLoginUrl(requireContext(), account.id) ?: return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            AppLog.w(TAG, "No browser for $url", e)
+            showError(R.string.account_error_no_browser)
+        }
     }
 
     /** Reveals the credential form so the user can type and submit. */
     private fun showForm() {
         if (busy) return
+        pendingTwoFactorToken = null
         showError(null)
+        showTwoFactorError(null)
+        binding.groupAccountTwoFactor.visibility = View.GONE
         binding.groupAccountForm.visibility = View.VISIBLE
+        binding.inputAccountUsername.requestFocus()
     }
 
     /** Collapses the form again, discarding anything typed into it. */
@@ -111,8 +142,8 @@ class AccountFragment : Fragment() {
      * Validates the typed credentials and hands them to the repository.
      *
      * The repository call blocks on network I/O, so it runs on the worker
-     * thread; its result decides whether the form is closed or kept open with
-     * an error message.
+     * thread; its result decides whether the form closes, the 2FA step opens,
+     * or an error message is shown.
      */
     private fun submit(account: Account) {
         if (busy) return
@@ -133,15 +164,113 @@ class AccountFragment : Fragment() {
             postToView {
                 setBusy(false)
                 // The password is consumed either way: never keep it in memory.
-                clearCredentials()
-                if (result is SignInResult.Success) {
-                    binding.groupAccountForm.visibility = View.GONE
-                } else {
-                    showError(errorMessage(result))
+                clearPassword()
+                when (result) {
+                    is SignInResult.Success -> {
+                        binding.groupAccountForm.visibility = View.GONE
+                        renderState(account)
+                    }
+                    is SignInResult.TwoFactorRequired -> handleTwoFactorRequired(result)
+                    is SignInResult.Failure -> showError(errorMessage(result))
                 }
-                renderState(account)
             }
         }
+    }
+
+    /**
+     * Shows the TOTP / recovery-code step.
+     *
+     * A passkey-only account cannot finish here; that is exactly the case the
+     * web login button exists for, so the form says so instead of asking for a
+     * code the user does not have.
+     */
+    private fun handleTwoFactorRequired(result: SignInResult.TwoFactorRequired) {
+        val canUseCode = result.methods.isEmpty() ||
+            result.methods.contains("totp") ||
+            result.methods.contains("recovery_code")
+        if (!canUseCode) {
+            showError(R.string.account_error_two_factor_unavailable)
+            return
+        }
+
+        pendingTwoFactorToken = result.pendingToken
+        binding.groupAccountForm.visibility = View.GONE
+        binding.groupAccountTwoFactor.visibility = View.VISIBLE
+        binding.inputAccountTwoFactorCode.text = null
+        binding.inputAccountTwoFactorCode.requestFocus()
+        showTwoFactorError(null)
+    }
+
+    /** Verifies the TOTP / recovery code and finishes the sign-in. */
+    private fun submitTwoFactor(account: Account) {
+        if (busy) return
+        val pending = pendingTwoFactorToken ?: run {
+            showForm()
+            return
+        }
+        val code = binding.inputAccountTwoFactorCode.text?.toString().orEmpty().trim()
+        if (code.isEmpty()) {
+            showTwoFactorError(R.string.account_error_empty_two_factor)
+            return
+        }
+
+        setBusy(true)
+        showTwoFactorError(null)
+        val context = requireContext().applicationContext
+        io.execute {
+            val result = AccountRepository.signInTwoFactor(context, account.id, pending, code)
+            AppLog.d(TAG, "2FA for account=${account.id} -> ${result::class.java.simpleName}")
+            postToView {
+                setBusy(false)
+                clearTwoFactorCode()
+                when (result) {
+                    is SignInResult.Success -> {
+                        pendingTwoFactorToken = null
+                        binding.groupAccountTwoFactor.visibility = View.GONE
+                        renderState(account)
+                    }
+                    is SignInResult.Failure -> {
+                        val kind = result.kind
+                        if (kind == SignInResult.FailureKind.TWO_FACTOR_EXPIRED ||
+                            kind == SignInResult.FailureKind.TOO_MANY_ATTEMPTS
+                        ) {
+                            // The server dropped the pending session: return to
+                            // the password step instead of leaving a dead form.
+                            pendingTwoFactorToken = null
+                            binding.groupAccountTwoFactor.visibility = View.GONE
+                            binding.groupAccountForm.visibility = View.VISIBLE
+                            showError(errorMessage(result))
+                        } else {
+                            showTwoFactorError(errorMessage(result))
+                        }
+                    }
+                    is SignInResult.TwoFactorRequired -> handleTwoFactorRequired(result)
+                }
+            }
+        }
+    }
+
+    /** Abandons the second step and returns to the password form. */
+    private fun cancelTwoFactor() {
+        if (busy) return
+        pendingTwoFactorToken = null
+        clearTwoFactorCode()
+        showTwoFactorError(null)
+        binding.groupAccountTwoFactor.visibility = View.GONE
+        showForm()
+    }
+
+    /** Asks before signing out, so a stray tap cannot drop the session. */
+    private fun confirmSignOut(account: Account) {
+        if (busy) return
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.account_sign_out_confirm_title)
+            .setMessage(R.string.account_sign_out_confirm_message)
+            .setPositiveButton(R.string.account_sign_out_confirm_yes) { _, _ ->
+                signOut(account)
+            }
+            .setNegativeButton(R.string.account_cancel, null)
+            .show()
     }
 
     /** Signs the account out, invalidating the session on the server first. */
@@ -153,6 +282,7 @@ class AccountFragment : Fragment() {
             AccountRepository.signOut(context, account.id)
             postToView {
                 setBusy(false)
+                binding.textAccountProfile.text = ""
                 renderState(account)
             }
         }
@@ -175,24 +305,50 @@ class AccountFragment : Fragment() {
     private fun setBusy(value: Boolean) {
         if (_binding == null) return
         busy = value
+        binding.buttonAccountWebLogin.isEnabled = !value
         binding.buttonAccountAction.isEnabled = !value
         binding.buttonAccountSubmit.isEnabled = !value
         binding.buttonAccountCancel.isEnabled = !value
         binding.inputAccountUsername.isEnabled = !value
         binding.inputAccountPassword.isEnabled = !value
+        binding.buttonAccountTwoFactorSubmit.isEnabled = !value
+        binding.buttonAccountTwoFactorCancel.isEnabled = !value
+        binding.inputAccountTwoFactorCode.isEnabled = !value
+        binding.buttonAccountSignOut.isEnabled = !value
     }
 
-    /** Shows an inline error under the form, or hides the row when null. */
+    /** Shows an inline error under the password form, or hides it when null. */
     private fun showError(messageRes: Int?) {
         if (_binding == null) return
         binding.textAccountError.visibility = if (messageRes == null) View.GONE else View.VISIBLE
         if (messageRes != null) binding.textAccountError.setText(messageRes)
     }
 
+    /** Shows an inline error under the two-factor form, or hides it when null. */
+    private fun showTwoFactorError(messageRes: Int?) {
+        if (_binding == null) return
+        binding.textAccountTwoFactorError.visibility =
+            if (messageRes == null) View.GONE else View.VISIBLE
+        if (messageRes != null) binding.textAccountTwoFactorError.setText(messageRes)
+    }
+
     /** Clears the password as soon as it has been consumed. */
+    private fun clearPassword() {
+        if (_binding == null) return
+        binding.inputAccountPassword.text = null
+    }
+
+    /** Clears the 2FA code as soon as it has been consumed. */
+    private fun clearTwoFactorCode() {
+        if (_binding == null) return
+        binding.inputAccountTwoFactorCode.text = null
+    }
+
+    /** Clears both credential fields (used when the form is dismissed). */
     private fun clearCredentials() {
         if (_binding == null) return
         binding.inputAccountPassword.text = null
+        binding.inputAccountTwoFactorCode.text = null
     }
 
     /** Maps a failed sign-in to its localized message. */
@@ -200,31 +356,96 @@ class AccountFragment : Fragment() {
         is SignInResult.Failure -> when (result.kind) {
             SignInResult.FailureKind.INVALID_CREDENTIALS -> R.string.account_error_invalid_credentials
             SignInResult.FailureKind.PASSWORD_LOGIN_DISABLED -> R.string.account_error_password_login_disabled
-            SignInResult.FailureKind.TWO_FACTOR_REQUIRED -> R.string.account_error_two_factor_required
+            SignInResult.FailureKind.TWO_FACTOR_UNAVAILABLE -> R.string.account_error_two_factor_unavailable
+            SignInResult.FailureKind.INVALID_CODE -> R.string.account_error_invalid_code
+            SignInResult.FailureKind.TWO_FACTOR_EXPIRED -> R.string.account_error_two_factor_expired
+            SignInResult.FailureKind.TOO_MANY_ATTEMPTS -> R.string.account_error_too_many_attempts
+            SignInResult.FailureKind.LOGIN_LOCKED -> R.string.account_error_login_locked
             SignInResult.FailureKind.UNREACHABLE -> R.string.account_error_unreachable
         }
-        // Success never reaches the error row; keep the mapping total anyway.
+        // Success / pending never reach the error row; keep the mapping total.
         is SignInResult.Success -> R.string.account_error_unreachable
+        is SignInResult.TwoFactorRequired -> R.string.account_error_unreachable
     }
 
-    /** Refreshes the signed-in label and the action button caption. */
+    /**
+     * Refreshes the signed-in state, shows either the sign-in actions or the
+     * non-private profile, and reloads the profile when needed.
+     */
     private fun renderState(account: Account) {
         if (_binding == null) return
         val signedIn = AccountRepository.isSignedIn(requireContext(), account.id)
         binding.textAccountState.text = if (signedIn) {
-            account.displayName
+            getString(R.string.account_profile_title)
         } else {
             getString(R.string.account_name_unknown)
         }
-        binding.buttonAccountAction.setText(
-            if (signedIn) R.string.account_sign_out else R.string.account_sign_in
-        )
-        // The credential form is only useful while signed out; keeping it in
-        // the hierarchy (instead of removing it) lets autofill find it again
-        // after a sign-out. A signed-in account never shows it.
-        if (signedIn) {
+
+        binding.groupAccountSignedOut.visibility = if (signedIn) View.GONE else View.VISIBLE
+        binding.groupAccountProfile.visibility = if (signedIn) View.VISIBLE else View.GONE
+
+        if (!signedIn) {
+            pendingTwoFactorToken = null
             binding.groupAccountForm.visibility = View.GONE
+            binding.groupAccountTwoFactor.visibility = View.GONE
+            binding.textAccountProfile.text = ""
+            return
         }
+
+        binding.groupAccountForm.visibility = View.GONE
+        binding.groupAccountTwoFactor.visibility = View.GONE
+        binding.buttonAccountAction.setText(R.string.account_use_password)
+        loadProfile(account)
+    }
+
+    /** Loads the profile fields shown on the signed-in card. */
+    private fun loadProfile(account: Account) {
+        binding.textAccountProfile.setText(R.string.account_profile_loading)
+        val context = requireContext().applicationContext
+        io.execute {
+            val profile = AccountRepository.loadProfile(context, account.id)
+            postToView {
+                if (profile == null) {
+                    binding.textAccountProfile.setText(R.string.account_profile_unavailable)
+                } else {
+                    bindProfile(profile)
+                }
+            }
+        }
+    }
+
+    /** Renders only non-private fields: no e-mail, tokens or preferences. */
+    private fun bindProfile(profile: AccountProfile) {
+        binding.textAccountState.text =
+            profile.displayName.ifBlank { profile.username }
+        val lines = ArrayList<String>()
+        lines.add(getString(R.string.account_profile_username, profile.username))
+        if (profile.displayName.isNotBlank() && profile.displayName != profile.username) {
+            lines.add(getString(R.string.account_profile_display_name, profile.displayName))
+        }
+        if (profile.role.isNotBlank()) {
+            lines.add(
+                getString(R.string.account_profile_role, roleLabel(profile.role))
+            )
+        }
+        profile.createdAt?.let {
+            lines.add(getString(R.string.account_profile_created, it))
+        }
+        profile.lastLoginAt?.let {
+            lines.add(getString(R.string.account_profile_last_login, it))
+        }
+        profile.pgpFingerprint?.let {
+            lines.add(getString(R.string.account_profile_pgp_fingerprint, it))
+        }
+        binding.textAccountProfile.text = lines.joinToString("\n")
+    }
+
+    /** Maps the API's role values to localized labels. */
+    private fun roleLabel(role: String): String = when (role.lowercase()) {
+        "admin" -> getString(R.string.account_role_admin)
+        "user" -> getString(R.string.account_role_user)
+        "guest" -> getString(R.string.account_role_guest)
+        else -> role
     }
 
     /** Maps an account kind to its localized label. */

@@ -160,6 +160,34 @@
     <string name="account_error_password_login_disabled">Password sign-in is disabled on this server.</string>
     <string name="account_error_two_factor_required">This account requires a two-factor code.</string>
     <string name="account_error_unreachable">Cannot reach the server. Check your connection.</string>
+    <string name="account_web_login">Sign in on the web</string>
+    <string name="account_web_login_hint">Opens the site in your system browser, where passkeys and password autofill work. This does not sign the app in.</string>
+    <string name="account_use_password">Use username and password</string>
+    <string name="account_two_factor_hint">Enter the 6-digit code from your authenticator, or a one-time recovery code.</string>
+    <string name="account_two_factor_code_hint">Code or recovery code</string>
+    <string name="account_two_factor_verify">Verify</string>
+    <string name="account_profile_title">Signed in</string>
+    <string name="account_profile_loading">Loading account details…</string>
+    <string name="account_profile_unavailable">Could not load account details.</string>
+    <string name="account_profile_username">Username: %1$s</string>
+    <string name="account_profile_display_name">Display name: %1$s</string>
+    <string name="account_profile_role">Role: %1$s</string>
+    <string name="account_profile_created">Created: %1$s</string>
+    <string name="account_profile_last_login">Last sign-in: %1$s</string>
+    <string name="account_profile_pgp_fingerprint">PGP fingerprint: %1$s</string>
+    <string name="account_role_admin">Administrator</string>
+    <string name="account_role_user">User</string>
+    <string name="account_role_guest">Guest</string>
+    <string name="account_sign_out_confirm_title">Sign out?</string>
+    <string name="account_sign_out_confirm_message">You will need to sign in again to access account-only content.</string>
+    <string name="account_sign_out_confirm_yes">Sign out</string>
+    <string name="account_error_no_browser">No browser is available to open the sign-in page.</string>
+    <string name="account_error_empty_two_factor">Enter the code from your authenticator or a recovery code.</string>
+    <string name="account_error_invalid_code">The code is invalid or has already been used.</string>
+    <string name="account_error_two_factor_expired">The two-factor session expired. Enter your password again.</string>
+    <string name="account_error_too_many_attempts">Too many wrong codes. Enter your password again.</string>
+    <string name="account_error_login_locked">Too many failed sign-ins. Try again later.</string>
+    <string name="account_error_two_factor_unavailable">This account only offers a passkey for its second factor. Use the web sign-in button.</string>
 
     <!--
         Digital Asset Links statement.

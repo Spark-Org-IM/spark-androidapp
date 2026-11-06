@@ -1,5 +1,6 @@
 package org.sparkorg.sparkorg.data
 
+import android.content.Context
 import java.net.HttpURLConnection
 
 /**
@@ -22,7 +23,7 @@ internal object KomariBackend : AccountBackend {
      */
     override val accountId: String = "status"
 
-    override fun signIn(username: String, password: String): SignInResult {
+    override fun signIn(context: Context, username: String, password: String): SignInResult {
         val response = KomariApi.loginResponse(username, password)
             ?: return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         val token = response.body
@@ -38,7 +39,7 @@ internal object KomariBackend : AccountBackend {
         return SignInResult.Success(sessionToken = token, username = username)
     }
 
-    override fun signOut(sessionToken: String) {
+    override fun signOut(context: Context, sessionToken: String) {
         // Best effort: the local session is cleared by the caller even when the
         // server call fails, so a failure here must not surface as an error.
         if (!KomariApi.logout(sessionToken)) {
@@ -46,8 +47,25 @@ internal object KomariBackend : AccountBackend {
         }
     }
 
-    override fun isSessionValid(sessionToken: String): Boolean =
+    override fun isSessionValid(context: Context, sessionToken: String): Boolean =
         KomariApi.getMe(sessionToken) != null
+
+    override fun loadProfile(context: Context, sessionToken: String): AccountProfile? {
+        val me = KomariApi.getMe(sessionToken) ?: return null
+        val username = me.optString("username").ifBlank { "guest" }
+        val role = when {
+            me.optBoolean("is_admin", false) -> "admin"
+            else -> "user"
+        }
+        return AccountProfile(
+            username = username,
+            displayName = me.optString("display_name").ifBlank { username },
+            role = role
+        )
+    }
+
+    /** Komari's web UI is served from the same origin. */
+    override fun webLoginUrl(context: Context): String = KomariApi.BASE_URL
 
     /** Maps the HTTP status of a rejected login to a user-facing failure kind. */
     private fun failureKind(status: Int): SignInResult.FailureKind = when (status) {

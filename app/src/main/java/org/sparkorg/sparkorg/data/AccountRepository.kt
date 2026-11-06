@@ -48,14 +48,16 @@ internal object AccountRepository {
      * Accounts available on this build.
      *
      * The list is intentionally hard-coded for now: it is the placeholder until
-     * accounts can be added at runtime. Every entry gets its own tab.
+     * accounts can be added at runtime. Every entry gets its own tab. The home
+     * endpoint follows the configured home address, so the same custom address
+     * used by the home button also drives site sign-in.
      */
-    private val ACCOUNTS: List<Account> = listOf(
+    fun getAccounts(context: Context): List<Account> = listOf(
         Account(
             id = "home",
             displayName = "Home",
             kind = Kind.HOME,
-            endpoint = SettingsRepository.DEFAULT_HOME_URL
+            endpoint = HomeUrlRepository.getHomeUrl(context)
         ),
         Account(
             id = "status",
@@ -67,9 +69,6 @@ internal object AccountRepository {
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    /** Returns every configured account, in tab order. */
-    fun getAccounts(): List<Account> = ACCOUNTS
 
     /** Returns whether the given account is currently signed in. */
     fun isSignedIn(context: Context, accountId: String): Boolean =
@@ -94,17 +93,48 @@ internal object AccountRepository {
             return SignInResult.Success(sessionToken = "", username = username)
         }
 
-        val result = backend.signIn(username, password)
+        val result = backend.signIn(context, username, password)
         if (result is SignInResult.Success) {
-            SessionStore.saveToken(context, accountId, result.sessionToken)
-            markSignedIn(context, accountId)
-            // The status page caches node rows per identity: an administrator-only
-            // ("hidden") node is absent from the anonymous list, so the cache must
-            // be dropped for the next poll to include it.
-            KomariRepository.invalidateCache()
+            persistSession(context, accountId, result.sessionToken)
         }
         return result
     }
+
+    /**
+     * Completes a two-factor sign-in started by [signIn].
+     *
+     * Blocking: must be called off the main thread.
+     */
+    fun signInTwoFactor(
+        context: Context,
+        accountId: String,
+        pendingToken: String,
+        code: String
+    ): SignInResult {
+        val backend = AccountBackends.byAccountId(accountId)
+            ?: return SignInResult.Failure(SignInResult.FailureKind.TWO_FACTOR_UNAVAILABLE)
+        val result = backend.signInTwoFactor(context, pendingToken, code)
+        if (result is SignInResult.Success) {
+            persistSession(context, accountId, result.sessionToken)
+        }
+        return result
+    }
+
+    /**
+     * Loads the non-private profile for a signed-in account.
+     *
+     * Blocking: must be called off the main thread. Returns null when the
+     * account is signed out or the profile cannot be fetched.
+     */
+    fun loadProfile(context: Context, accountId: String): AccountProfile? {
+        val token = SessionStore.getToken(context, accountId) ?: return null
+        if (token.isBlank()) return null
+        return AccountBackends.byAccountId(accountId)?.loadProfile(context, token)
+    }
+
+    /** Returns the backend's web sign-in URL, or null when it has none. */
+    fun webLoginUrl(context: Context, accountId: String): String? =
+        AccountBackends.byAccountId(accountId)?.webLoginUrl(context)
 
     /**
      * Signs the account out and clears its local signed-in flag.
@@ -116,7 +146,7 @@ internal object AccountRepository {
         AppLog.d(TAG, "Sign-out for account=$accountId")
         val token = SessionStore.getToken(context, accountId)
         if (!token.isNullOrBlank()) {
-            AccountBackends.byAccountId(accountId)?.signOut(token)
+            AccountBackends.byAccountId(accountId)?.signOut(context, token)
         }
         SessionStore.clearToken(context, accountId)
         // Signed-out callers no longer see the administrator-only ("hidden")
@@ -125,6 +155,16 @@ internal object AccountRepository {
         val ids = signedInIds(context).toMutableSet()
         ids.remove(accountId)
         prefs(context).edit().putStringSet(KEY_SIGNED_IN_IDS, ids).apply()
+    }
+
+    /** Stores the encrypted token and flips the signed-in flag. */
+    private fun persistSession(context: Context, accountId: String, token: String) {
+        SessionStore.saveToken(context, accountId, token)
+        markSignedIn(context, accountId)
+        // The status page caches node rows per identity: an administrator-only
+        // ("hidden") node is absent from the anonymous list, so the cache must
+        // be dropped for the next poll to include it.
+        KomariRepository.invalidateCache()
     }
 
     /** Flips the local signed-in flag for [accountId]. */
