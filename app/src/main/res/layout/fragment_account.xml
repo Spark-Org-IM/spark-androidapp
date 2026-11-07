@@ -80,7 +80,7 @@
                 android:text="@string/account_web_login_hint"
                 android:textSize="12sp" />
 
-            <!-- Shown while the user finishes the OAuth flow in the browser. -->
+            <!-- Shown while the user finishes the Device Code approval in the browser. -->
             <TextView
                 android:id="@+id/text_account_web_login_status"
                 android:layout_width="match_parent"
@@ -90,12 +90,49 @@
                 android:textSize="13sp"
                 android:visibility="gone" />
 
-            <Button
-                android:id="@+id/button_account_web_login_cancel"
-                android:layout_width="wrap_content"
+            <TextView
+                android:id="@+id/text_account_device_code_label"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/account_web_login_cancel"
+                android:layout_marginTop="12dp"
+                android:text="@string/account_device_code_label"
+                android:textSize="13sp"
                 android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/text_account_device_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="monospace"
+                android:textIsSelectable="true"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="ABCD-EFGH" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/button_account_web_login_open"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_web_login_open"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/button_account_web_login_cancel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/account_web_login_cancel"
+                    android:visibility="gone" />
+
+            </LinearLayout>
 
             <!-- Error line, hidden until a sign-in attempt fails. Kept outside
                  the credential form so browser-flow errors are visible too. -->

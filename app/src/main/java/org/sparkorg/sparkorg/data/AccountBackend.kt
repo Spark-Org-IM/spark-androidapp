@@ -1,7 +1,6 @@
 package org.sparkorg.sparkorg.data
 
 import android.content.Context
-import android.net.Uri
 
 /**
  * Contract every sign-in backend must satisfy.
@@ -77,35 +76,78 @@ internal interface AccountBackend {
     fun webLoginUrl(context: Context): String? = null
 
     /**
-     * Starts a full OAuth web sign-in and returns the URL to open in the
+     * Starts a full browser sign-in and returns the URL to open in the
      * system browser.
      *
-     * Backends without an app callback return null; the UI then falls back to
-     * [webLoginUrl], which only opens the browser and does not sign the app in.
+     * The site uses Device Code login: the returned [WebLoginRequest] carries
+     * the approval URL, the short code shown to the user, the expiry and the
+     * polling interval. Backends without this flow return null; the UI then
+     * falls back to [webLoginUrl], which only opens the browser and does not
+     * sign the app in.
+     *
      * Blocking: must be called off the main thread.
      */
     fun beginWebLogin(context: Context): WebLoginRequest? = null
 
     /**
-     * Completes a web sign-in when the browser redirects to the app.
+     * Returns the still-valid pending browser sign-in, if one was started and
+     * has not expired. Used to resume polling after the app is recreated.
+     */
+    fun pendingWebLogin(context: Context): WebLoginRequest? = null
+
+    /**
+     * Polls the device-code endpoint once.
      *
-     * Implementations must validate the callback's `state` against the value
-     * saved by [beginWebLogin] before trusting the authorization code. The
-     * returned [SignInResult.Success] carries the token bundle to persist.
+     * Called after [beginWebLogin] at the request's interval. A successful
+     * [WebLoginPollResult.Approved] carries the token bundle to persist.
      * Blocking: must be called off the main thread.
      */
-    fun completeWebLogin(context: Context, callback: Uri): SignInResult =
-        SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
+    fun pollWebLogin(context: Context): WebLoginPollResult =
+        WebLoginPollResult.NoPending
 }
 
 /**
- * The URL to open in the system browser for a full web sign-in.
+ * The browser approval step for a Device Code login.
  *
- * It is opened with [android.content.Intent.ACTION_VIEW]; the app never
- * embeds a WebView, so the system browser's passkey and autofill support is
- * used instead of the app's WebView engine.
+ * @param url the approval page, opened with [android.content.Intent.ACTION_VIEW]
+ * @param userCode the short code shown in the app as a fallback
+ * @param expiresAtMs when the device code stops being accepted
+ * @param intervalMs how long to wait between polls
  */
-internal data class WebLoginRequest(val url: String)
+internal data class WebLoginRequest(
+    val url: String,
+    val userCode: String,
+    val expiresAtMs: Long,
+    val intervalMs: Long
+)
+
+/** One poll result of a Device Code login. */
+internal sealed class WebLoginPollResult {
+
+    /** Not approved yet; poll again after [intervalMs]. */
+    data class Pending(val intervalMs: Long) : WebLoginPollResult()
+
+    /** The server asked us to back off; poll again after [intervalMs]. */
+    data class SlowDown(val intervalMs: Long) : WebLoginPollResult()
+
+    /** Approved; [sessionToken] is the personal-token bundle to persist. */
+    data class Approved(val sessionToken: String) : WebLoginPollResult()
+
+    /** The user denied the request in the browser. */
+    object Denied : WebLoginPollResult()
+
+    /** The device code expired; start again. */
+    object Expired : WebLoginPollResult()
+
+    /**
+     * The poll failed. A retryable failure (network / 5xx) keeps the pending
+     * request and can be retried; a non-retryable one stops the flow.
+     */
+    data class Failed(val retryable: Boolean) : WebLoginPollResult()
+
+    /** There is no pending device request (never started or already cleared). */
+    object NoPending : WebLoginPollResult()
+}
 
 /** Non-private account details rendered after a successful sign-in. */
 internal data class AccountProfile(
@@ -158,12 +200,6 @@ internal sealed class SignInResult {
 
         /** Too many wrong passwords; the account is temporarily locked. */
         LOGIN_LOCKED,
-
-        /** The user denied the authorization request in the browser. */
-        WEB_LOGIN_CANCELLED,
-
-        /** The browser callback was missing, replayed, or the code exchange failed. */
-        WEB_LOGIN_FAILED,
 
         /** Network error, timeout or malformed response. */
         UNREACHABLE

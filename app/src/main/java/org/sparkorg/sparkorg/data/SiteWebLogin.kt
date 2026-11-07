@@ -1,66 +1,99 @@
 package org.sparkorg.sparkorg.data
 
-import android.net.Uri
-import android.util.Base64
 import org.json.JSONObject
-import java.security.MessageDigest
-import java.security.SecureRandom
 
 /**
- * Configuration and helpers for the first-party app login.
+ * Device Code login (RFC 8628) for the site.
  *
- * The browser flow is the native-app authorization-code flow with PKCE
- * (RFC 8252), but the credential it returns is **not** an OAuth access token:
- * it is a regular v2 personal token (`spark_...`). The app then calls
- * `/api/v2/*` with `Authorization: Bearer`, so the account's live permission
- * model applies exactly as it does for the web UI and other clients.
+ * The app asks the site for a `device_code` + `user_code`, opens
+ * `verification_uri_complete` in the system browser, and polls
+ * `/api/v2/auth/device/token` until the user approves. Approval mints a **v2
+ * personal token** (`spark_...`), so every call afterwards goes through
+ * `/api/v2` with `Authorization: Bearer` and the account's live permissions.
  *
- * The server must have a matching client registered:
- *
- * ```
- * client_id    = spark-android
- * client_type  = public
- * redirect_uri = sparkorg://auth
- * ```
- *
- * The redirect URI is matched exactly, so the intent filter in
- * `AndroidManifest.xml` and [REDIRECT_URI] must stay identical.
+ * No per-deployment configuration is needed: no OAuth client, no redirect URI,
+ * no custom scheme. The only input is the configured home URL.
  */
 internal object SiteWebLogin {
 
-    /** Registered client id; must match the server's `oauth_clients` row. */
-    const val CLIENT_ID = "spark-android"
+    /** One pending device authorization, persisted until approval or expiry. */
+    data class DeviceRequest(
+        val baseUrl: String,
+        val deviceCode: String,
+        val userCode: String,
+        val verificationUri: String,
+        val verificationUriComplete: String,
+        val expiresAtMs: Long,
+        val intervalMs: Long
+    ) {
 
-    /** Exact redirect URI registered for [CLIENT_ID]. */
-    const val REDIRECT_URI = "sparkorg://auth"
-
-    /** Only non-private profile data is requested. */
-    const val SCOPE = "profile"
-
-    const val CALLBACK_SCHEME = "sparkorg"
-    const val CALLBACK_HOST = "auth"
-
-    /** Values kept between opening the browser and receiving the callback. */
-    data class Pending(val state: String, val verifier: String) {
+        fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
+            nowMs >= expiresAtMs
 
         fun encode(): String = JSONObject().apply {
-            put("kind", "oauth-pending")
-            put("state", state)
-            put("verifier", verifier)
+            put("kind", "device")
+            put("baseUrl", baseUrl)
+            put("deviceCode", deviceCode)
+            put("userCode", userCode)
+            put("verificationUri", verificationUri)
+            put("verificationUriComplete", verificationUriComplete)
+            put("expiresAt", expiresAtMs)
+            put("intervalMs", intervalMs)
         }.toString()
 
         companion object {
-            fun decode(raw: String?): Pending? {
+            fun decode(raw: String?): DeviceRequest? {
                 if (raw.isNullOrBlank()) return null
                 return try {
                     val json = JSONObject(raw)
-                    if (json.optString("kind") != "oauth-pending") return null
-                    val state = json.optString("state")
-                    val verifier = json.optString("verifier")
-                    if (state.isBlank() || verifier.isBlank()) null else Pending(state, verifier)
+                    if (json.optString("kind") != "device") return null
+                    val baseUrl = json.optString("baseUrl")
+                    val deviceCode = json.optString("deviceCode")
+                    val userCode = json.optString("userCode")
+                    val verificationUri = json.optString("verificationUri")
+                    if (baseUrl.isBlank() || deviceCode.isBlank() ||
+                        userCode.isBlank() || verificationUri.isBlank()
+                    ) {
+                        return null
+                    }
+                    DeviceRequest(
+                        baseUrl = baseUrl,
+                        deviceCode = deviceCode,
+                        userCode = userCode,
+                        verificationUri = verificationUri,
+                        verificationUriComplete = json.optString("verificationUriComplete")
+                            .ifBlank { verificationUri },
+                        expiresAtMs = json.optLong("expiresAt", 0L),
+                        intervalMs = json.optLong("intervalMs", 5_000L)
+                            .coerceAtLeast(1_000L)
+                    )
                 } catch (e: Exception) {
                     null
                 }
+            }
+
+            /** Parses `POST /api/v2/auth/device/code`. */
+            fun fromResponse(body: JSONObject?, baseUrl: String): DeviceRequest? {
+                if (body == null) return null
+                val deviceCode = body.optString("device_code")
+                val userCode = body.optString("user_code")
+                val verificationUri = body.optString("verification_uri")
+                val complete = body.optString("verification_uri_complete")
+                    .ifBlank { verificationUri }
+                if (deviceCode.isBlank() || userCode.isBlank() || verificationUri.isBlank()) {
+                    return null
+                }
+                val expiresIn = body.optLong("expires_in", 600L).coerceAtLeast(30L)
+                val interval = body.optLong("interval", 5L).coerceAtLeast(1L)
+                return DeviceRequest(
+                    baseUrl = baseUrl,
+                    deviceCode = deviceCode,
+                    userCode = userCode,
+                    verificationUri = verificationUri,
+                    verificationUriComplete = complete,
+                    expiresAtMs = System.currentTimeMillis() + expiresIn * 1000L,
+                    intervalMs = interval * 1000L
+                )
             }
         }
     }
@@ -99,70 +132,18 @@ internal object SiteWebLogin {
             }
 
             /**
-             * Parses the app-token exchange answer.
-             *
-             * Accepts both shapes so the server can either reuse
-             * `/oauth/token` (`access_token` + `token_id`) or answer like
-             * `/api/v2/me/tokens` (`plaintext` + `token.id`).
+             * Parses the successful device-token poll:
+             * `{"token":{"id":...},"plaintext":"spark_..."}`.
              */
             fun fromResponse(body: JSONObject?): PersonalToken? {
                 if (body == null) return null
                 val token = body.optString("plaintext").takeIf { it.isNotBlank() }
-                    ?: body.optString("access_token").takeIf { it.isNotBlank() }
                     ?: return null
                 val tokenId = body.optJSONObject("token")
                     ?.optLong("id", 0L)
                     ?.takeIf { it > 0 }
-                    ?: body.optLong("token_id", 0L).takeIf { it > 0 }
                 return PersonalToken(token, tokenId)
             }
         }
-    }
-
-    /** Creates a fresh single-use state and PKCE verifier. */
-    fun newPending(): Pending {
-        val random = SecureRandom()
-        return Pending(
-            state = randomToken(random, 16),
-            verifier = randomToken(random, 32)
-        )
-    }
-
-    /** S256 challenge: `BASE64URL(SHA256(verifier))` without padding. */
-    fun codeChallenge(verifier: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(verifier.toByteArray(Charsets.US_ASCII))
-        return Base64.encodeToString(
-            digest,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
-    }
-
-    /** The authorization URL opened in the system browser. */
-    fun authorizeUrl(baseUrl: String, pending: Pending): String =
-        Uri.parse("${baseUrl.trimEnd('/')}/oauth/authorize").buildUpon()
-            .appendQueryParameter("client_id", CLIENT_ID)
-            .appendQueryParameter("redirect_uri", REDIRECT_URI)
-            .appendQueryParameter("response_type", "code")
-            .appendQueryParameter("scope", SCOPE)
-            .appendQueryParameter("state", pending.state)
-            .appendQueryParameter("code_challenge", codeChallenge(pending.verifier))
-            .appendQueryParameter("code_challenge_method", "S256")
-            .build()
-            .toString()
-
-    /** True when [uri] is this app's OAuth redirect. */
-    fun isCallback(uri: Uri): Boolean =
-        uri.scheme.equals(CALLBACK_SCHEME, ignoreCase = true) &&
-            uri.host.equals(CALLBACK_HOST, ignoreCase = true)
-
-    /** URL-safe random text without padding (43 chars for 32 bytes). */
-    private fun randomToken(random: SecureRandom, size: Int): String {
-        val bytes = ByteArray(size)
-        random.nextBytes(bytes)
-        return Base64.encodeToString(
-            bytes,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
     }
 }

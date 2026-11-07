@@ -1,7 +1,6 @@
 package org.sparkorg.sparkorg.data
 
 import android.content.Context
-import android.net.Uri
 
 /**
  * Data layer behind the Account screen.
@@ -138,37 +137,40 @@ internal object AccountRepository {
         AccountBackends.byAccountId(accountId)?.webLoginUrl(context)
 
     /**
-     * Starts the OAuth sign-in flow in the system browser.
+     * Starts the Device Code sign-in flow in the system browser.
      *
-     * Returns null when the backend has no app callback (the UI then falls
-     * back to [webLoginUrl]) or when the PKCE state could not be persisted.
+     * Returns null when the backend has no browser flow (the UI then falls
+     * back to [webLoginUrl]) or when the request could not be started.
      * Blocking: must be called off the main thread.
      */
     fun beginWebLogin(context: Context, accountId: String): WebLoginRequest? =
         AccountBackends.byAccountId(accountId)?.beginWebLogin(context)
 
+    /** Returns a still-valid pending Device Code request, if any. */
+    fun pendingWebLogin(context: Context, accountId: String): WebLoginRequest? =
+        AccountBackends.byAccountId(accountId)?.pendingWebLogin(context)
+
     /**
-     * Completes the browser callback and stores the resulting session.
+     * Polls the device-code endpoint once and stores the token on approval.
      *
      * Blocking: must be called off the main thread.
      */
-    fun completeWebLogin(
-        context: Context,
-        accountId: String,
-        callback: Uri
-    ): SignInResult {
+    fun pollWebLogin(context: Context, accountId: String): WebLoginPollResult {
         val backend = AccountBackends.byAccountId(accountId)
-            ?: return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
-        val result = backend.completeWebLogin(context, callback)
-        if (result is SignInResult.Success) {
+            ?: return WebLoginPollResult.NoPending
+        val result = backend.pollWebLogin(context)
+        if (result is WebLoginPollResult.Approved) {
+            // Save the token BEFORE dropping the device code: if the process
+            // dies in between, the pending state is still there for recovery.
             persistSession(context, accountId, result.sessionToken)
+            SessionStore.clearWebLoginPending(context, accountId)
         }
         return result
     }
 
-    /** Drops the pending browser sign-in so a late callback is ignored. */
+    /** Drops the pending browser sign-in so a late poll is ignored. */
     fun cancelWebLogin(context: Context, accountId: String) {
-        SessionStore.clearOAuthPending(context, accountId)
+        SessionStore.clearWebLoginPending(context, accountId)
     }
 
     /**

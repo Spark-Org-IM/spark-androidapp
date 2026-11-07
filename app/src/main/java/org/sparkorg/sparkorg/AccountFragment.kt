@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -15,6 +17,8 @@ import org.sparkorg.sparkorg.data.AccountRepository.Account
 import org.sparkorg.sparkorg.data.AccountRepository.Kind
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.SignInResult
+import org.sparkorg.sparkorg.data.WebLoginPollResult
+import org.sparkorg.sparkorg.data.WebLoginRequest
 import org.sparkorg.sparkorg.databinding.FragmentAccountBinding
 import java.util.concurrent.Executors
 
@@ -26,8 +30,10 @@ import java.util.concurrent.Executors
  * recreated by the framework.
  *
  * Two sign-in paths share the same template:
- *  - the web button hands off to the system browser (passkeys and the browser's
- *    password manager keep working, unlike in an old embedded WebView);
+ *  - the web button starts a Device Code login: the approval page opens in the
+ *    system browser (passkeys and the browser's password manager keep working,
+ *    unlike in an old embedded WebView), and the app polls until the user
+ *    approves;
  *  - the username/password form authenticates in the app, including a second
  *    step for TOTP / recovery codes so non-passkey 2FA users never have to
  *    finish the login in the web UI.
@@ -60,6 +66,25 @@ class AccountFragment : Fragment() {
      * thread; the executor is shut down with the fragment.
      */
     private val io = Executors.newSingleThreadExecutor()
+
+    /** Account currently bound to this fragment instance. */
+    private var boundAccount: Account? = null
+
+    /** The Device Code request currently waiting for browser approval. */
+    private var webLogin: WebLoginRequest? = null
+
+    /** Main-thread timer used to poll the device-code endpoint. */
+    private val handler = Handler(Looper.getMainLooper())
+    private var pollRunnable: Runnable? = null
+
+    /** True while a poll request is in flight, so ticks cannot overlap. */
+    private var pollInFlight = false
+
+    /**
+     * Incremented whenever polling is stopped or rescheduled; a result whose
+     * generation no longer matches is dropped.
+     */
+    private var pollGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,9 +120,13 @@ class AccountFragment : Fragment() {
         binding.textAccountName.text = account.displayName
         binding.textAccountKind.text = getString(kindLabel(account.kind))
         binding.textAccountEndpoint.text = account.endpoint
+        boundAccount = account
 
         binding.buttonAccountWebLogin.setOnClickListener { openWebLogin(account) }
-        binding.buttonAccountWebLoginCancel.setOnClickListener { cancelWebLogin(account) }
+        binding.buttonAccountWebLoginOpen.setOnClickListener {
+            webLogin?.let { openBrowser(it.url) }
+        }
+        binding.buttonAccountWebLoginCancel.setOnClickListener { cancelWebLogin() }
         binding.buttonAccountAction.setOnClickListener { showForm() }
         binding.buttonAccountSubmit.setOnClickListener { submit(account) }
         binding.buttonAccountCancel.setOnClickListener { hideForm() }
@@ -106,88 +135,198 @@ class AccountFragment : Fragment() {
         binding.buttonAccountSignOut.setOnClickListener { confirmSignOut(account) }
 
         renderState(account)
+        restoreWebLogin(account)
     }
 
     /**
-     * Starts the browser sign-in.
+     * Starts the Device Code sign-in flow.
      *
-     * For the site this is a real browser handoff: the app generates PKCE
-     * state, opens the system browser, and the server redirects back to
-     * `sparkorg://auth` with a one-time code that the app exchanges for a v2
-     * personal token. Backends without an app callback (Komari) fall back
-     * to simply opening their web UI, which does not sign the app in.
+     * The site returns an approval URL and a short user code. The app opens
+     * the URL in the system browser and polls until the user approves.
+     * Backends without this flow (Komari) fall back to opening their web UI,
+     * which does not sign the app in.
      */
     private fun openWebLogin(account: Account) {
+        // Already waiting for approval: just bring the browser back.
+        webLogin?.let {
+            if (System.currentTimeMillis() < it.expiresAtMs) {
+                openBrowser(it.url)
+                return
+            }
+            stopWebLogin(clearPending = true)
+        }
         if (busy) return
         setBusy(true)
         showError(null)
-        showWebLoginWaiting(false)
         val context = requireContext().applicationContext
         io.execute {
             val request = AccountRepository.beginWebLogin(context, account.id)
-            val fallbackUrl = if (request == null) {
+            val fallbackUrl = if (request == null && account.kind == Kind.STATUS) {
                 AccountRepository.webLoginUrl(context, account.id)
             } else {
                 null
             }
             postToView {
                 setBusy(false)
-                val url = request?.url ?: fallbackUrl
-                if (url == null) {
-                    showError(R.string.account_error_web_login_unavailable)
+                if (request == null) {
+                    if (fallbackUrl != null) {
+                        openBrowser(fallbackUrl)
+                    } else {
+                        showError(R.string.account_error_web_login_unavailable)
+                    }
                     return@postToView
                 }
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    // Only the browser handoff will call back into the app.
-                    showWebLoginWaiting(request != null)
-                } catch (e: ActivityNotFoundException) {
-                    AppLog.w(TAG, "No browser for web sign-in", e)
-                    AccountRepository.cancelWebLogin(context, account.id)
-                    showError(R.string.account_error_no_browser)
-                }
+                webLogin = request
+                showWebLoginWaiting(request)
+                openBrowser(request.url)
+                schedulePoll(request.intervalMs)
             }
+        }
+    }
+
+    /** Opens the approval page in the system browser (never a WebView). */
+    private fun openBrowser(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            AppLog.w(TAG, "No browser for web sign-in", e)
+            stopWebLogin(clearPending = true)
+            showError(R.string.account_error_no_browser)
         }
     }
 
     /**
-     * Completes a browser sign-in after the server redirected to
-     * `sparkorg://auth`. Called by [AccountActivity] on the main thread.
+     * Resumes a Device Code flow saved before the app was recreated.
+     *
+     * The device code is encrypted in SessionStore, so a process death while
+     * the browser is in the foreground does not lose the pending approval.
      */
-    fun handleWebLoginCallback(callback: Uri) {
-        if (busy) return
-        val account = AccountRepository.getAccounts(requireContext())
-            .firstOrNull { it.id == accountId } ?: return
-        setBusy(true)
-        showError(null)
-        showWebLoginWaiting(false)
+    private fun restoreWebLogin(account: Account) {
         val context = requireContext().applicationContext
         io.execute {
-            val result = AccountRepository.completeWebLogin(context, account.id, callback)
-            AppLog.d(
-                TAG,
-                "Web sign-in for account=${account.id} -> ${result::class.java.simpleName}"
-            )
+            val pending = AccountRepository.pendingWebLogin(context, account.id)
+                ?: return@execute
+            if (AccountRepository.isSignedIn(context, account.id)) {
+                // A password sign-in or a completed flow made this stale.
+                AccountRepository.cancelWebLogin(context, account.id)
+                return@execute
+            }
             postToView {
-                setBusy(false)
-                when (result) {
-                    is SignInResult.Success -> renderState(account)
-                    is SignInResult.Failure -> showError(errorMessage(result))
-                    // The web flow never yields a pending second factor.
-                    is SignInResult.TwoFactorRequired ->
-                        showError(R.string.account_error_web_login_failed)
-                }
+                webLogin = pending
+                showWebLoginWaiting(pending)
+                schedulePoll(pending.intervalMs)
             }
         }
     }
 
-    /** Abandons the browser flow; a late callback then fails the state check. */
-    private fun cancelWebLogin(account: Account) {
-        if (busy) return
-        showWebLoginWaiting(false)
-        showError(null)
+    /** Shows the user code and the waiting actions. */
+    private fun showWebLoginWaiting(request: WebLoginRequest) {
+        if (_binding == null) return
+        binding.textAccountWebLoginStatus.visibility = View.VISIBLE
+        binding.textAccountDeviceCodeLabel.visibility = View.VISIBLE
+        binding.textAccountDeviceCode.text = request.userCode
+        binding.textAccountDeviceCode.visibility = View.VISIBLE
+        binding.buttonAccountWebLoginOpen.visibility = View.VISIBLE
+        binding.buttonAccountWebLoginCancel.visibility = View.VISIBLE
+        binding.buttonAccountWebLogin.isEnabled = false
+    }
+
+    /** Hides the user code and the waiting actions. */
+    private fun hideWebLoginWaiting() {
+        if (_binding == null) return
+        binding.textAccountWebLoginStatus.visibility = View.GONE
+        binding.textAccountDeviceCodeLabel.visibility = View.GONE
+        binding.textAccountDeviceCode.visibility = View.GONE
+        binding.buttonAccountWebLoginOpen.visibility = View.GONE
+        binding.buttonAccountWebLoginCancel.visibility = View.GONE
+        binding.buttonAccountWebLogin.isEnabled = !busy
+    }
+
+    /** Schedules one poll after [delayMs]; only one timer is ever armed. */
+    private fun schedulePoll(delayMs: Long) {
+        if (webLogin == null) return
+        pollGeneration++
+        val generation = pollGeneration
+        pollRunnable?.let { handler.removeCallbacks(it) }
+        val runnable = Runnable {
+            if (_binding == null || generation != pollGeneration) return@Runnable
+            pollOnce(generation)
+        }
+        pollRunnable = runnable
+        handler.postDelayed(runnable, delayMs.coerceAtLeast(0L))
+    }
+
+    /** Polls the device-code endpoint once on the worker thread. */
+    private fun pollOnce(generation: Int) {
+        if (pollInFlight) return
+        val account = boundAccount ?: return
+        pollInFlight = true
         val context = requireContext().applicationContext
-        io.execute { AccountRepository.cancelWebLogin(context, account.id) }
+        io.execute {
+            val result = AccountRepository.pollWebLogin(context, account.id)
+            postToView {
+                pollInFlight = false
+                if (generation != pollGeneration) return@postToView
+                handlePollResult(account, result)
+            }
+        }
+    }
+
+    /** Reacts to one poll result. */
+    private fun handlePollResult(account: Account, result: WebLoginPollResult) {
+        AppLog.d(TAG, "Web sign-in poll -> ${result::class.java.simpleName}")
+        when (result) {
+            is WebLoginPollResult.Pending -> schedulePoll(result.intervalMs)
+            is WebLoginPollResult.SlowDown -> schedulePoll(result.intervalMs)
+            is WebLoginPollResult.Approved -> {
+                stopWebLogin(clearPending = false)
+                renderState(account)
+            }
+            WebLoginPollResult.Denied -> {
+                stopWebLogin(clearPending = false)
+                showError(R.string.account_error_web_login_denied)
+            }
+            WebLoginPollResult.Expired -> {
+                stopWebLogin(clearPending = false)
+                showError(R.string.account_error_web_login_expired)
+            }
+            is WebLoginPollResult.Failed -> {
+                if (result.retryable) {
+                    schedulePoll(webLogin?.intervalMs ?: DEFAULT_POLL_MS)
+                } else {
+                    stopWebLogin(clearPending = true)
+                    showError(R.string.account_error_web_login_failed)
+                }
+            }
+            WebLoginPollResult.NoPending -> stopWebLogin(clearPending = false)
+        }
+    }
+
+    /** Stops polling and hides the waiting UI; optionally clears stored state. */
+    private fun stopWebLogin(clearPending: Boolean) {
+        stopPolling()
+        webLogin = null
+        hideWebLoginWaiting()
+        if (clearPending) {
+            val id = accountId ?: return
+            val context = requireContext().applicationContext
+            io.execute { AccountRepository.cancelWebLogin(context, id) }
+        }
+    }
+
+    /** Cancels the flow from the UI. */
+    private fun cancelWebLogin() {
+        if (busy) return
+        showError(null)
+        stopWebLogin(clearPending = true)
+    }
+
+    /** Cancels the timer and invalidates any in-flight poll result. */
+    private fun stopPolling() {
+        pollGeneration++
+        pollRunnable?.let { handler.removeCallbacks(it) }
+        pollRunnable = null
+        pollInFlight = false
     }
 
     /** Reveals the credential form so the user can type and submit. */
@@ -376,7 +515,8 @@ class AccountFragment : Fragment() {
     private fun setBusy(value: Boolean) {
         if (_binding == null) return
         busy = value
-        binding.buttonAccountWebLogin.isEnabled = !value
+        binding.buttonAccountWebLogin.isEnabled = !value && webLogin == null
+        binding.buttonAccountWebLoginOpen.isEnabled = !value
         binding.buttonAccountWebLoginCancel.isEnabled = !value
         binding.buttonAccountAction.isEnabled = !value
         binding.buttonAccountSubmit.isEnabled = !value
@@ -394,15 +534,6 @@ class AccountFragment : Fragment() {
         if (_binding == null) return
         binding.textAccountError.visibility = if (messageRes == null) View.GONE else View.VISIBLE
         if (messageRes != null) binding.textAccountError.setText(messageRes)
-    }
-
-    /** Shows / hides the "finish in your browser" status and its cancel action. */
-    private fun showWebLoginWaiting(waiting: Boolean) {
-        if (_binding == null) return
-        binding.textAccountWebLoginStatus.visibility =
-            if (waiting) View.VISIBLE else View.GONE
-        binding.buttonAccountWebLoginCancel.visibility =
-            if (waiting) View.VISIBLE else View.GONE
     }
 
     /** Shows an inline error under the two-factor form, or hides it when null. */
@@ -442,10 +573,6 @@ class AccountFragment : Fragment() {
             SignInResult.FailureKind.TWO_FACTOR_EXPIRED -> R.string.account_error_two_factor_expired
             SignInResult.FailureKind.TOO_MANY_ATTEMPTS -> R.string.account_error_too_many_attempts
             SignInResult.FailureKind.LOGIN_LOCKED -> R.string.account_error_login_locked
-            SignInResult.FailureKind.WEB_LOGIN_CANCELLED ->
-                R.string.account_error_web_login_cancelled
-            SignInResult.FailureKind.WEB_LOGIN_FAILED ->
-                R.string.account_error_web_login_failed
             SignInResult.FailureKind.UNREACHABLE -> R.string.account_error_unreachable
         }
         // Success / pending never reach the error row; keep the mapping total.
@@ -477,7 +604,14 @@ class AccountFragment : Fragment() {
             return
         }
 
-        showWebLoginWaiting(false)
+        // Signed in: a pending browser approval is no longer relevant.
+        stopPolling()
+        webLogin = null
+        hideWebLoginWaiting()
+        accountId?.let { id ->
+            val context = requireContext().applicationContext
+            io.execute { AccountRepository.cancelWebLogin(context, id) }
+        }
         showError(null)
         binding.groupAccountForm.visibility = View.GONE
         binding.groupAccountTwoFactor.visibility = View.GONE
@@ -541,13 +675,36 @@ class AccountFragment : Fragment() {
         Kind.STATUS -> R.string.account_kind_status
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Returning from the browser: poll immediately instead of waiting for
+        // the next interval.
+        val pending = webLogin ?: return
+        if (System.currentTimeMillis() >= pending.expiresAtMs) {
+            stopWebLogin(clearPending = true)
+            showError(R.string.account_error_web_login_expired)
+            return
+        }
+        showWebLoginWaiting(pending)
+        schedulePoll(0L)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Do not poll while the browser (or another screen) is in front; the
+        // flow resumes in onResume when the user comes back.
+        stopPolling()
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
+        stopPolling()
         _binding = null
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        stopPolling()
         io.shutdownNow()
     }
 
@@ -555,6 +712,9 @@ class AccountFragment : Fragment() {
         private const val TAG = "AccountFragment"
 
         private const val ARG_ACCOUNT_ID = "account_id"
+
+        /** Fallback poll interval when the server did not provide one. */
+        private const val DEFAULT_POLL_MS = 5_000L
 
         /** Creates a fragment bound to the account with the given [id]. */
         fun newInstance(id: String): AccountFragment = AccountFragment().apply {

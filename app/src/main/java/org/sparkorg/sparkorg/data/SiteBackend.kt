@@ -1,22 +1,22 @@
 package org.sparkorg.sparkorg.data
 
 import android.content.Context
-import android.net.Uri
 import org.json.JSONObject
 import java.net.HttpURLConnection
 
 /**
  * [AccountBackend] implementation for the main Spark ORG site.
  *
- * Two sign-in paths share one stored session:
+ * Two sign-in paths store their credential in [SessionStore]:
  *
  *  - **in-app password** via `POST /api/v2/auth/login`, followed by
  *    `POST /api/v2/auth/login/2fa` (TOTP / recovery code) when the server
  *    answers `twofaRequired`. The stored session is the `spark_admin` cookie.
- *  - **system browser** via `/oauth/authorize` with PKCE S256. The browser
- *    returns `sparkorg://auth?code=…&state=…`; the app exchanges the code for
- *    a **v2 personal token** (`spark_...`), so every later call goes through
- *    `/api/v2` with the account's live permissions.
+ *  - **system browser** via Device Code login (RFC 8628). The app shows a
+ *    short user code, opens the approval page in the browser, and polls
+ *    `/api/v2/auth/device/token`; approval returns a **v2 personal token**
+ *    (`spark_...`), so every later call goes through `/api/v2` with the
+ *    account's live permissions. No OAuth client or redirect URI is needed.
  *
  * A successful second-factor call re-keys the cookie session, so its response
  * cookie (not the pending one) is the value persisted.
@@ -105,84 +105,120 @@ internal object SiteBackend : AccountBackend {
         }
     }
 
-    /* ── Browser sign-in (returns a v2 personal token) ────────────────── */
+    /* ── Device Code sign-in (returns a v2 personal token) ────────────── */
 
     /**
-     * Builds the authorization URL and stores the PKCE verifier until the
-     * browser returns.
+     * Asks the server for a device code and persists it until the user
+     * approves (or it expires).
      *
-     * A public client has no secret; the verifier is the only proof that the
-     * app which started the flow is the one redeeming the code.
+     * The server returns the URL to open in the system browser plus a short
+     * user code. No OAuth client, redirect URI or custom scheme is involved.
      */
     override fun beginWebLogin(context: Context): WebLoginRequest? {
-        val pending = SiteWebLogin.newPending()
-        if (!SessionStore.saveOAuthPending(context, accountId, pending.encode())) {
+        val base = baseUrl(context)
+        val response = SiteAuthApi.deviceCode(base)
+        val request = SiteWebLogin.DeviceRequest.fromResponse(response.body, base)
+        if (response.status != HttpURLConnection.HTTP_OK || request == null) {
+            AppLog.w(TAG, "Device code request failed with HTTP ${response.status}")
+            return null
+        }
+        if (!SessionStore.saveWebLoginPending(context, accountId, request.encode())) {
             AppLog.w(TAG, "Cannot start web sign-in: pending state was not persisted")
             return null
         }
-        AppLog.d(TAG, "Starting browser sign-in for account=$accountId")
-        return WebLoginRequest(SiteWebLogin.authorizeUrl(baseUrl(context), pending))
+        AppLog.d(TAG, "Started device sign-in for account=$accountId")
+        return request.toWebLoginRequest()
+    }
+
+    /** Returns the still-valid pending device request, if any. */
+    override fun pendingWebLogin(context: Context): WebLoginRequest? {
+        val pending = loadPending(context) ?: return null
+        return pending.toWebLoginRequest()
     }
 
     /**
-     * Completes the browser flow.
+     * Polls once for approval.
      *
-     * `state` is checked against the value stored by [beginWebLogin] before
-     * anything else; the PKCE verifier is single-use and is cleared whether
-     * the exchange succeeds or fails.
+     * The pending bundle is kept for `authorization_pending`, network errors
+     * and server errors; it is cleared on approval, denial and expiry.
      */
-    override fun completeWebLogin(context: Context, callback: Uri): SignInResult {
-        if (!SiteWebLogin.isCallback(callback)) {
-            return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
+    override fun pollWebLogin(context: Context): WebLoginPollResult {
+        val pending = SiteWebLogin.DeviceRequest.decode(
+            SessionStore.getWebLoginPending(context, accountId)
+        ) ?: return WebLoginPollResult.NoPending
+        if (pending.baseUrl != baseUrl(context)) {
+            SessionStore.clearWebLoginPending(context, accountId)
+            return WebLoginPollResult.NoPending
+        }
+        if (pending.isExpired()) {
+            SessionStore.clearWebLoginPending(context, accountId)
+            return WebLoginPollResult.Expired
+        }
+        val response = SiteAuthApi.deviceToken(pending.baseUrl, pending.deviceCode)
+
+        if (response.status == HttpURLConnection.HTTP_OK) {
+            val token = SiteWebLogin.PersonalToken.fromResponse(response.body)
+            if (token != null) {
+                AppLog.d(TAG, "Device sign-in approved for account=$accountId")
+                return WebLoginPollResult.Approved(token.encode())
+            }
+            return WebLoginPollResult.Failed(retryable = false)
         }
 
-        val pending = SiteWebLogin.Pending.decode(
-            SessionStore.getOAuthPending(context, accountId)
-        )
-        // Single-use: a replayed callback (or a second rotation) must not work.
-        SessionStore.clearOAuthPending(context, accountId)
-
-        if (pending == null || callback.getQueryParameter("state") != pending.state) {
-            AppLog.w(TAG, "Callback rejected: state mismatch or missing pending state")
-            return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
-        }
-
-        val error = callback.getQueryParameter("error")
-        if (!error.isNullOrBlank()) {
-            AppLog.d(TAG, "Browser sign-in denied by user: error=$error")
-            return SignInResult.Failure(
-                if (error == "access_denied") {
-                    SignInResult.FailureKind.WEB_LOGIN_CANCELLED
+        val error = response.body?.optJSONObject("error")
+        val code = error?.optString("code").orEmpty()
+        return when {
+            code == "authorization_pending" -> {
+                val seconds = error?.optLong("interval", 0L) ?: 0L
+                WebLoginPollResult.Pending(
+                    if (seconds > 0) seconds * 1000L else pending.intervalMs
+                )
+            }
+            code == "access_denied" -> {
+                SessionStore.clearWebLoginPending(context, accountId)
+                WebLoginPollResult.Denied
+            }
+            code == "expired_token" -> {
+                SessionStore.clearWebLoginPending(context, accountId)
+                WebLoginPollResult.Expired
+            }
+            response.status == HTTP_TOO_MANY_REQUESTS || code == "rate_limited" -> {
+                val retrySeconds = error?.optLong("retryAfter", 0L) ?: 0L
+                val delayMs = if (retrySeconds > 0) {
+                    retrySeconds * 1000L
                 } else {
-                    SignInResult.FailureKind.WEB_LOGIN_FAILED
+                    pending.intervalMs + 5_000L
                 }
-            )
+                WebLoginPollResult.SlowDown(delayMs)
+            }
+            response.status == 0 -> WebLoginPollResult.Failed(retryable = true)
+            response.status >= 500 -> WebLoginPollResult.Failed(retryable = true)
+            else -> WebLoginPollResult.Failed(retryable = false)
         }
-
-        val code = callback.getQueryParameter("code")
-        if (code.isNullOrBlank()) {
-            return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
-        }
-
-        val response = SiteAuthApi.appToken(
-            baseUrl(context),
-            code,
-            pending.verifier
-        )
-        val personalToken = SiteWebLogin.PersonalToken.fromResponse(response.body)
-        if (response.status != HttpURLConnection.HTTP_OK || personalToken == null) {
-            AppLog.w(TAG, "App-token exchange failed with HTTP ${response.status}")
-            return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
-        }
-
-        AppLog.d(TAG, "Web sign-in succeeded for account=$accountId")
-        // The bundle is a v2 personal token: `/api/v2` resolves its authority
-        // from the account's live permissions on every request.
-        return SignInResult.Success(
-            sessionToken = personalToken.encode(),
-            username = ""
-        )
     }
+
+    /**
+     * Loads the pending device request, discarding it when the configured
+     * home URL changed or the code expired.
+     */
+    private fun loadPending(context: Context): SiteWebLogin.DeviceRequest? {
+        val pending = SiteWebLogin.DeviceRequest.decode(
+            SessionStore.getWebLoginPending(context, accountId)
+        ) ?: return null
+        val stale = pending.isExpired() || pending.baseUrl != baseUrl(context)
+        if (stale) {
+            SessionStore.clearWebLoginPending(context, accountId)
+            return null
+        }
+        return pending
+    }
+
+    private fun SiteWebLogin.DeviceRequest.toWebLoginRequest() = WebLoginRequest(
+        url = verificationUriComplete,
+        userCode = userCode,
+        expiresAtMs = expiresAtMs,
+        intervalMs = intervalMs
+    )
 
     /* ── session lifecycle ────────────────────────────────────────────── */
 

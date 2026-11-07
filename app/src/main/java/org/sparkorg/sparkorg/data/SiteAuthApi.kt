@@ -3,7 +3,6 @@ package org.sparkorg.sparkorg.data
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 
 /**
  * Blocking HTTP client for the site's authentication endpoints.
@@ -11,9 +10,9 @@ import java.net.URLEncoder
  * Two families live here:
  *  - the v2 JSON API (`/api/v2/auth/...`, `/api/v2/me.json`), authenticated
  *    with either the `spark_admin` cookie or a `spark_...` personal token;
- *  - the first-party app login (`/oauth/authorize` + `/oauth/token`), which
- *    authenticates a public client with `client_id` + PKCE and returns a v2
- *    personal token rather than an OAuth access token.
+ *  - Device Code login (`/api/v2/auth/device/code` +
+ *    `/api/v2/auth/device/token`), which needs no client registration and
+ *    returns a v2 personal token on approval.
  *
  * Cookies and tokens are never logged. A body that cannot be parsed as a JSON
  * object (logout and revoke answer an empty body) is treated as absent rather
@@ -59,26 +58,32 @@ internal object SiteAuthApi {
     fun logout(baseUrl: String, cookie: String): Response =
         postJson("$baseUrl/api/v2/auth/logout", JSONObject(), cookie)
 
-    /* ── OAuth 2.0 (public client + PKCE S256) ─────────────────────────── */
+    /* ── Device Code login (RFC 8628) ─────────────────────────────────── */
 
     /**
-     * Exchanges the authorization code for a v2 **personal token**.
+     * Asks the server for a device_code + user_code.
      *
-     * Only the public-client parameters are sent: no `client_secret` is ever
-     * shipped in the APK. The server enforces PKCE for this client and, for
-     * the first-party app, answers with a `spark_...` token that `/api/v2`
-     * accepts (not an OAuth access token).
+     * This endpoint is public and needs no client registration; the device
+     * code is the secret the app later polls with.
      */
-    fun appToken(baseUrl: String, code: String, codeVerifier: String): Response =
-        postForm(
-            "$baseUrl/oauth/token",
-            mapOf(
-                "grant_type" to "authorization_code",
-                "client_id" to SiteWebLogin.CLIENT_ID,
-                "code" to code,
-                "redirect_uri" to SiteWebLogin.REDIRECT_URI,
-                "code_verifier" to codeVerifier
-            )
+    fun deviceCode(baseUrl: String): Response =
+        postJson(
+            "$baseUrl/api/v2/auth/device/code",
+            JSONObject().put("client", "spark-android"),
+            cookie = null
+        )
+
+    /**
+     * Polls the device-code endpoint.
+     *
+     * A pending request answers `authorization_pending`; approval answers the
+     * v2 personal token; denial/expiry answer `access_denied`/`expired_token`.
+     */
+    fun deviceToken(baseUrl: String, deviceCode: String): Response =
+        postJson(
+            "$baseUrl/api/v2/auth/device/token",
+            JSONObject().put("device_code", deviceCode),
+            cookie = null
         )
 
     /** Loads `/api/v2/me.json` with a v2 personal token. */
@@ -93,41 +98,6 @@ internal object SiteAuthApi {
             cookie = null,
             bearer = token
         )
-
-    /**
-     * Blocking POST of a form-encoded body.
-     *
-     * The OAuth endpoints are standard RFC 6749 endpoints which read
-     * `application/x-www-form-urlencoded`; the v2 JSON API keeps using
-     * [postJson].
-     */
-    private fun postForm(url: String, fields: Map<String, String>): Response {
-        var connection: HttpURLConnection? = null
-        return try {
-            val payload = fields.entries.joinToString("&") { (key, value) ->
-                "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
-            }
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = CONNECT_TIMEOUT_MS
-                readTimeout = READ_TIMEOUT_MS
-                doOutput = true
-                instanceFollowRedirects = false
-                setRequestProperty("Accept", "application/json")
-                setRequestProperty(
-                    "Content-Type",
-                    "application/x-www-form-urlencoded; charset=utf-8"
-                )
-            }
-            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-            read(connection)
-        } catch (e: Exception) {
-            AppLog.w(TAG, "Form POST failed: $url", e)
-            Response(0, null, null)
-        } finally {
-            connection?.disconnect()
-        }
-    }
 
     private fun postJson(
         url: String,

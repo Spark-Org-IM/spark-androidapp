@@ -1,149 +1,130 @@
-# 账户登录：v2 个人令牌 + 系统浏览器回传
+# 账户登录：v2 个人令牌 + Device Code
 
 ## 0. 一句话
 
-不是 OAuth 授权登录，也不是设备码登录。它是：
+系统浏览器登录走 **Device Code（RFC 8628）**：
 
-> **在系统浏览器里完成登录 → 服务端 302 回 `sparkorg://auth?code=…` →
-> App 用一次性 code 换一个 v2 个人令牌 `spark_...` → 之后全部用
-> `Authorization: Bearer` 调 `/api/v2`。**
+> App 申请 `device_code` + `user_code` → 打开 `/device?code=…` → 用户在浏览器登录并批准 →
+> App 轮询，拿到 **v2 个人令牌 `spark_...`** → 之后全部用
+> `Authorization: Bearer` 调 `/api/v2`。
 
-这样权限完全走 v2 的账号实时权限体系；OAuth access token 不再参与。
+服务端不需要注册 OAuth 客户端，也不需要 `redirect_uri`；App 只依赖配置好的站点地址，
+所以自部署实例不用改 App。
 
-## 1. 为什么不用 OAuth access token
+## 1. 两条登录路径
 
-服务端 `/api/v2/*` 只认两种身份：
-
-- 浏览器会话 Cookie `spark_admin`
-- `api_tokens` 表里的个人令牌 `spark_...`
-
-OAuth 的 access token 存在另一张表 `oauth_access_tokens`，`/api/v2/me.json`
-会直接返回 401，只能调 `/oauth/userinfo` 拿用户名/显示名/角色。因此它不适合
-组织自己的 App。
-
-## 2. 两条登录路径
-
-### A. 应用内账号密码 + 2FA（已经是纯 v2）
+### A. 应用内账号密码 + 2FA（纯 v2）
 
 1. `POST /api/v2/auth/login {username, password}`
-2. 若返回 `twofaRequired:true`，应用内输入 TOTP / 恢复码：
+2. 若 `twofaRequired:true`：应用内输入 TOTP / 恢复码，
    `POST /api/v2/auth/login/2fa {code}`
 3. 保存 `spark_admin` 会话 Cookie
 4. `GET /api/v2/me.json` 显示资料
 
-全程不经过网页，权限就是该账号的 v2 权限。
-
-### B. 系统浏览器登录（通行密钥 / 浏览器自动填充）
-
-这里只是**借用 OAuth 授权端的“浏览器登录 + PKCE + 自定义协议回跳”管道**，
-最终发放的不是 OAuth access token，而是 v2 个人令牌。
+### B. 系统浏览器 + Device Code（通行密钥 / 自动填充）
 
 ```
-App                          系统浏览器                        站点
- |-- 打开 /oauth/authorize ------>|                              |
- |                               |-- 登录（passkey/2FA）------->|
- |                               |<-- 授权页 -------------------|
- |                               |-- 点“授权” ---------------->|
- |<-- sparkorg://auth?code=…&state=… ---------------------------|
- |-- POST /oauth/token (code + code_verifier) ----------------->|
- |<-- { plaintext: "spark_...", token: { id: … } } -------------|
- |-- GET /api/v2/me.json  Authorization: Bearer spark_... ----->|
+App                         系统浏览器                        站点
+ |-- POST /api/v2/auth/device/code --------------------------->|
+ |<-- device_code, user_code, verification_uri(_complete) -----|
+ |-- 打开 verification_uri_complete --------------------------->|
+ |                            |-- 登录（passkey/2FA）--------->|
+ |                            |-- 批准 / 拒绝 ---------------->|
+ |-- 每 5 秒 POST /api/v2/auth/device/token ------------------>|
+ |<-- authorization_pending … 或 {token, plaintext} -----------|
+ |-- GET /api/v2/me.json  Authorization: Bearer spark_... ---->|
 ```
 
-关键点：
+批准后拿到的是 `kind=personal` 的 v2 令牌，权限 = 批准账号的实时权限。
+登出用 `POST /api/v2/me/tokens/{id}/revoke`。
 
-- `state` 与 PKCE `code_verifier` 加密保存在 `SessionStore`，`state` 一次性。
-- 服务端对首方客户端 `spark-android` 返回 **v2 个人令牌**，不是 OAuth token。
-- 个人令牌的权限 = 账号实时权限；改授权、降权、删号立即生效。
-- 登出时用 `POST /api/v2/me/tokens/{id}/revoke` 撤销该令牌。
+## 2. 服务端契约（已实现）
 
-## 3. 和设备码登录（GitHub `/login/device`）的区别
+### 申请设备码
 
-| | 设备码（RFC 8628） | 本方案 |
-| --- | --- | --- |
-| 入口 | App 显示 user code | App 直接打开浏览器 |
-| 用户操作 | 在另一台设备输入 code | 本机浏览器登录后点“授权” |
-| 取凭据 | App 轮询 token 端点 | 浏览器 302 回 App，App 主动换一次 |
-| 服务端 | 需要 device code + 轮询端点 | 复用现有 `/oauth/authorize` + `/oauth/token` |
-| 自定义协议 | 不需要 | 需要 `sparkorg://auth` |
+```http
+POST /api/v2/auth/device/code
+Content-Type: application/json
 
-如果你更想要 `/login/device` 那种，也可以做，但 Web 侧要多加 device-code
-发放、轮询和验证页；当前方案对服务端改动最小。
-
-## 4. 服务端需要改什么（当前唯一阻塞）
-
-现有 `/oauth/token` 对 `spark-android` 仍然返回 OAuth access token（存
-`oauth_access_tokens`）。需要让它在 `grant_type=authorization_code` 且客户端
-是首方 App 时，改为：
-
-1. 校验 code / redirect_uri / PKCE（沿用现有逻辑）。
-2. 标记 code 已使用。
-3. 用 `Auth::tokenCreate('Spark ORG Android', [], $username, 'personal')`
-   创建个人令牌（`scopes: []` = 不收窄，权限跟随账号）。
-4. 返回下面任意一种形状（App 两种都认）：
+{"client":"spark-android"}
+```
 
 ```json
 {
-  "ok": true,
-  "token_type": "Bearer",
-  "access_token": "spark_...",
-  "token_id": 123,
-  "expires_in": 0
+  "device_code": "64位hex",
+  "user_code": "ABCD-EFGH",
+  "verification_uri": "https://站点/device",
+  "verification_uri_complete": "https://站点/device?code=ABCD-EFGH",
+  "expires_in": 600,
+  "interval": 5
 }
 ```
 
-或复用 `/api/v2/me/tokens` 的形状：
+### 轮询
 
-```json
-{
-  "ok": true,
-  "token": { "id": 123, "kind": "personal", "label": "Spark ORG Android" },
-  "plaintext": "spark_..."
-}
+```http
+POST /api/v2/auth/device/token
+Content-Type: application/json
+
+{"device_code":"..."}
 ```
 
-实现建议：
+- 等待：`{"error":{"code":"authorization_pending","message":"…","interval":5}}`
+- 拒绝：`{"error":{"code":"access_denied","message":"…"}}`
+- 过期：`{"error":{"code":"expired_token","message":"…"}}`
+- 限流：HTTP 429，`{"error":{"code":"rate_limited","retryAfter":N}}`
+- 成功：`{"token":{"id":123,"kind":"personal","label":"Spark ORG Android"},"plaintext":"spark_..."}`
 
-- 给 `oauth_clients` 增加 `client_type='first_party'`（或
-  `issues_personal_token=1`），不要用“public 就发个人令牌”，否则第三方
-  public client 也能拿到全权限令牌。
-- `first_party` 客户端同时保留 public + PKCE S256 的校验。
-- 个人令牌的 `label` 建议固定为 `Spark ORG Android`，便于在 `/profile`
-  的个人令牌列表里识别。
-- 不需要 refresh token：个人令牌不过期，撤销即失效。
+### 批准页
 
-## 5. App 端现状
+- `GET /device?code=XXXX-XXXX`：未登录 302 到 `/login?return=/device?code=…`。
+- `POST /device`：登录 + CSRF，`code` + `action=approve|deny`。
+- 批准页显示当前账号、设备代码和“只在你刚发起时批准”的警告。
+
+## 3. App 端行为
+
+| 场景 | 行为 |
+| --- | --- |
+| 点“网页登录” | 申请设备码，保存到 `SessionStore`（加密），打开浏览器 |
+| App 在浏览器期间被杀 | 重新进入账户页时读取待处理设备码，未过期则继续轮询 |
+| 用户切回 App | `onResume` 立即轮询一次，之后按 `interval` |
+| 用户切到别的页面/后台 | `onStop` 停止计时器，避免无意义轮询 |
+| 浏览器点“拒绝” | 停止轮询，提示“已在浏览器中拒绝登录” |
+| 代码过期（10 分钟） | 清除本地待处理状态，提示重新发起 |
+| 网络错误 / 5xx | 保留设备码，按间隔重试直到过期 |
+| 服务器不支持（404） | 提示“该服务器不支持网页登录，请使用账号密码” |
+| 站点地址变更 | 丢弃旧设备码，避免向错误站点轮询 |
+| 成功 | 保存 `{kind:personal, token, tokenId}`，加载 `/api/v2/me.json` |
+
+## 4. 代码位置
 
 | 文件 | 作用 |
 | --- | --- |
-| `data/SiteWebLogin.kt` | `client_id` / redirect / PKCE / state / `PersonalToken` 编解码 |
-| `data/SiteAuthApi.kt` | 登录、2FA、`/oauth/token` 换个人令牌、Bearer `me.json`、撤销令牌 |
-| `data/SiteBackend.kt` | 站点账户的 `AccountBackend` 实现 |
-| `data/SessionStore.kt` | 加密保存会话、个人令牌、OAuth 待处理 state |
-| `data/AccountBackend.kt` | 通用后端接口、`WebLoginRequest`、失败类型 |
+| `data/SiteWebLogin.kt` | 设备码请求/个人令牌编解码 |
+| `data/SiteAuthApi.kt` | 登录、2FA、device code、device token、Bearer `me.json`、撤销令牌 |
+| `data/SiteBackend.kt` | 站点账户的 `AccountBackend` 实现与轮询状态机 |
+| `data/SessionStore.kt` | 加密保存会话、个人令牌、待处理设备码 |
+| `data/AccountBackend.kt` | `WebLoginRequest` / `WebLoginPollResult` 等通用契约 |
 | `data/AccountRepository.kt` | UI 与后端之间的门面 |
-| `AccountActivity.kt` | 接收 `sparkorg://auth` 回调 |
-| `AccountFragment.kt` | 登录 UI、2FA、资料展示、确认登出 |
-| `AndroidManifest.xml` | `sparkorg://auth` intent filter、`singleTop` |
+| `AccountFragment.kt` | 登录 UI、用户码展示、轮询、2FA、资料、确认登出 |
+| `AccountActivity.kt` | 账户 Tab 容器（不再需要自定义协议回调） |
+| `AndroidManifest.xml` | 无 intent filter；`AccountActivity` 保持 `exported=false` |
 
-App 已经按第 4 节的契约实现：换到 `spark_...` 后，`loadProfile` /
-`isSessionValid` 都用 `Authorization: Bearer` 调 `/api/v2/me.json`；登出调用
-`/api/v2/me/tokens/{id}/revoke`。
+## 5. 自测清单
 
-## 6. 自测清单
+1. 应用内密码登录（无 2FA）→ 显示资料 → 确认登出。
+2. 应用内密码 + TOTP / 恢复码 → 显示资料。
+3. 网页登录：浏览器已登录 → 点“批准” → 切回 App → 自动登录。
+4. 网页登录：浏览器未登录 → 登录后回到 `/device?code=…` → 批准。
+5. 浏览器点“拒绝” → App 提示已拒绝。
+6. 等 10 分钟让代码过期 → App 提示过期，按钮可重新发起。
+7. 发起后杀掉 App，再打开账户页 → 若未过期，继续等待批准。
+8. 登出后旧 `spark_...` 调 `/api/v2/me.json` 应返回 401。
+9. 断网时轮询 → 恢复网络后继续，直到过期。
 
-1. 服务端已实现首方客户端发放个人令牌。
-2. 应用内密码登录（无 2FA）→ 显示资料 → 确认登出。
-3. 应用内密码 + TOTP / 恢复码 → 显示资料。
-4. 浏览器登录（通行密钥）→ 授权 → 回 App → 显示资料。
-5. 浏览器点“拒绝” → App 提示已取消。
-6. 取消网页登录后再完成浏览器流程 → 应被 state 校验拒绝。
-7. 登出后 `/api/v2/me.json` 用旧令牌应返回 401。
-8. 用普通账号登录后，确认 `me.json` 的权限就是该账号的实时权限。
+## 6. 已知限制
 
-## 7. 已知限制
-
-- 自定义 scheme 可被其他应用抢占，但 PKCE + state 保证抢到 code 也无法兑换。
+- Device Code 有钓鱼风险：攻击者可诱导用户批准攻击者发起的代码。批准页需要短 TTL、
+  限流和明确警告；App 显示用户码，批准页也显示同一个码。
+- 轮询必须等用户切回 App 才完成；不会像自定义协议那样自动回跳。
 - 个人令牌是长期凭据；丢失时到 `/profile` 的个人令牌列表撤销。
-- App 内密码路径保存的是 `spark_admin` 会话 Cookie（也是 v2 身份）；浏览器
-  路径保存的是 `spark_...` 个人令牌。两者都能调 `/api/v2`。

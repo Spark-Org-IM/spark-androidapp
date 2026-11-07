@@ -26,24 +26,11 @@
             </intent-filter>
         </activity>
         <!-- Standalone account screen, opened from the drawer's account entry.
-             Also the target of the OAuth browser callback: the system browser
-             redirects to sparkorg://auth, and Android starts this activity.
-             The callback is validated against the encrypted PKCE state, so a
-             forged intent cannot sign the app in. -->
+             Not exported: browser sign-in uses Device Code and is polled by the
+             fragment, so there is no custom-scheme callback. -->
         <activity
             android:name="org.sparkorg.sparkorg.AccountActivity"
-            android:exported="true"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <!-- Must match SiteOAuth.REDIRECT_URI and the registered client. -->
-                <data
-                    android:host="auth"
-                    android:scheme="sparkorg" />
-            </intent-filter>
-        </activity>
+            android:exported="false" />
 
         <!-- Digital Asset Links declaration for the Autofill service (Bitwarden).
              Tells the system which website this app is associated with, so that
