@@ -10,6 +10,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import org.sparkorg.sparkorg.data.AccountProfile
 import org.sparkorg.sparkorg.data.AccountRepository
@@ -17,6 +18,7 @@ import org.sparkorg.sparkorg.data.AccountRepository.Account
 import org.sparkorg.sparkorg.data.AccountRepository.Kind
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.SignInResult
+import org.sparkorg.sparkorg.data.TokenLabelRepository
 import org.sparkorg.sparkorg.data.WebLoginPollResult
 import org.sparkorg.sparkorg.data.WebLoginRequest
 import org.sparkorg.sparkorg.databinding.FragmentAccountBinding
@@ -134,8 +136,69 @@ class AccountFragment : Fragment() {
         binding.buttonAccountTwoFactorCancel.setOnClickListener { cancelTwoFactor() }
         binding.buttonAccountSignOut.setOnClickListener { confirmSignOut(account) }
 
+        setupTokenName(account)
         renderState(account)
         restoreWebLogin(account)
+    }
+
+    /**
+     * Binds the token-name controls (site account only).
+     *
+     * The label is only used when a personal token is created at sign-in; the
+     * app does not display it afterwards. Changing it therefore affects the
+     * next login, not the current token.
+     */
+    private fun setupTokenName(account: Account) {
+        if (account.kind != Kind.HOME) {
+            binding.checkAccountTokenNameCustom.visibility = View.GONE
+            binding.groupAccountTokenName.visibility = View.GONE
+            binding.textAccountTokenNamePreview.visibility = View.GONE
+            return
+        }
+
+        val context = requireContext().applicationContext
+        val custom = TokenLabelRepository.isCustom(context, account.id)
+        binding.checkAccountTokenNameCustom.isChecked = custom
+        binding.inputAccountTokenName.setText(
+            TokenLabelRepository.getSuffix(context, account.id).ifBlank {
+                TokenLabelRepository.defaultSuffix()
+            }
+        )
+        updateTokenNameUi(account)
+
+        binding.checkAccountTokenNameCustom.setOnCheckedChangeListener { _, checked ->
+            TokenLabelRepository.setCustom(context, account.id, checked)
+            if (checked && binding.inputAccountTokenName.text.isNullOrBlank()) {
+                binding.inputAccountTokenName.setText(TokenLabelRepository.defaultSuffix())
+            }
+            updateTokenNameUi(account)
+        }
+        binding.inputAccountTokenName.doAfterTextChanged { editable ->
+            TokenLabelRepository.setSuffix(
+                context,
+                account.id,
+                editable?.toString().orEmpty()
+            )
+            updateTokenNamePreview(account)
+        }
+    }
+
+    /** Shows the custom suffix field only while the checkbox is on. */
+    private fun updateTokenNameUi(account: Account) {
+        if (_binding == null) return
+        val custom = binding.checkAccountTokenNameCustom.isChecked
+        binding.groupAccountTokenName.visibility =
+            if (custom) View.VISIBLE else View.GONE
+        updateTokenNamePreview(account)
+    }
+
+    /** Updates the "will appear as" line with the effective label. */
+    private fun updateTokenNamePreview(account: Account) {
+        if (_binding == null) return
+        val context = requireContext().applicationContext
+        val label = TokenLabelRepository.effectiveLabel(context, account.id)
+        binding.textAccountTokenNamePreview.text =
+            getString(R.string.account_token_name_preview, label)
     }
 
     /**
@@ -518,6 +581,8 @@ class AccountFragment : Fragment() {
         binding.buttonAccountWebLogin.isEnabled = !value && webLogin == null
         binding.buttonAccountWebLoginOpen.isEnabled = !value
         binding.buttonAccountWebLoginCancel.isEnabled = !value
+        binding.checkAccountTokenNameCustom.isEnabled = !value
+        binding.inputAccountTokenName.isEnabled = !value
         binding.buttonAccountAction.isEnabled = !value
         binding.buttonAccountSubmit.isEnabled = !value
         binding.buttonAccountCancel.isEnabled = !value

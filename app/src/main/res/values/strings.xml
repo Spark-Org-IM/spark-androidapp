@@ -162,6 +162,10 @@
     <string name="account_error_unreachable">Cannot reach the server. Check your connection.</string>
     <string name="account_web_login">Sign in on the web</string>
     <string name="account_web_login_hint">Opens your system browser to approve this app (passkeys and autofill work there). After approving, return here — sign-in completes automatically.</string>
+    <string name="account_token_name_custom">Custom token name (web only)</string>
+    <string name="account_token_name_prefix">Spark Android Client - </string>
+    <string name="account_token_name_hint">Device name, e.g. Pixel 9</string>
+    <string name="account_token_name_preview">Will appear as: %1$s</string>
     <string name="account_web_login_waiting">Waiting for approval in the browser…</string>
     <string name="account_device_code_label">Device code</string>
     <string name="account_web_login_open">Open browser again</string>

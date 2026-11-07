@@ -80,6 +80,48 @@
                 android:text="@string/account_web_login_hint"
                 android:textSize="12sp" />
 
+            <!-- Token label: only the site account has personal tokens, and the
+                 label can only be chosen before sign-in (tokens are not
+                 renameable; sign out and in again to change it). -->
+            <CheckBox
+                android:id="@+id/check_account_token_name_custom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/account_token_name_custom" />
+
+            <LinearLayout
+                android:id="@+id/group_account_token_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_token_name_prefix"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/input_account_token_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/account_token_name_hint"
+                    android:inputType="text"
+                    android:maxLength="40"
+                    android:maxLines="1" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/text_account_token_name_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="12sp"
+                tools:text="Will appear as: Spark Android Client - Pixel 9" />
+
             <!-- Shown while the user finishes the Device Code approval in the browser. -->
             <TextView
                 android:id="@+id/text_account_web_login_status"

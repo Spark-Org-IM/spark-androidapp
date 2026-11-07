@@ -161,6 +161,10 @@
     <string name="account_error_unreachable">无法连接服务器，请检查网络。</string>
     <string name="account_web_login">在网页上登录</string>
     <string name="account_web_login_hint">在系统浏览器中批准本次登录（支持通行密钥和密码自动填充）。批准后返回本应用，会自动完成登录。</string>
+    <string name="account_token_name_custom">自定义令牌名称（仅用于网页区分设备）</string>
+    <string name="account_token_name_prefix">Spark Android Client - </string>
+    <string name="account_token_name_hint">设备名称，例如 Pixel 9</string>
+    <string name="account_token_name_preview">将显示为：%1$s</string>
     <string name="account_web_login_waiting">等待浏览器中批准…</string>
     <string name="account_device_code_label">设备代码</string>
     <string name="account_web_login_open">再次打开浏览器</string>

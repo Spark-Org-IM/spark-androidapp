@@ -64,12 +64,16 @@ internal object SiteAuthApi {
      * Asks the server for a device_code + user_code.
      *
      * This endpoint is public and needs no client registration; the device
-     * code is the secret the app later polls with.
+     * code is the secret the app later polls with. `label` is the desired
+     * personal-token name; servers that do not support it simply ignore it.
      */
-    fun deviceCode(baseUrl: String): Response =
+    fun deviceCode(baseUrl: String, label: String): Response =
         postJson(
             "$baseUrl/api/v2/auth/device/code",
-            JSONObject().put("client", "spark-android"),
+            JSONObject().apply {
+                put("client", "spark-android")
+                put("label", label)
+            },
             cookie = null
         )
 
@@ -84,6 +88,27 @@ internal object SiteAuthApi {
             "$baseUrl/api/v2/auth/device/token",
             JSONObject().put("device_code", deviceCode),
             cookie = null
+        )
+
+    /**
+     * Creates a personal token for the current session.
+     *
+     * Called after password/2FA login (with the session cookie) and after a
+     * Device Code approval (with the device token as Bearer) when the server
+     * did not honour the requested label. The response is the same
+     * `{token, plaintext}` shape the device endpoint uses.
+     */
+    fun createPersonalToken(
+        baseUrl: String,
+        label: String,
+        cookie: String?,
+        bearer: String?
+    ): Response =
+        postJson(
+            "$baseUrl/api/v2/me/tokens",
+            JSONObject().put("label", label),
+            cookie = cookie,
+            bearer = bearer
         )
 
     /** Loads `/api/v2/me.json` with a v2 personal token. */

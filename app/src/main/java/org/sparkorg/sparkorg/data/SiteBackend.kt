@@ -65,12 +65,10 @@ internal object SiteBackend : AccountBackend {
             return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         }
 
-        AppLog.d(TAG, "Sign-in succeeded for account=$accountId")
-        return SignInResult.Success(
-            sessionToken = cookie,
-            username = body.optJSONObject("user")?.optString("username").orEmpty()
-                .ifBlank { username }
-        )
+        val signedInName = body.optJSONObject("user")?.optString("username").orEmpty()
+            .ifBlank { username }
+        AppLog.d(TAG, "Password sign-in succeeded for account=$accountId")
+        return mintPersonalToken(context, cookie, signedInName)
     }
 
     override fun signInTwoFactor(
@@ -86,10 +84,9 @@ internal object SiteBackend : AccountBackend {
             // response replaces the pending one. Keeping the pending value
             // would persist a session the server already invalidated.
             val cookie = response.cookie ?: pendingToken
-            return SignInResult.Success(
-                sessionToken = cookie,
-                username = body.optJSONObject("user")?.optString("username").orEmpty()
-            )
+            val signedInName = body.optJSONObject("user")?.optString("username").orEmpty()
+            AppLog.d(TAG, "2FA sign-in succeeded for account=$accountId")
+            return mintPersonalToken(context, cookie, signedInName)
         }
 
         val errorCode = body?.optJSONObject("error")?.optString("code")
@@ -116,7 +113,8 @@ internal object SiteBackend : AccountBackend {
      */
     override fun beginWebLogin(context: Context): WebLoginRequest? {
         val base = baseUrl(context)
-        val response = SiteAuthApi.deviceCode(base)
+        val label = TokenLabelRepository.effectiveLabel(context, accountId)
+        val response = SiteAuthApi.deviceCode(base, label)
         val request = SiteWebLogin.DeviceRequest.fromResponse(response.body, base)
         if (response.status != HttpURLConnection.HTTP_OK || request == null) {
             AppLog.w(TAG, "Device code request failed with HTTP ${response.status}")
@@ -159,8 +157,9 @@ internal object SiteBackend : AccountBackend {
         if (response.status == HttpURLConnection.HTTP_OK) {
             val token = SiteWebLogin.PersonalToken.fromResponse(response.body)
             if (token != null) {
+                val labelled = applyTokenLabel(context, pending.baseUrl, response.body, token)
                 AppLog.d(TAG, "Device sign-in approved for account=$accountId")
-                return WebLoginPollResult.Approved(token.encode())
+                return WebLoginPollResult.Approved(labelled.encode())
             }
             return WebLoginPollResult.Failed(retryable = false)
         }
@@ -219,6 +218,73 @@ internal object SiteBackend : AccountBackend {
         expiresAtMs = expiresAtMs,
         intervalMs = intervalMs
     )
+
+    /**
+     * Turns a freshly authenticated cookie session into a v2 personal token.
+     *
+     * Used by both password/2FA sign-in paths. On success the cookie session is
+     * dropped (best effort) because the app stores the token, not the cookie.
+     * If token creation fails (old server, token limit, ...), the cookie is
+     * returned instead so sign-in still works.
+     */
+    private fun mintPersonalToken(
+        context: Context,
+        cookie: String,
+        username: String
+    ): SignInResult {
+        val label = TokenLabelRepository.effectiveLabel(context, accountId)
+        val response = SiteAuthApi.createPersonalToken(
+            baseUrl(context),
+            label,
+            cookie = cookie,
+            bearer = null
+        )
+        val token = SiteWebLogin.PersonalToken.fromResponse(response.body)
+        if (response.status == HttpURLConnection.HTTP_OK && token != null) {
+            // The app does not need the cookie anymore; invalidate it.
+            SiteAuthApi.logout(baseUrl(context), cookie)
+            return SignInResult.Success(token.encode(), username)
+        }
+        AppLog.w(TAG, "Token creation failed with HTTP ${response.status}; keeping cookie")
+        return SignInResult.Success(cookie, username)
+    }
+
+    /**
+     * Applies the configured token label to a Device Code token.
+     *
+     * The server currently hardcodes the label, so a custom label needs a
+     * re-mint through /api/v2/me/tokens; the default-labelled device token is
+     * revoked afterwards. If the server already honoured the label (its
+     * `token.label` matches), no extra token is created.
+     */
+    private fun applyTokenLabel(
+        context: Context,
+        base: String,
+        body: JSONObject?,
+        token: SiteWebLogin.PersonalToken
+    ): SiteWebLogin.PersonalToken {
+        val desired = TokenLabelRepository.effectiveLabel(context, accountId)
+        if (desired == TokenLabelRepository.DEFAULT_LABEL) return token
+
+        val returned = body?.optJSONObject("token")?.optString("label").orEmpty()
+        if (returned == desired) return token
+
+        val tokenId = token.tokenId ?: return token
+        val response = SiteAuthApi.createPersonalToken(
+            base,
+            desired,
+            cookie = null,
+            bearer = token.token
+        )
+        val fresh = SiteWebLogin.PersonalToken.fromResponse(response.body)
+        if (response.status != HttpURLConnection.HTTP_OK || fresh == null) {
+            AppLog.w(TAG, "Token relabel failed with HTTP ${response.status}; keeping default")
+            return token
+        }
+        // Best effort: revoke the default-labelled device token.
+        SiteAuthApi.revokePersonalToken(base, token.token, tokenId)
+        return fresh
+    }
 
     /* ── session lifecycle ────────────────────────────────────────────── */
 
