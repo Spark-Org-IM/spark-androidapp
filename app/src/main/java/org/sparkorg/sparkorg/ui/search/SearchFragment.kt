@@ -24,8 +24,9 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Search screen. Builds the full-text index once (news + contacts, since the
- * site API has no search endpoint) and then filters it locally as the user types.
+ * Search screen. Builds a local full-text index once (news + contacts) and
+ * then filters it as the user types, so cached content stays searchable
+ * offline even though v2 also offers a server-side search endpoint.
  *
  * All index building and matching happens on a single background executor;
  * only the final list update is posted back to the main thread.

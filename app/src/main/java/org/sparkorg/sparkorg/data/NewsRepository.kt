@@ -4,23 +4,27 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * Reads the news list and single news items from the site JSON API.
+ * Reads the news list and single news items from the site's **v2** JSON API.
  *
- * List endpoint:  /api/v1/{lang}/news.json
- * Item endpoint:  /api/v1/{lang}/news/{slug}.json
+ * List endpoint:  /api/v2/{lang}/news.json
+ * Item endpoint:  /api/v2/{lang}/news/{slug}.json
  *
- * Every read is cached on disk through [ContentCache]: callers can ask for a
- * cached copy first (so the UI renders instantly) and refresh in the background.
+ * The list is paginated by the API; [SiteApi.getCollection] follows `hasMore`
+ * and returns every entry. Every read is cached on disk through [ContentCache]:
+ * callers can ask for a cached copy first (so the UI renders instantly) and
+ * refresh in the background.
  */
 object NewsRepository {
 
     private const val TAG = "NewsRepository"
 
-    private const val PATH_NEWS = "/api/v1/%s/news.json"
-    private const val PATH_NEWS_ITEM = "/api/v1/%s/news/%s.json"
+    private const val PATH_NEWS = "/api/v2/%s/news.json"
+    private const val PATH_NEWS_ITEM = "/api/v2/%s/news/%s.json"
 
     // `accuracy` values accepted by the API, matching the detail screen.
     private const val ACCURACY_HOUR = "hour"
+    private const val ACCURACY_MINUTE = "minute"
+    private const val ACCURACY_SECOND = "second"
     private const val ACCURACY_DAY = "day"
     private const val ACCURACY_MONTH = "month"
     private const val ACCURACY_YEAR = "year"
@@ -30,6 +34,7 @@ object NewsRepository {
     private const val DATE_LENGTH_MONTH = 7
     private const val DATE_LENGTH_DAY = 10
     private const val DATE_LENGTH_HOUR = 16
+    private const val DATE_LENGTH_SECOND = 19
 
     /** A single entry in the news list. */
     data class NewsSummary(
@@ -95,8 +100,8 @@ object NewsRepository {
     /** Performs the list request and caches a successful payload. */
     private fun fetchNews(context: Context): JSONObject? {
         val lang = SiteApi.apiLanguage(context)
-        val url = SiteApi.buildUrl(String.format(PATH_NEWS, lang))
-        val json = SiteApi.getJson(url) ?: return null
+        val json = SiteApi.getCollection(context, String.format(PATH_NEWS, lang))
+            ?: return null
         ContentCache.put(context, ContentCache.KEY_NEWS_LIST, json)
         return json
     }
@@ -128,7 +133,7 @@ object NewsRepository {
      */
     fun loadNewsDetail(context: Context, slug: String): NewsDetail? {
         val lang = SiteApi.apiLanguage(context)
-        val url = SiteApi.buildUrl(String.format(PATH_NEWS_ITEM, lang, slug))
+        val url = SiteApi.buildUrl(context, String.format(PATH_NEWS_ITEM, lang, slug))
         val json = SiteApi.getJson(url) ?: return null
         ContentCache.put(context, ContentCache.KEY_NEWS_ITEM + slug, json)
         return parseNewsDetail(context, slug, json)
@@ -164,7 +169,7 @@ object NewsRepository {
                     geo = it.optString("geo")
                 )
             },
-            images = json.optJSONArray("images").toStringList(context),
+            images = json.optJSONArray("images").toImageList(context),
             priority = json.optInt("priority", 0),
             active = json.optBoolean("active", false)
         )
@@ -184,6 +189,8 @@ object NewsRepository {
         val start = optString("start")
         return when (optString("accuracy").lowercase()) {
             ACCURACY_HOUR -> start.take(DATE_LENGTH_HOUR)
+            ACCURACY_MINUTE -> start.take(DATE_LENGTH_HOUR)
+            ACCURACY_SECOND -> start.take(DATE_LENGTH_SECOND)
             ACCURACY_DAY -> start.take(DATE_LENGTH_DAY)
             ACCURACY_MONTH -> start.take(DATE_LENGTH_MONTH)
             ACCURACY_YEAR -> start.take(DATE_LENGTH_YEAR)
@@ -191,12 +198,17 @@ object NewsRepository {
         }
     }
 
-    /** Parses an image array, turning site-relative paths into absolute URLs. */
-    private fun org.json.JSONArray?.toStringList(context: Context): List<String> {
+    /**
+     * Parses the v2 image array `[{ url, alt }]`, turning site-relative paths
+     * into absolute URLs. Plain strings are still accepted for old cached
+     * payloads.
+     */
+    private fun org.json.JSONArray?.toImageList(context: Context): List<String> {
         if (this == null) return emptyList()
         val result = ArrayList<String>(length())
         for (i in 0 until length()) {
-            val value = optString(i)
+            val entry = optJSONObject(i)
+            val value = if (entry != null) entry.optString("url") else optString(i)
             if (value.isNotBlank()) {
                 result.add(SiteApi.toAbsoluteUrl(context, value))
             }

@@ -26,7 +26,7 @@ import org.sparkorg.sparkorg.databinding.FragmentNewsDetailBinding
 /**
  * Shows a single news item rendered natively from the JSON API payload.
  *
- * The payload is fetched from /api/v1/{lang}/news/{slug}.json; no WebView is
+ * The payload is fetched from /api/v2/{lang}/news/{slug}.json; no WebView is
  * involved. Rich text in [NewsRepository.NewsDetail.desc] is converted to
  * spanned text, and every URL listed in [NewsRepository.NewsDetail.images] is
  * rendered as an [ImageView] through [ImageLoader].

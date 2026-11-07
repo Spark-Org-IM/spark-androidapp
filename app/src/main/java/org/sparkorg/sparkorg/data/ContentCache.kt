@@ -29,6 +29,7 @@ internal object ContentCache {
     private const val DEFAULT_TTL_MS = 60L * 60L * 1000L
 
     private const val TTL_HOUR_MS = 60L * 60L * 1000L
+    private const val TTL_MINUTE_MS = 60L * 1000L
     private const val TTL_DAY_MS = 24L * 60L * 60L * 1000L
     private const val TTL_MONTH_MS = 30L * TTL_DAY_MS
     private const val TTL_YEAR_MS = 365L * TTL_DAY_MS
@@ -113,6 +114,8 @@ internal object ContentCache {
         val accuracy = date.optString("accuracy").lowercase()
         return when (accuracy) {
             ACCURACY_HOUR -> TTL_HOUR_MS
+            ACCURACY_MINUTE -> TTL_MINUTE_MS
+            ACCURACY_SECOND -> TTL_MINUTE_MS
             ACCURACY_DAY -> TTL_DAY_MS
             ACCURACY_MONTH -> TTL_MONTH_MS
             ACCURACY_YEAR -> TTL_YEAR_MS
@@ -133,6 +136,8 @@ internal object ContentCache {
     }
 
     private const val ACCURACY_HOUR = "hour"
+    private const val ACCURACY_MINUTE = "minute"
+    private const val ACCURACY_SECOND = "second"
     private const val ACCURACY_DAY = "day"
     private const val ACCURACY_MONTH = "month"
     private const val ACCURACY_YEAR = "year"
