@@ -297,8 +297,6 @@ internal object SiteBackend : AccountBackend {
     private fun baseUrl(context: Context): String =
         HomeUrlRepository.getHomeUrl(context).trimEnd('/')
 
-    private companion object {
-        /** Not exposed by [HttpURLConnection]. */
-        const val HTTP_TOO_MANY_REQUESTS = 429
-    }
+    /** Not exposed by [HttpURLConnection]. */
+    private const val HTTP_TOO_MANY_REQUESTS = 429
 }
