@@ -195,15 +195,12 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSupportNavigateUp(): Boolean {
-        // The toolbar up arrow must behave exactly like the physical back
-        // button. navigateUp(appBarConfiguration) reports false for detail
-        // screens, which made the arrow close the app. popBackStack() has the
-        // right semantics: it returns true whenever a previous destination
-        // exists, so both entry points now share the same rule.
-        if (navController.popBackStack()) {
-            return true
-        }
-        return super.onSupportNavigateUp()
+        // Route the toolbar up arrow through the same dispatcher as the
+        // physical back button. This lets a detail screen (the instance
+        // address editor) intercept it and ask before discarding edits; the
+        // activity's own callback then pops the back stack.
+        onBackPressedDispatcher.onBackPressed()
+        return true
     }
 
     /** Opens [url] in the system browser. Shared with the home screen cards. */

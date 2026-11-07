@@ -1,44 +1,31 @@
 package org.sparkorg.sparkorg.ui.settings
 
-import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.EditText
-import android.widget.FrameLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
 import org.sparkorg.sparkorg.MainActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppThemeManager
-import org.sparkorg.sparkorg.data.HomeUrlRepository
+import org.sparkorg.sparkorg.data.InstanceConfigRepository
 import org.sparkorg.sparkorg.data.SettingsRepository
 import org.sparkorg.sparkorg.databinding.FragmentSettingsBinding
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 /**
- * Real settings screen. Exposes the home address updater and the app
- * language selector.
+ * Settings screen: instance addresses, language, theme, status poll interval
+ * and debug logging.
  */
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
-
-    /** Single background thread used for the blocking domain request. */
-    private var networkExecutor: ExecutorService? = null
-
-    /** Posts refresh results back onto the UI thread. */
-    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -52,21 +39,31 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.buttonUpdateHomeUrl.setOnClickListener { startHomeUrlRefresh() }
-        // Long-press stores a manual override instead of syncing from the API.
-        binding.buttonUpdateHomeUrl.setOnLongClickListener {
-            showCustomHomeUrlDialog()
-            true
+        binding.rowInstanceAddress.setOnClickListener {
+            findNavController().navigate(R.id.action_nav_settings_to_nav_instance_address)
         }
-        renderCurrentHomeUrl()
+        renderInstanceSummary()
 
         setupLanguageDropdown()
         setupThemeDropdown()
         setupStatusPollDropdown()
         setupLoggingSwitch()
+    }
 
-        // Fresh pool for this view; the previous one was stopped in onDestroyView.
-        networkExecutor = Executors.newSingleThreadExecutor()
+    override fun onResume() {
+        super.onResume()
+        // Returning from the instance page may have changed the addresses.
+        if (_binding != null) renderInstanceSummary()
+    }
+
+    /** Shows the effective main and status addresses on the single row. */
+    private fun renderInstanceSummary() {
+        val context = requireContext()
+        binding.textInstanceAddressSummary.text = getString(
+            R.string.settings_instance_summary,
+            InstanceConfigRepository.effectiveMain(context),
+            InstanceConfigRepository.effectiveStatus(context)
+        )
     }
 
     /** Binds the "record logs" switch to the stored preference. */
@@ -75,106 +72,6 @@ class SettingsFragment : Fragment() {
         binding.switchLogging.setOnCheckedChangeListener { _, isChecked ->
             SettingsRepository.setLoggingEnabled(requireContext(), isChecked)
         }
-    }
-
-    /** Shows the URL the home button currently resolves to. */
-    private fun renderCurrentHomeUrl() {
-        val context = requireContext()
-        val url = HomeUrlRepository.getHomeUrl(context)
-        binding.textHomeUrlValue.text =
-            getString(R.string.settings_home_url_current, url)
-        if (HomeUrlRepository.hasCustomHomeUrl(context)) {
-            binding.textHomeUrlStatus.setText(R.string.settings_home_url_custom_active)
-        }
-    }
-
-    /**
-     * Requests the latest primary domain on a background thread, disabling the
-     * button and showing progress until the result comes back.
-     *
-     * A successful refresh also drops any custom override, because tapping the
-     * button is an explicit request to go back to the API-provided address.
-     */
-    private fun startHomeUrlRefresh() {
-        val context = requireContext().applicationContext
-        binding.buttonUpdateHomeUrl.isEnabled = false
-        binding.textHomeUrlStatus.setText(R.string.settings_home_url_updating)
-
-        networkExecutor?.execute {
-            val updatedUrl = HomeUrlRepository.refreshHomeUrl(context)
-            mainHandler.post {
-                // The view may already be gone if the user left the screen.
-                if (_binding == null) return@post
-                binding.buttonUpdateHomeUrl.isEnabled = true
-                if (updatedUrl != null) {
-                    HomeUrlRepository.clearCustomHomeUrl(context)
-                    binding.textHomeUrlValue.text =
-                        getString(R.string.settings_home_url_current, updatedUrl)
-                    binding.textHomeUrlStatus.text =
-                        getString(R.string.settings_home_url_update_success, updatedUrl)
-                } else {
-                    renderCurrentHomeUrl()
-                    binding.textHomeUrlStatus.setText(R.string.settings_home_url_update_failed)
-                }
-            }
-        }
-    }
-
-    /**
-     * Opens the long-press dialog for a custom home address. Saving stores an
-     * override that automatic syncs will not replace; "Restore automatic"
-     * removes it and syncs again.
-     */
-    private fun showCustomHomeUrlDialog() {
-        val context = requireContext()
-        val input = EditText(context).apply {
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-            setSingleLine()
-            setText(HomeUrlRepository.getHomeUrl(context))
-            setSelection(text.length)
-            hint = getString(R.string.settings_home_url_custom_hint)
-        }
-        val container = FrameLayout(context).apply {
-            val horizontal = (resources.displayMetrics.density * 24).toInt()
-            setPadding(horizontal, 0, horizontal, 0)
-            addView(input)
-        }
-
-        val builder = AlertDialog.Builder(context)
-            .setTitle(R.string.settings_home_url_custom_title)
-            .setView(container)
-            .setPositiveButton(R.string.settings_home_url_custom_save, null)
-            .setNegativeButton(R.string.settings_home_url_custom_cancel, null)
-
-        if (HomeUrlRepository.hasCustomHomeUrl(context)) {
-            builder.setNeutralButton(R.string.settings_home_url_custom_restore) { _, _ ->
-                HomeUrlRepository.clearCustomHomeUrl(context)
-                renderCurrentHomeUrl()
-                startHomeUrlRefresh()
-            }
-        }
-
-        val dialog = builder.create()
-        // The default positive-button listener dismisses the dialog even when
-        // the input is empty, so validate manually and keep it open on error.
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                val raw = input.text.toString().trim()
-                if (raw.isEmpty()) {
-                    input.error = getString(R.string.settings_home_url_custom_invalid)
-                    return@setOnClickListener
-                }
-                val saved = HomeUrlRepository.setCustomHomeUrl(context, raw)
-                if (_binding != null) {
-                    binding.textHomeUrlValue.text =
-                        getString(R.string.settings_home_url_current, saved)
-                    binding.textHomeUrlStatus.text =
-                        getString(R.string.settings_home_url_custom_saved, saved)
-                }
-                dialog.dismiss()
-            }
-        }
-        dialog.show()
     }
 
     /**
@@ -351,23 +248,7 @@ class SettingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Only the view is gone here; the fragment itself may come back (for
-        // example after returning from a detail screen). The pool belongs to
-        // the view, so it stops here and a fresh one is created on the next
-        // onViewCreated. Leaving it alive would leak the thread; keeping the
-        // reference and reusing a shut-down pool is what caused the crash.
-        mainHandler.removeCallbacksAndMessages(null)
-        networkExecutor?.shutdownNow()
-        networkExecutor = null
         _binding = null
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        // View teardown already stopped the pool; this covers the case where
-        // the fragment is destroyed without a prior onDestroyView.
-        networkExecutor?.shutdownNow()
-        networkExecutor = null
     }
 
     companion object {

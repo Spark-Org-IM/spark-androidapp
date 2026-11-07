@@ -22,7 +22,7 @@ import org.sparkorg.sparkorg.databinding.ActivityAccountBinding
  */
 class AccountActivity : AppCompatActivity() {
 
-    private companion object {
+    companion object {
         const val TAG = "AccountActivity"
 
         /** Key of the fragment currently shown in [container_account]. */
@@ -30,6 +30,12 @@ class AccountActivity : AppCompatActivity() {
 
         /** Tag prefix used to find an already-created fragment. */
         const val FRAGMENT_TAG_PREFIX = "account_tab_"
+
+        /**
+         * Optional account id to open directly (used by the instance address
+         * page's "go to Account" action for a conflicting login).
+         */
+        const val EXTRA_ACCOUNT_ID = "extra_account_id"
     }
 
     private lateinit var binding: ActivityAccountBinding
@@ -53,6 +59,11 @@ class AccountActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         selectedIndex = savedInstanceState?.getInt(STATE_SELECTED_INDEX) ?: 0
+        if (savedInstanceState == null) {
+            val requestedId = intent?.getStringExtra(EXTRA_ACCOUNT_ID)
+            val requestedIndex = accounts.indexOfFirst { it.id == requestedId }
+            if (requestedIndex >= 0) selectedIndex = requestedIndex
+        }
 
         binding.toolbarAccount.setNavigationOnClickListener { finish() }
 

@@ -205,7 +205,7 @@ internal object SiteAuthApi {
      */
     private fun extractCookie(headers: Map<String, List<String>>): String? {
         val values = headers.entries
-            .filter { it.key?.equals("Set-Cookie", ignoreCase = true) == true }
+            .filter { it.key.equals("Set-Cookie", ignoreCase = true) }
             .flatMap { it.value }
         var result: String? = null
         for (raw in values) {

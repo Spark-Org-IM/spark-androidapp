@@ -229,4 +229,49 @@
     <string name="home_card_contact_title">Contact us</string>
     <string name="home_card_contact_desc">Reach the team behind Spark ORG.</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.get_login_creds\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://sparkorg.dpdns.org\"}}]</string>
+
+    <!-- Instance address page -->
+    <string name="settings_instance_title">Instance addresses</string>
+    <string name="settings_instance_summary">Main: %1$s\nStatus: %2$s</string>
+    <string name="instance_address_title">Instance addresses</string>
+    <string name="instance_address_desc">Blank main/status fields use the sync source or built-in default. Automatic sync never fills these fields in.</string>
+    <string name="instance_sync_label">Sync server (required)</string>
+    <string name="instance_sync_hint">https://…/api/services.json</string>
+    <string name="instance_sync_source">Sync source: %1$s</string>
+    <string name="instance_main_label">Main business server</string>
+    <string name="instance_main_hint">Blank = automatic</string>
+    <string name="instance_status_label">Status server</string>
+    <string name="instance_status_hint">Blank = automatic</string>
+    <string name="instance_effective">Effective: %1$s</string>
+    <string name="instance_sync_now">Sync from server now</string>
+    <string name="instance_save">Save</string>
+    <string name="instance_syncing">Syncing…</string>
+    <string name="instance_sync_failed">Sync failed; the old addresses were kept.</string>
+    <string name="instance_sync_done">Sync finished.</string>
+    <string name="instance_sync_main_changed">Main server updated: %1$s</string>
+    <string name="instance_sync_status_changed">Status server updated: %1$s</string>
+    <string name="instance_sync_main_held">Main server update held (unreachable); old address kept.</string>
+    <string name="instance_sync_status_held">Status server update held (unreachable); old address kept.</string>
+    <string name="instance_sync_signed_out">Old login signed out: %1$s</string>
+    <string name="instance_no_changes">No changes.</string>
+    <string name="instance_saved">Saved.</string>
+    <string name="instance_saved_partial">Saved the non-conflicting changes. Sign out on the Account page, then save the remaining fields.</string>
+    <string name="instance_save_failed">Could not save the changes.</string>
+    <string name="instance_unsaved_title">Save changes?</string>
+    <string name="instance_unsaved_message">You have unsaved instance address changes.</string>
+    <string name="instance_save_changes">Save</string>
+    <string name="instance_discard">Discard</string>
+    <string name="instance_cancel">Cancel</string>
+    <string name="instance_error_sync_required">Enter a valid sync server URL.</string>
+    <string name="instance_error_invalid_url">Enter a valid http/https URL.</string>
+    <string name="instance_changes_title">Review changes</string>
+    <string name="instance_conflict_title">Some changes need sign-out</string>
+    <string name="instance_diff_sync">Sync server: %1$s → %2$s</string>
+    <string name="instance_diff_main">Main server: %1$s → %2$s</string>
+    <string name="instance_diff_status">Status server: %1$s → %2$s</string>
+    <string name="instance_conflict_home">Main server is still signed in. Sign out on the Account page first.</string>
+    <string name="instance_conflict_status">Status server is still signed in. Sign out on the Account page first.</string>
+    <string name="instance_save_non_conflicting">Save other changes</string>
+    <string name="instance_go_account">Go to Account</string>
+
 </resources>

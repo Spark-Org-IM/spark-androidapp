@@ -99,5 +99,15 @@
         android:id="@+id/nav_settings"
         android:name="org.sparkorg.sparkorg.ui.settings.SettingsFragment"
         android:label="@string/menu_settings"
-        tools:layout="@layout/fragment_settings" />
+        tools:layout="@layout/fragment_settings">
+        <action
+            android:id="@+id/action_nav_settings_to_nav_instance_address"
+            app:destination="@id/nav_instance_address" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_instance_address"
+        android:name="org.sparkorg.sparkorg.ui.settings.InstanceAddressFragment"
+        android:label="@string/instance_address_title"
+        tools:layout="@layout/fragment_instance_address" />
 </navigation>
