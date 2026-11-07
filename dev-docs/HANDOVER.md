@@ -1,8 +1,8 @@
 # Spark ORG Android — 开发交接（HANDOVER）
 
-> 更新时间：2026-11-07  
+> 更新时间：2026-11-08  
 > 分支：`dev-261106`  
-> 最新提交：`85496b6`（实例地址页面）  
+> 最新提交：`85496b6`（实例地址页面）；管理功能改动尚在工作区（未提交）  
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -20,11 +20,12 @@
 - 侧栏底部：用户 + 设置一排置底；登录后显示头像和全名。
 - 实例地址：同步源 / 主业务 / 状态服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
 - 设置页地址板块改为单行入口，进入新的实例地址页。
+- 内容管理（MVP）：侧栏「管理」入口、`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
 
 ### 尚未完成
 
-- **管理 Activity**（管理员导航、内容增改删；本文第 6 节是设计稿）。
-- `85496b6` 之后的构建需要用户在目标机器验证。
+- 用户管理 Tab（API 传输层已预留 `AdminApi.listUsers/createUser/...`，UI 未接）。
+- 管理功能改动尚未在本环境编译（无 JDK/Android SDK），需在 CodeOnTheGo 验证。
 - Web 侧个人令牌 label 仍写死 `Spark ORG Android`；App 通过 `/api/v2/me/tokens` 二次铸造实现自定义名称（见 7.3）。
 
 ### 构建
@@ -89,10 +90,22 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、返回分发 |
-| `res/layout/activity_main.xml` | NavigationView + 固定底部一行 |
+| `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、管理入口、返回分发 |
+| `res/layout/activity_main.xml` | NavigationView + 固定底部一行 + 管理行 |
 | `res/menu/activity_main_drawer.xml` | 5 个主菜单项（账户/设置已移出） |
 | `ui/widget/FadingTextView.kt` | 超长名字右侧渐隐 |
+
+### 内容管理
+
+| 文件 | 作用 |
+| --- | --- |
+| `data/AdminApi.kt` | v2 管理传输：站点语言、列表、history raw、公开详情合并 fallback、保存/删除、用户管理预留接口 |
+| `ui/admin/AdminActivity.kt` | 管理列表、权限 Tab、新增/删除、401/403 处理 |
+| `ui/admin/AdminEntryAdapter.kt` | 管理列表行 |
+| `ui/admin/AdminEditActivity.kt` | 动态多语言编辑表单（raw payload 为唯一数据源） |
+| `res/layout/activity_admin.xml` | 管理列表布局 |
+| `res/layout/activity_admin_edit.xml` | 编辑页布局 |
+| `res/layout/item_admin_entry.xml` | 管理列表行布局 |
 
 ---
 
@@ -278,23 +291,23 @@ https://spark-org-im.github.io/api/services.json
 
 ---
 
-## 6. 管理功能（设计稿，尚未实现）
+## 6. 管理功能（MVP 已实现）
 
-> 这是下一步的主要工作。先按本节实现，**不要硬编码双语**。
+> 已按本节实现。**不要硬编码双语**：语言列表始终来自 `/api/v2/site.json` 的 `languages`。
 
 ### 6.1 入口
 
 - 侧栏增加一个全宽「管理」行，放在底部用户/设置一排的**上方**。
 - 仅在以下条件显示：
   - `home` 账户已登录；
-  - `/api/v2/me.json` 的 `role == "admin"`。
+  - `/api/v2/me.json` 的 `role == "admin"`，或 `permissions` 含 `news.edit` / `contact.edit` / `platform.edit` 中至少一项。
 - 点击关闭抽屉并启动 `AdminActivity`。
-- 非管理员/退出登录时隐藏。
-- 需要确认是否也对拥有 `news.edit` / `contact.edit` / `platform.edit` 的用户显示对应入口。
+- 不满足条件/退出登录时隐藏。
+- 侧栏只决定是否显示；`AdminActivity` 启动后会重新读取资料，按实时权限决定显示哪些 Tab，并在无权限时直接退出。
 
 ### 6.2 AdminActivity（MVP）
 
-建议：
+已实现：
 
 - 顶部 Tab：`新闻` / `联系人` / `开放平台`（按权限动态显示）。
 - 每个 Tab：
@@ -302,7 +315,7 @@ https://spark-org-im.github.io/api/services.json
   - 点击进入编辑；
   - 「新增」按钮；
   - 删除前确认。
-- 编辑界面建议独立 `AdminEditActivity`（字段多，避免列表页过于复杂）。
+- 编辑界面是独立 `AdminEditActivity`（字段多，避免列表页过于复杂）。
 - 全部使用 v2 管理 API，不操作 Web 仓库。
 
 ### 6.3 多语言（**硬性要求**）
@@ -339,6 +352,13 @@ https://spark-org-im.github.io/api/services.json
    - 优先使用 App 当前语言；
    - 缺失时回退 `defaultLanguage`；
    - 再缺失时取 map 里第一个非空值。
+
+实现说明：
+
+- `AdminSiteConfig` 保存 `languages` + `defaultLanguage`；`displayLanguage()` 只在 App 语言确实存在于站点列表时使用它，否则回退站点默认语言。
+- `AdminEditActivity` 用语言 Spinner 切换；切换前先把当前可见输入写回 `raw`，切回时再从 `raw` 读取，因此任一语言的编辑都不会丢。
+- `writeLangValue()` / `ensureLanguageMap()` 支持点号路径（`place.desc`），不会造出字面量 `"place.desc"` key，也不会删除 raw 里已有的其它语言 key。
+- 至少默认语言的标题/名称必填（新闻 `title`、平台 `name`）；其它语言允许留空。
 
 ### 6.4 每种 kind 的字段
 
@@ -420,6 +440,8 @@ Authorization: Bearer spark_...
 该接口需要 `history.revert` 权限；管理员具备。  
 如果没有历史或没有 payload，退回用 v2 两种/多种语言详情合并，但要在 UI 说明可能丢失未展示字段。
 
+实现：`AdminApi.loadRaw()` 先请求 history；401 → 登录失效；其它失败（含只有编辑权限时的 403）→ 逐语言拉公开详情合并，返回 `complete = false`，`AdminEditActivity` 顶部显示警告。合并只重建公开 API 有的字段：`contact.userId`、未知扩展字段、以及不在站点 `languages` 里的旧语言 key 会丢；`date` 对象是整体复制的，`date.end` 不受影响。
+
 ### 6.6 保存 / 删除
 
 保存：
@@ -444,13 +466,13 @@ Authorization: Bearer spark_...
 - 成功后：
   - `ContentCache.clearAll(context)`；
   - 刷新列表；
-  - 提示 op（create/update/delete）。
+  - 提示 op（create/update/delete）。服务端对“内容未变化”的保存也返回 200（`changed:false`），App 同样按成功处理。
 - 错误：
-  - 401 → 登录失效，结束 AdminActivity；
+  - 401 → 登录失效，结束管理界面；
   - 403 → 无权限；
   - 400/409 → 显示服务端 `error.message`。
 
-### 6.7 用户管理（待确认）
+### 6.7 用户管理（本轮不做，接口已预留）
 
 API 已支持：
 
@@ -462,14 +484,16 @@ POST /api/v2/users/{username}/role {role,permissions?}
 POST /api/v2/users/{username}/delete
 ```
 
-是否纳入本次 MVP 需要确认；如果做，建议单独 Tab，并复用 `users.manage` 权限与二次确认。
+`AdminApi` 已实现对应方法（`listUsers` / `createUser` / `changeUserPassword` / `changeUserRole` / `deleteUser`），但 UI 尚未接入。后续建议单独 Tab，复用 `users.manage` 权限与二次确认。
 
 ### 6.8 管理按钮的权限来源
 
-- `AccountProfile` 需要增加 `permissions: List<String>`（内部使用，不展示）。
-- `SiteBackend.loadProfile` 从 `/me.json` 解析 `role`/`permissions`。
-- 侧栏在 `MainActivity.showDrawerProfile` 里根据 `role == "admin"` 控制管理行可见性。
-- AdminActivity 启动时再次校验（避免旧资料/越权）。
+- `AccountProfile.permissions: List<String>`（内部使用，不展示）。
+- `SiteBackend.loadProfile` 从 `/me.json` 解析 `permissions`。
+- `AccountProfile.hasPermission()`：`role == "admin"` 隐含全部权限，其他人按显式授权判断。
+- 侧栏在 `MainActivity.showDrawerProfile` 里用 `ContentKind.values().any { profile.hasPermission(it.permission) }` 控制管理行可见性。
+- `AdminActivity` 启动时再次校验（避免旧资料/越权），并按权限动态建 Tab。
+- `AdminEditActivity` 只做表单；真正的授权仍由服务端每个请求的 `requireApi()` 裁决。
 
 ---
 
@@ -511,7 +535,8 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 ### 7.4 侧栏
 
 - 底部固定一行：用户 + 设置。
-- 未登录：默认 `ic_account` + 「用户」。
+- 用户行上方：管理入口，仅当 home 账户有任一内容编辑权限（或为管理员）时显示。
+- 未登录：默认 `ic_account` + 「用户」；管理入口隐藏。
 - 已登录 home：`avatar` + 全名；无头像保留默认图标。
 - 刷新：`MainActivity.onResume` + 抽屉打开。
 - 名字：>10 半角；有空格最多 3 行；无空格或 >3 行 → 单行截断 + 右侧渐隐。
@@ -520,16 +545,17 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 ## 8. 待办 / 已知限制
 
-1. **管理 Activity 未实现**；按第 6 节做，多语言是硬要求。
-2. `85496b6` 之后尚未在目标机构建；先构建再继续。
+1. 管理功能 MVP 已实现；用户管理 UI 仍未做（`AdminApi` 接口已预留）。
+2. 管理功能改动尚未在目标机构建；先构建再继续。
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
-5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在管理功能完成后清理。
+5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
 6. 状态服务器地址由 `KomariApi` 动态读取；所有调用点都已传 `Context`。
 7. 启动同步在内容预取之前执行；同步失败不会阻塞 App。
 8. 自部署实例如果使用 HTTP，Android 的 cleartext 策略可能阻止请求；当前未改 `usesCleartextTraffic`。
 9. Device Code scopes 当前不传 = 全部权限；不要添加收窄 UI（产品决定）。
 10. 管理编辑必须用 `history.json` 的 raw payload；不要用 v2 扁平详情直接重建。
+11. 只有编辑权限（无 `history.revert`）的账号走公开详情合并时，`contact.userId` 等未暴露字段会丢；UI 已警告。
 
 ---
 

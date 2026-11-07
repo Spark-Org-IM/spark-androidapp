@@ -335,7 +335,16 @@ internal object SiteBackend : AccountBackend {
         }
 
         // Only public fields are read. `email` / `permissions` / `preferences`
-        // are deliberately never displayed.
+        // are deliberately never displayed. Permissions are parsed internally
+        // so the management screens can gate their entry points; they are not
+        // part of the profile UI.
+        val permissions = ArrayList<String>()
+        user.optJSONArray("permissions")?.let { array ->
+            for (i in 0 until array.length()) {
+                val permission = array.optString(i)
+                if (permission.isNotBlank()) permissions.add(permission)
+            }
+        }
         val avatarPath = user.optString("avatar").takeIf { it.isNotBlank() }
         return AccountProfile(
             username = user.optString("username"),
@@ -346,7 +355,8 @@ internal object SiteBackend : AccountBackend {
             createdAt = user.optString("created_at").takeIf { it.isNotBlank() },
             lastLoginAt = user.optString("last_login_at").takeIf { it.isNotBlank() },
             pgpFingerprint = user.optString("pgp_fingerprint").takeIf { it.isNotBlank() },
-            avatarUrl = avatarPath?.let { SiteApi.toAbsoluteUrl(context, it) }
+            avatarUrl = avatarPath?.let { SiteApi.toAbsoluteUrl(context, it) },
+            permissions = permissions
         )
     }
 

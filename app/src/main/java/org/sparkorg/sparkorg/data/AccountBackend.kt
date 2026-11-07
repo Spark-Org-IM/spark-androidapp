@@ -158,8 +158,25 @@ internal data class AccountProfile(
     val lastLoginAt: String? = null,
     val pgpFingerprint: String? = null,
     /** Absolute avatar URL, or null when the account has no avatar. */
-    val avatarUrl: String? = null
-)
+    val avatarUrl: String? = null,
+    /**
+     * Grants held by this account. Internal only: the account screen never
+     * displays them, but the drawer/admin screens use them to decide which
+     * content kinds are manageable. Administrators implicitly hold every
+     * grant, so this list may be empty for an admin.
+     */
+    val permissions: List<String> = emptyList()
+) {
+
+    /**
+     * True when this account may use [permission].
+     *
+     * An administrator implicitly holds every grant on the site; everyone
+     * else is limited to the explicit list returned by `/api/v2/me.json`.
+     */
+    fun hasPermission(permission: String): Boolean =
+        role.equals("admin", ignoreCase = true) || permissions.contains(permission)
+}
 
 /** Outcome of an [AccountBackend.signIn] attempt. */
 internal sealed class SignInResult {

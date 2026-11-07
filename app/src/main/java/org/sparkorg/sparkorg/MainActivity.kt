@@ -26,9 +26,11 @@ import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
+import org.sparkorg.sparkorg.data.ContentKind
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
+import org.sparkorg.sparkorg.ui.admin.AdminActivity
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -102,6 +104,10 @@ class MainActivity : AppCompatActivity() {
         binding.drawerUser.setOnClickListener {
             binding.drawerLayout.closeDrawer(GravityCompat.START)
             startActivity(Intent(this, AccountActivity::class.java))
+        }
+        binding.drawerAdmin.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            startActivity(Intent(this, AdminActivity::class.java))
         }
         binding.drawerSettings.setOnClickListener {
             binding.drawerLayout.closeDrawer(GravityCompat.START)
@@ -241,6 +247,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Resets the user row to its logged-out state. */
     private fun showDrawerSignedOut() {
+        binding.drawerAdmin.visibility = View.GONE
         binding.textDrawerUserName.text = getString(R.string.drawer_user_default)
         binding.textDrawerUserName.maxLines = 1
         binding.textDrawerUserName.ellipsize = TextUtils.TruncateAt.END
@@ -254,6 +261,16 @@ class MainActivity : AppCompatActivity() {
             .ifBlank { profile.username }
             .ifBlank { getString(R.string.drawer_user_default) }
         bindDrawerName(fullName)
+
+        // The management entry is available to administrators and to
+        // accounts holding at least one content-edit grant. The activity
+        // re-checks the live profile before showing anything.
+        binding.drawerAdmin.visibility =
+            if (ContentKind.values().any { profile.hasPermission(it.permission) }) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
 
         val avatar = profile.avatarUrl
         if (avatar.isNullOrBlank()) {

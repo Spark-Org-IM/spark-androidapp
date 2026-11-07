@@ -32,6 +32,16 @@
             android:name="org.sparkorg.sparkorg.AccountActivity"
             android:exported="false" />
 
+        <!-- Content management (news / contact / platform). Opened from the
+             drawer only when the home account has an edit grant. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.admin.AdminActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.admin.AdminEditActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Digital Asset Links declaration for the Autofill service (Bitwarden).
              Tells the system which website this app is associated with, so that
              the login form declared with autofillHints can be matched against
