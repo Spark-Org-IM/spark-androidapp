@@ -1,0 +1,651 @@
+# Spark ORG Android — 开发交接（HANDOVER）
+
+> 更新时间：2026-11-07  
+> 分支：`dev-261106`  
+> 最新提交：`85496b6`（实例地址页面）  
+> `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
+
+---
+
+## 0. 快速状态
+
+### 已完成
+
+- 新闻、联系人、搜索索引全部迁移到 v2 API。
+- 账户登录：
+  - 应用内密码 + TOTP/恢复码；
+  - 系统浏览器 Device Code；
+  - 两条路径最终都保存 **v2 个人令牌 `spark_...`**；
+  - 令牌名可自定义（Web 端 `/profile` 用于区分设备）。
+- 侧栏底部：用户 + 设置一排置底；登录后显示头像和全名。
+- 实例地址：同步源 / 主业务 / 状态服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
+- 设置页地址板块改为单行入口，进入新的实例地址页。
+
+### 尚未完成
+
+- **管理 Activity**（管理员导航、内容增改删；本文第 6 节是设计稿）。
+- `85496b6` 之后的构建需要用户在目标机器验证。
+- Web 侧个人令牌 label 仍写死 `Spark ORG Android`；App 通过 `/api/v2/me/tokens` 二次铸造实现自定义名称（见 7.3）。
+
+### 构建
+
+- 本开发环境没有 JDK/Android SDK，**不能编译**。
+- 用户使用 CodeOnTheGo 构建；此前 `b2513b5` 已构建成功，只有一条 `extractCookie` 警告（已在 `85496b6` 修掉）。
+- 构建命令：`./gradlew :app:assembleDebug`（或 CodeOnTheGo 的 `assembleDebug`）。
+
+---
+
+## 1. 项目与环境
+
+- Android 原生，Kotlin，`minSdk 23`，`targetSdk/compileSdk 36`。
+- Material3；没有引入图片库，头像/新闻图片使用自带的 `ImageLoader`。
+- 数据层全部是阻塞式 HTTP；调用方必须在后台线程执行。
+- 仓库规则：
+  - 不修改、不推送 `main`；
+  - 允许在 `dev-*` 提交和推送；
+  - 不写入密码、令牌、Cookie、邮箱等隐私数据到日志/文档；
+  - 不直接修改 Web 仓库。
+
+---
+
+## 2. 关键代码地图
+
+### 内容
+
+| 文件 | 作用 |
+| --- | --- |
+| `data/SiteApi.kt` | v2 基础地址、语言、分页集合、JSON GET |
+| `data/NewsRepository.kt` | 新闻列表/详情、缓存、图片对象解析 |
+| `data/ContactRepository.kt` | 联系人列表/详情、缓存 |
+| `data/ContentCache.kt` | 内容磁盘缓存 + `clearAll()` |
+| `data/SearchRepository.kt` | 本地全文索引（来源已是 v2） |
+
+### 账户 / 令牌
+
+| 文件 | 作用 |
+| --- | --- |
+| `data/AccountBackend.kt` | 通用后端接口、`AccountProfile`、`SignInResult`、`WebLogin*` |
+| `data/SiteBackend.kt` | 站点登录、2FA、Device Code、个人令牌铸造、资料 |
+| `data/SiteAuthApi.kt` | v2 auth / device / me / token HTTP |
+| `data/SiteWebLogin.kt` | Device Code 请求、个人令牌 bundle |
+| `data/TokenLabelRepository.kt` | 令牌显示名（默认/自定义前缀） |
+| `data/SessionStore.kt` | EncryptedSharedPreferences：会话、令牌、Device 待处理 |
+| `data/AccountRepository.kt` | 账户列表、登录/登出、资料、地址同步辅助 |
+| `AccountActivity.kt` / `AccountFragment.kt` | 账户 UI、2FA、资料、登出确认、令牌名设置 |
+
+### 实例地址
+
+| 文件 | 作用 |
+| --- | --- |
+| `data/InstanceConfigRepository.kt` | 三地址、手动/自动、迁移、`autoMain`/`autoStatus` |
+| `data/InstanceSyncService.kt` | 新 `services.json` 同步、凭据测试、自动退出、缓存清理 |
+| `data/HomeUrlRepository.kt` | 旧单地址兼容门面（主业务地址） |
+| `data/KomariApi.kt` | 状态 API，全部按 `effectiveStatus` 请求 |
+| `data/KomariRepository.kt` | 节点轮询、状态缓存 |
+| `ui/settings/InstanceAddressFragment.kt` | 实例地址编辑页 |
+| `ui/settings/SettingsFragment.kt` | 设置页：实例地址单行入口 + 其他设置 |
+
+### 侧栏
+
+| 文件 | 作用 |
+| --- | --- |
+| `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、返回分发 |
+| `res/layout/activity_main.xml` | NavigationView + 固定底部一行 |
+| `res/menu/activity_main_drawer.xml` | 5 个主菜单项（账户/设置已移出） |
+| `ui/widget/FadingTextView.kt` | 超长名字右侧渐隐 |
+
+---
+
+## 3. 内容 API（v2）
+
+### 3.1 语言
+
+`GET /api/v2/site.json`：
+
+```json
+{
+  "name": "Spark ORG",
+  "apiVersion": "v2",
+  "defaultLanguage": "zh-cn",
+  "languages": ["en-us", "zh-cn"]
+}
+```
+
+App 当前 UI 语言只有 en / zh，但 **管理编辑器必须按 `languages` 动态支持所有语言，绝不能硬编码 zh-cn / en-us**。
+
+### 3.2 集合与详情
+
+```text
+GET /api/v2/{lang}/news.json
+GET /api/v2/{lang}/news/{slug}.json
+GET /api/v2/{lang}/contact.json
+GET /api/v2/{lang}/contact/{slug}.json
+GET /api/v2/{lang}/platform.json
+GET /api/v2/{lang}/platform/{slug}.json
+GET /api/v2/{lang}/search.json?q=...&snippet=1
+```
+
+- 集合默认 20 条，最大 `limit=100`；`SiteApi.getCollection()` 会跟 `hasMore`/`offset` 拉全量。
+- 索引行含 `slug`、`title/name`、`url`、`priority`；新闻另有 `active`、`date`。
+- 新闻 `images` 是对象数组：
+
+```json
+"images": [{"url": "https://…", "alt": "…"}]
+```
+
+- 旧缓存里的图片字符串仍兼容。
+
+### 3.3 基础地址
+
+`HomeUrlRepository.getHomeUrl(context)` 委托 `InstanceConfigRepository.effectiveMain()`：
+
+1. 主业务手动值；
+2. 最近同步的 `autoMainUrl`；
+3. 内置默认 `https://sparkorg.dpdns.org`。
+
+---
+
+## 4. 账户与令牌
+
+### 4.1 两条登录路径
+
+**密码 + 2FA**
+
+1. `POST /api/v2/auth/login`
+2. `twofaRequired:true` → `POST /api/v2/auth/login/2fa`
+3. 成功后用会话 Cookie 调 `POST /api/v2/me/tokens {label}` 铸个人令牌；
+4. 调 `/api/v2/auth/logout` 注销 Cookie（best effort）；
+5. 保存 `{kind:"personal", token, tokenId}`。
+
+**Device Code**
+
+1. `POST /api/v2/auth/device/code {client, label}`；**不传 scopes** = 全部账号权限。
+2. 打开 `verification_uri_complete`。
+3. 每 `interval` 秒 `POST /api/v2/auth/device/token {device_code}`。
+4. 成功返回 `{token, plaintext}`。
+5. 若自定义 label 且服务端返回的 `token.label` 不匹配，则用该令牌调 `/api/v2/me/tokens` 重新铸一个带自定义 label 的令牌，再撤销旧的。
+
+### 4.2 权限 / 资料
+
+`GET /api/v2/me.json`（Bearer 或 Cookie）返回：
+
+```json
+{
+  "user": {
+    "username": "…",
+    "display_name": "…",
+    "role": "admin|user|guest",
+    "permissions": ["news.edit", "…"],
+    "avatar": "assets/uploads/…",
+    "email": "…",
+    "preferences": {…},
+    "pgp_…": "…"
+  }
+}
+```
+
+App 只展示非隐私字段：用户名、显示名、角色、注册/最近登录、PGP 指纹；**不展示 email / permissions / preferences / PGP 私密材料**。  
+管理功能需要在内部使用 `role` 和 `permissions`（不显示）。
+
+### 4.3 令牌 label
+
+- 默认 `Spark ORG Android`。
+- 自定义固定前缀：`Spark Android Client - <后缀>`。
+- 后缀默认 `Build.MODEL`。
+- App 不显示令牌名；Web `/profile` 用来区分设备。
+- 已登录令牌不能改名；退出重登才会换新 label。
+- 登出自动撤销当前个人令牌（`POST /api/v2/me/tokens/{id}/revoke`）；Cookie 路径调 `/api/v2/auth/logout`。
+
+### 4.4 Device Code scopes
+
+- App **默认不传 `scopes` / `scope`** → 服务端按“全部账号权限”处理。
+- 不要添加收窄 UI（当前产品决定）。
+- 响应里的 `scopes` 可以忽略。
+- 自定义 label 的 re-mint 也未传 scopes，会继承设备令牌的 `[]`，仍是全权限。
+
+---
+
+## 5. 实例地址（已实现）
+
+### 5.1 数据
+
+`InstanceConfigRepository`：
+
+```text
+syncUrl            // 必填，默认 https://spark-org-im.github.io/api/services.json
+mainUrlOverride    // 空 = 自动
+statusUrlOverride  // 空 = 自动
+autoMainUrl        // 最近同步成功值，持久化
+autoStatusUrl      // 最近同步成功值，持久化
+```
+
+生效：
+
+```text
+effectiveMain =
+    override ?: autoMain ?: https://sparkorg.dpdns.org
+
+effectiveStatus =
+    override ?: autoStatus ?: https://status.sparkorg.dpdns.org
+```
+
+旧数据迁移：`custom_home_url` → main override；`updated_home_url` → autoMain。
+
+### 5.2 同步源（新）
+
+默认：
+
+```text
+https://spark-org-im.github.io/api/services.json
+```
+
+`GET` 返回：
+
+```json
+{
+  "home_domain": "sparkorg.dpdns.org",
+  "services": {
+    "HOME": "sparkorg.dpdns.org",
+    "STATUS": "status.sparkorg.dpdns.org"
+  }
+}
+```
+
+也兼容纯文本 `home.txt` / `domain.txt`（只提供主业务；状态保持旧值/默认）。
+
+**旧的 `api/domain.json` 已 404，不要再用。**
+
+### 5.3 自动同步规则
+
+- 同步**不会填写用户留空的输入框**；只更新 `autoMainUrl` / `autoStatusUrl` 和页面上的「当前生效」。
+- 主业务/状态有手动值时：只更新 auto 缓存，不改生效地址、不测试、不退出。
+- 自动地址变化且账户已登录：
+  - 旧凭据在新地址可用（主业务 `GET /api/v2/me.json`；状态 `GET /api/me`）→ 直接更新，保留登录；
+  - 被拒绝（401/403 等）→ 旧地址尽力撤销/注销，清本地会话，更新地址；
+  - 不可达 / 5xx → 保留旧地址和登录，下次再试。
+- 主业务生效变化 → `ContentCache.clearAll()`；状态变化 → `KomariRepository.invalidateCache()`。
+
+### 5.4 保存页面规则（手动保存）
+
+- 保存前展示 diff。
+- 按**生效地址**判断冲突：
+  - 主业务变化 + `home` 已登录 → 拒绝该字段；
+  - 状态变化 + `status` 已登录 → 拒绝该字段。
+- 只提供「只保存不冲突项 / 去账号页 / 取消」。
+- **保存绝不自动退出**；自动退出只发生在同步动作。
+- “去账号页”通过 `AccountActivity.EXTRA_ACCOUNT_ID` 定位 Tab。
+- 返回/工具栏返回有未保存改动 → 保存 / 放弃 / 取消。
+
+---
+
+## 6. 管理功能（设计稿，尚未实现）
+
+> 这是下一步的主要工作。先按本节实现，**不要硬编码双语**。
+
+### 6.1 入口
+
+- 侧栏增加一个全宽「管理」行，放在底部用户/设置一排的**上方**。
+- 仅在以下条件显示：
+  - `home` 账户已登录；
+  - `/api/v2/me.json` 的 `role == "admin"`。
+- 点击关闭抽屉并启动 `AdminActivity`。
+- 非管理员/退出登录时隐藏。
+- 需要确认是否也对拥有 `news.edit` / `contact.edit` / `platform.edit` 的用户显示对应入口。
+
+### 6.2 AdminActivity（MVP）
+
+建议：
+
+- 顶部 Tab：`新闻` / `联系人` / `开放平台`（按权限动态显示）。
+- 每个 Tab：
+  - 列表：slug + 当前语言标题/姓名 + active/priority；
+  - 点击进入编辑；
+  - 「新增」按钮；
+  - 删除前确认。
+- 编辑界面建议独立 `AdminEditActivity`（字段多，避免列表页过于复杂）。
+- 全部使用 v2 管理 API，不操作 Web 仓库。
+
+### 6.3 多语言（**硬性要求**）
+
+**不要编码成双语！** 站点语言由 `/api/v2/site.json` 的 `languages` 决定，未来可能增加语言。
+
+设计：
+
+1. 进入 AdminActivity 时调用 `GET /api/v2/site.json`，读取：
+   - `languages`（如 `["en-us","zh-cn"]`）
+   - `defaultLanguage`
+2. 编辑页为**每个语言**动态生成一组输入：
+   - 语言选择器（Tab / Dropdown / 横向滚动）；
+   - 字段名与顺序由 kind 决定，但语言列表是数据驱动的；
+   - 不要出现 if (lang == "zh-cn") … else if (lang == "en-us") 这类硬编码。
+3. 原始内容数据中的语言字段本来就是 map：
+
+```json
+{
+  "title": { "zh-cn": "标题", "en-us": "Title" },
+  "desc":  { "zh-cn": "正文", "en-us": "Body" }
+}
+```
+
+4. 保存时必须：
+   - 更新当前语言列表里的 key；
+   - **保留 raw payload 里存在、但当前 `languages` 没有的旧语言 key**（例如站点删过语言、历史数据残留）；
+   - 不要用“当前两种语言”重建整个对象。
+5. 新建内容：
+   - 为当前每个配置语言创建空 map；
+   - 允许空字符串；
+   - 至少默认语言应有内容（具体校验可由服务端或 App 决定）。
+6. 列表/详情展示：
+   - 优先使用 App 当前语言；
+   - 缺失时回退 `defaultLanguage`；
+   - 再缺失时取 map 里第一个非空值。
+
+### 6.4 每种 kind 的字段
+
+> 语言 map 字段：每个语言一份；标量字段：不随语言变化。
+
+#### 新闻
+
+```json
+{
+  "title":   { "<lang>": "标题" },
+  "desc":    { "<lang>": "正文" },
+  "priority": 999,
+  "active": true,
+  "date": { "accuracy": "day", "start": "YYYY-MM-DD HH:MM:SS", "end": "…" },
+  "place": {
+    "desc": { "<lang>": "地点" },
+    "geo": "lat,long"
+  },
+  "images": [ { "url": "…", "alt": "…" } ]
+}
+```
+
+- `date.end`、`place.geo` 可空。
+- 编辑时必须保留 raw 里未展示的字段。
+
+#### 联系人
+
+```json
+{
+  "name": "姓名（不随语言）",
+  "title": { "<lang>": "职务" },
+  "priority": 999,
+  "tel": ["…"],
+  "email": ["…"],
+  "homepage": [ { "name": "…", "url": "…" } ],
+  "telExtra": ["…"],
+  "emailExtra": ["…"],
+  "social": [ { "name": "…", "url": "…" } ],
+  "homepageExtra": [ { "name": "…", "url": "…" } ],
+  "pgpFingerprint": "…",
+  "pgpKey": "-----BEGIN PGP PUBLIC KEY BLOCK-----…",
+  "userId": 123
+}
+```
+
+- `userId` 是联系人与站内账号的可选关联，v2 公开详情**不返回**它；
+- 编辑时从 raw payload 原样保留；
+- 如需要修改，增加用户选择器（`GET /api/v2/users.json`，`users.manage`）。
+
+#### 开放平台
+
+```json
+{
+  "name":   { "<lang>": "名称" },
+  "desc":   { "<lang>": "简介" },
+  "button": { "<lang>": "按钮文案" },
+  "url": "https://…",
+  "priority": 999
+}
+```
+
+### 6.5 获取原始 raw data（关键）
+
+v2 详情是按语言扁平化的，**不能直接拿来编辑再保存**，否则会丢：
+
+- 联系人的 `userId`；
+- 新闻的 `date.end`；
+- raw 里其他未暴露字段；
+- 不在当前语言列表里的旧语言 key。
+
+正确做法：
+
+```text
+GET /api/v2/history.json?entity={kind}&slug={slug}
+Authorization: Bearer spark_...
+```
+
+响应里的每个 op 都有 `payload`（原始 raw data）。取该 slug 最新一条 `payload != null` 的 op，作为编辑基础。  
+该接口需要 `history.revert` 权限；管理员具备。  
+如果没有历史或没有 payload，退回用 v2 两种/多种语言详情合并，但要在 UI 说明可能丢失未展示字段。
+
+### 6.6 保存 / 删除
+
+保存：
+
+```http
+POST /api/v2/{kind}/save
+Authorization: Bearer spark_...
+Content-Type: application/json
+
+{"slug": "post-slug", "data": { …raw data + 编辑后的字段… }}
+```
+
+删除：
+
+```http
+POST /api/v2/{kind}/{slug}/delete
+Authorization: Bearer spark_...
+```
+
+- 新建 slug 必须匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。
+- 编辑时 slug 只读。
+- 成功后：
+  - `ContentCache.clearAll(context)`；
+  - 刷新列表；
+  - 提示 op（create/update/delete）。
+- 错误：
+  - 401 → 登录失效，结束 AdminActivity；
+  - 403 → 无权限；
+  - 400/409 → 显示服务端 `error.message`。
+
+### 6.7 用户管理（待确认）
+
+API 已支持：
+
+```text
+GET  /api/v2/users.json
+POST /api/v2/users/create {username,password,role?,display_name?}
+POST /api/v2/users/{username}/password {password}
+POST /api/v2/users/{username}/role {role,permissions?}
+POST /api/v2/users/{username}/delete
+```
+
+是否纳入本次 MVP 需要确认；如果做，建议单独 Tab，并复用 `users.manage` 权限与二次确认。
+
+### 6.8 管理按钮的权限来源
+
+- `AccountProfile` 需要增加 `permissions: List<String>`（内部使用，不展示）。
+- `SiteBackend.loadProfile` 从 `/me.json` 解析 `role`/`permissions`。
+- 侧栏在 `MainActivity.showDrawerProfile` 里根据 `role == "admin"` 控制管理行可见性。
+- AdminActivity 启动时再次校验（避免旧资料/越权）。
+
+---
+
+## 7. 已实现功能的细节
+
+### 7.1 内容 v2
+
+- 新闻/联系人/搜索已全部 v2。
+- 集合分页：`SiteApi.getCollection` 固定 `limit=100` + `hasMore`/`offset`；任一页失败返回 null，避免缓存截断数据。
+- 新闻图片对象 `{url, alt}`；旧缓存字符串兼容。
+- `date.accuracy` 支持 `hour/minute/second/day/month/year`。
+- 主业务地址变化清内容缓存。
+
+### 7.2 账户
+
+- 密码/2FA 成功后铸个人令牌；失败回退 Cookie。
+- 个人令牌保存为加密 JSON bundle。
+- 资料读取：Bearer `/api/v2/me.json`；不显示隐私字段。
+- 登出：个人令牌撤销；Cookie 注销。
+- 账户页令牌名设置：默认/自定义；仅登录前；App 不显示令牌名。
+
+### 7.3 令牌 label 的 Web 依赖
+
+Web 端 device token 目前固定：
+
+```php
+Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 'personal');
+```
+
+所以 App 的自定义 label 采用：
+
+1. 发起 device code 时带上 `label`（服务端目前忽略）；
+2. 批准拿到默认 label 的令牌后，用 `/api/v2/me/tokens` 再铸一个自定义 label 的令牌；
+3. 撤销旧令牌；
+4. 保存新令牌。
+
+副作用：Web `/profile` 会多一条已撤销的默认令牌。若 Web 侧以后支持 `/device/code` 的 label，可跳过二次铸造。
+
+### 7.4 侧栏
+
+- 底部固定一行：用户 + 设置。
+- 未登录：默认 `ic_account` + 「用户」。
+- 已登录 home：`avatar` + 全名；无头像保留默认图标。
+- 刷新：`MainActivity.onResume` + 抽屉打开。
+- 名字：>10 半角；有空格最多 3 行；无空格或 >3 行 → 单行截断 + 右侧渐隐。
+
+---
+
+## 8. 待办 / 已知限制
+
+1. **管理 Activity 未实现**；按第 6 节做，多语言是硬要求。
+2. `85496b6` 之后尚未在目标机构建；先构建再继续。
+3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
+4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
+5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在管理功能完成后清理。
+6. 状态服务器地址由 `KomariApi` 动态读取；所有调用点都已传 `Context`。
+7. 启动同步在内容预取之前执行；同步失败不会阻塞 App。
+8. 自部署实例如果使用 HTTP，Android 的 cleartext 策略可能阻止请求；当前未改 `usesCleartextTraffic`。
+9. Device Code scopes 当前不传 = 全部权限；不要添加收窄 UI（产品决定）。
+10. 管理编辑必须用 `history.json` 的 raw payload；不要用 v2 扁平详情直接重建。
+
+---
+
+## 9. 测试清单
+
+### 构建
+
+- `:app:assembleDebug` 成功。
+- 无 Kotlin 编译警告/错误。
+
+### 内容 v2
+
+- 新闻列表 39 条、联系人 14 条（以实际站点为准）。
+- 新闻详情图片对象能显示。
+- 分页 `hasMore` 生效。
+- 自定义主页地址后，新闻/联系人跟随新地址。
+
+### 账户
+
+- 密码登录（无 2FA、TOTP、恢复码）。
+- 浏览器 Device Code 登录、拒绝、取消、过期、杀进程恢复。
+- Web `/profile` 能看到对应令牌；登出后令牌失效。
+- 自定义令牌名只影响 Web 显示；App 不显示。
+
+### 实例地址
+
+- 设置页单行入口进入。
+- 默认主/状态留空，当前生效来自 `services.json`。
+- 主/状态已登录时手动保存被拒；“去账号页”定位 Tab；退出后保存成功。
+- “立即更新”不填输入框，只更新生效地址。
+- 同步源改错 → 保留旧地址/登录。
+- 地址变化 → 缓存清理。
+
+### 侧栏
+
+- 未登录/登录后的图标与名字。
+- 长名字（有空格 / 无空格）。
+- 用户/设置点击行为。
+
+### 管理（实现后）
+
+- 管理员侧栏按钮出现；非管理员隐藏。
+- 新闻/联系人/平台列表、新增、修改、删除。
+- 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。
+- 保存后保留 raw 里未展示字段（contact.userId、news.date.end、旧语言 key）。
+- 401/403/400/409 提示。
+
+---
+
+## 10. Web API 速查
+
+```text
+# 语言
+GET  /api/v2/site.json
+
+# 内容
+GET  /api/v2/{lang}/news.json?limit=100&offset=0
+GET  /api/v2/{lang}/news/{slug}.json
+GET  /api/v2/{lang}/contact.json
+GET  /api/v2/{lang}/contact/{slug}.json
+GET  /api/v2/{lang}/platform.json
+GET  /api/v2/{lang}/platform/{slug}.json
+
+# 账户
+POST /api/v2/auth/login
+POST /api/v2/auth/login/2fa
+POST /api/v2/auth/logout
+POST /api/v2/auth/device/code
+POST /api/v2/auth/device/token
+GET  /api/v2/me.json
+POST /api/v2/me/tokens
+POST /api/v2/me/tokens/{id}/revoke
+
+# 管理
+POST /api/v2/news/save
+POST /api/v2/news/{slug}/delete
+POST /api/v2/contact/save
+POST /api/v2/contact/{slug}/delete
+POST /api/v2/platform/save
+POST /api/v2/platform/{slug}/delete
+GET  /api/v2/history.json?entity={kind}&slug={slug}
+GET  /api/v2/users.json
+POST /api/v2/users/create
+POST /api/v2/users/{username}/password
+POST /api/v2/users/{username}/role
+POST /api/v2/users/{username}/delete
+```
+
+管理端点全部接受：
+
+```http
+Authorization: Bearer spark_...
+Content-Type: application/json
+```
+
+个人令牌权限 = 账号实时权限；管理员令牌具备全部管理权限。
+
+---
+
+## 11. 下一步建议顺序
+
+1. 用户构建 `85496b6`，确认实例地址页/同步无编译或运行问题。
+2. 在 `AccountProfile` 增加 `permissions`，侧栏增加管理员「管理」行。
+3. 新建 `AdminActivity` + `AdminApi`（Bearer/Cookie 兼容）。
+4. 实现多语言内容列表 + 编辑表单（按 `site.json` languages 动态生成）。
+5. 用 `history.json` raw payload 编辑，`{slug,data}` 保存，删除确认。
+6. 内容缓存清理 + 列表刷新。
+7. 视确认结果加入用户管理 Tab。
+8. 补字符串、文档、构建自测。
+
+---
+
+## 12. 重要原则
+
+- **管理编辑器是多语言，不是双语**：语言列表来自 `/api/v2/site.json`，字段 map 动态生成，保存时保留旧/未知语言 key。
+- **不直接改 Web 仓库**：需要 Web 改动时写进反馈。
+- **不把令牌/密码/Cookie/邮箱写入日志或文档**。
+- **不自动退出用户**：只有地址自动同步的凭据测试允许自动退出；手动保存永远不退出。
+- **不修改 `main`**。
