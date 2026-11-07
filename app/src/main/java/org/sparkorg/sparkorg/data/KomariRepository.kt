@@ -114,7 +114,7 @@ object KomariRepository {
      */
     fun loadRecentMetrics(context: Context, uuid: String): List<KomariModels.MetricsSample> {
         return KomariModels.parseMetrics(openStatusToken(context).let {
-            KomariApi.getRecentMetrics(uuid, it)
+            KomariApi.getRecentMetrics(context, uuid, it)
         })
     }
 
@@ -137,10 +137,10 @@ object KomariRepository {
      */
     private fun fetchNodes(context: Context): List<KomariModels.NodeInfo>? {
         val token = openStatusToken(context)
-        val base = KomariModels.parseNodes(KomariApi.getNodes(token))
+        val base = KomariModels.parseNodes(KomariApi.getNodes(context, token))
         if (base.isEmpty()) return null
         val nodes = base.map { node ->
-            val heartbeat = KomariApi.getLatestSampleTimestamp(node.uuid, token)
+            val heartbeat = KomariApi.getLatestSampleTimestamp(context, node.uuid, token)
             node.copy(heartbeatMillis = KomariModels.parseIsoMillis(heartbeat))
         }
         nodeCache = NodeCache(nodes, System.currentTimeMillis())
@@ -149,8 +149,8 @@ object KomariRepository {
     }
 
     /** Fetches the site-wide title / description shown in the status header. */
-    fun loadSiteName(): String? {
-        val json = KomariApi.getPublicInfo() ?: return null
+    fun loadSiteName(context: Context): String? {
+        val json = KomariApi.getPublicInfo(context) ?: return null
         val data: JSONObject = json.optJSONObject("data") ?: return null
         return data.optString("sitename").takeUnless { it.isBlank() }
     }

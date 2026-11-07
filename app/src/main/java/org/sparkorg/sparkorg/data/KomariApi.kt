@@ -1,5 +1,6 @@
 package org.sparkorg.sparkorg.data
 
+import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -8,27 +9,29 @@ import java.net.URL
 /**
  * HTTP client for the Komari status page API.
  *
- * The status service lives on a *different* domain than the main site
- * (status.sparkorg.dpdns.org vs sparkorg.dpdns.org), so it intentionally does
- * not reuse [SiteApi]'s base-URL builder. The blocking GET pattern (timeouts,
- * JSON parsing, logging) mirrors [SiteApi.getJson] so the two clients behave
- * identically. Every method here must run off the main thread.
+ * The status service address comes from [InstanceConfigRepository] (manual
+ * override, last synced STATUS value, or the built-in default), so a
+ * self-hosted deployment does not need a separate build. The blocking GET
+ * pattern (timeouts, JSON parsing, logging) mirrors [SiteApi.getJson] so the
+ * two clients behave identically. Every method here must run off the main
+ * thread.
  */
 internal object KomariApi {
-
-    /** Root of the Komari status service. */
-    const val BASE_URL = "https://status.sparkorg.dpdns.org"
 
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 10_000
 
+    /** Current status base URL. */
+    private fun baseUrl(context: Context): String =
+        InstanceConfigRepository.effectiveStatus(context)
+
     /** Fetches the site-wide public settings (sitename, description, ...). */
-    fun getPublicInfo(): JSONObject? =
-        getJson("$BASE_URL/api/public")
+    fun getPublicInfo(context: Context): JSONObject? =
+        getJson("${baseUrl(context)}/api/public")
 
     /** Fetches the Komari server version. */
-    fun getVersion(): String? {
-        val json = getJson("$BASE_URL/api/version") ?: return null
+    fun getVersion(context: Context): String? {
+        val json = getJson("${baseUrl(context)}/api/version") ?: return null
         // The payload shape varies by version; read defensively.
         return json.optString("version")
             .ifBlank { json.optString("data").takeUnless { it.isBlank() } }
@@ -41,8 +44,8 @@ internal object KomariApi {
      * private site hides every node from an anonymous caller, so the stored
      * administrator session is attached whenever one is available.
      */
-    fun getNodes(sessionToken: String? = null): JSONArray? {
-        val json = getJson("$BASE_URL/api/nodes", sessionToken) ?: return null
+    fun getNodes(context: Context, sessionToken: String? = null): JSONArray? {
+        val json = getJson("${baseUrl(context)}/api/nodes", sessionToken) ?: return null
         return json.optJSONArray("data")
     }
 
@@ -55,8 +58,12 @@ internal object KomariApi {
      *
      * [sessionToken] is attached for the same reason as in [getNodes].
      */
-    fun getRecentMetrics(uuid: String, sessionToken: String? = null): JSONArray? {
-        val json = getJson("$BASE_URL/api/recent/$uuid", sessionToken) ?: return null
+    fun getRecentMetrics(
+        context: Context,
+        uuid: String,
+        sessionToken: String? = null
+    ): JSONArray? {
+        val json = getJson("${baseUrl(context)}/api/recent/$uuid", sessionToken) ?: return null
         return json.optJSONArray("data")
     }
 
@@ -70,8 +77,12 @@ internal object KomariApi {
      *
      * Returns null when the request fails or the sample list is empty.
      */
-    fun getLatestSampleTimestamp(uuid: String, sessionToken: String? = null): String? {
-        val samples = getRecentMetrics(uuid, sessionToken) ?: return null
+    fun getLatestSampleTimestamp(
+        context: Context,
+        uuid: String,
+        sessionToken: String? = null
+    ): String? {
+        val samples = getRecentMetrics(context, uuid, sessionToken) ?: return null
         if (samples.length() == 0) return null
         val last = samples.optJSONObject(samples.length() - 1) ?: return null
         return last.optString("updated_at").takeUnless { it.isBlank() }
@@ -90,8 +101,13 @@ internal object KomariApi {
      *
      * @return the session token, or null when sign-in did not succeed.
      */
-    fun login(username: String, password: String, twoFactorCode: String? = null): String? {
-        val response = loginResponse(username, password, twoFactorCode) ?: return null
+    fun login(
+        context: Context,
+        username: String,
+        password: String,
+        twoFactorCode: String? = null
+    ): String? {
+        val response = loginResponse(context, username, password, twoFactorCode) ?: return null
         if (response.status != HttpURLConnection.HTTP_OK) {
             // 403: password login turned off by the administrator.
             // 401: bad credentials, or a missing/invalid 2FA code.
@@ -113,6 +129,7 @@ internal object KomariApi {
      * request never completed.
      */
     fun loginResponse(
+        context: Context,
         username: String,
         password: String,
         twoFactorCode: String? = null
@@ -122,7 +139,7 @@ internal object KomariApi {
             put("password", password)
             if (!twoFactorCode.isNullOrBlank()) put("2fa_code", twoFactorCode)
         }
-        val result = postJson("$BASE_URL/api/login", payload) ?: return null
+        val result = postJson("${baseUrl(context)}/api/login", payload) ?: return null
         return LoginResponse(result.status, result.body)
     }
 
@@ -133,12 +150,47 @@ internal object KomariApi {
      * whether the session is actually usable. Returns null when the request
      * fails, which callers treat as "cannot verify" rather than "signed out".
      */
-    fun getMe(sessionToken: String): JSONObject? {
-        val json = getJson("$BASE_URL/api/me", sessionToken) ?: return null
+    fun getMe(context: Context, sessionToken: String): JSONObject? {
+        val json = getJson("${baseUrl(context)}/api/me", sessionToken) ?: return null
         // /api/me is a raw response: the identity fields sit at the top level,
         // not under a "data" envelope.
         val loggedIn = json.optBoolean("logged_in", false)
         return if (loggedIn) json else null
+    }
+
+    /**
+     * Probes a status session against an explicit base URL.
+     *
+     * Used by the address sync before it switches the configured status
+     * server. Returns true (valid), false (rejected) or null (unreachable, so
+     * the caller must keep the old address and retry later).
+     */
+    fun checkMeAt(base: String, sessionToken: String): Boolean? {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = (URL("$base/api/me").openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Cookie", "session_token=$sessionToken")
+            }
+            when (val code = connection.responseCode) {
+                HttpURLConnection.HTTP_OK -> {
+                    val body = connection.inputStream.bufferedReader().use { it.readText() }
+                    val json = runCatching { JSONObject(body) }.getOrNull() ?: return false
+                    json.optBoolean("logged_in", false)
+                }
+                HttpURLConnection.HTTP_UNAUTHORIZED, HttpURLConnection.HTTP_FORBIDDEN -> false
+                in 500..599 -> null
+                else -> false
+            }
+        } catch (e: Exception) {
+            AppLog.w("KomariApi", "Failed to probe status session", e)
+            null
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     /**
@@ -147,10 +199,14 @@ internal object KomariApi {
      * The server answers with a 302 that clears the cookie, so a redirect is a
      * successful outcome. Returns true when the token is no longer usable.
      */
-    fun logout(sessionToken: String): Boolean {
+    fun logout(context: Context, sessionToken: String): Boolean =
+        logoutAt(baseUrl(context), sessionToken)
+
+    /** Logout against an explicit base (used when the address is changing). */
+    fun logoutAt(base: String, sessionToken: String): Boolean {
         var connection: HttpURLConnection? = null
         return try {
-            connection = (URL("$BASE_URL/api/logout").openConnection() as HttpURLConnection).apply {
+            connection = (URL("$base/api/logout").openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS

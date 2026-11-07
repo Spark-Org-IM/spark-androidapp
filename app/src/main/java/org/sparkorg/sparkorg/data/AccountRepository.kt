@@ -63,7 +63,7 @@ internal object AccountRepository {
             id = "status",
             displayName = "Status",
             kind = Kind.STATUS,
-            endpoint = KomariApi.BASE_URL
+            endpoint = InstanceConfigRepository.effectiveStatus(context)
         )
     )
 
@@ -185,6 +185,17 @@ internal object AccountRepository {
         if (!token.isNullOrBlank()) {
             AccountBackends.byAccountId(accountId)?.signOut(context, token)
         }
+        clearSession(context, accountId)
+    }
+
+    /**
+     * Clears only the LOCAL session (token, signed-in flag, status cache).
+     *
+     * Used after an explicit sign-out and by the address sync when the old
+     * credential is rejected by a new server. Callers that want the server
+     * session revoked must do that first.
+     */
+    internal fun clearSession(context: Context, accountId: String) {
         SessionStore.clearToken(context, accountId)
         // Signed-out callers no longer see the administrator-only ("hidden")
         // nodes the previous session had returned, so the cached rows must go.

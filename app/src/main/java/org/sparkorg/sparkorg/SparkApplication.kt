@@ -3,7 +3,7 @@ package org.sparkorg.sparkorg
 import android.app.Application
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.ContactRepository
-import org.sparkorg.sparkorg.data.HomeUrlRepository
+import org.sparkorg.sparkorg.data.InstanceSyncService
 import org.sparkorg.sparkorg.data.NewsRepository
 import java.util.concurrent.Executors
 
@@ -29,6 +29,14 @@ class SparkApplication : Application() {
         // Never blocks startup: the lists are only needed once a screen opens.
         prefetchExecutor.execute {
             val context = applicationContext
+
+            // Resolve the instance addresses first: the content prefetch below
+            // must use the effective main server, not yesterday's address.
+            try {
+                InstanceSyncService.sync(context)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Instance address sync failed", e)
+            }
             try {
                 NewsRepository.refreshNews(context)
             } catch (e: Exception) {
@@ -38,14 +46,6 @@ class SparkApplication : Application() {
                 ContactRepository.refreshContacts(context)
             } catch (e: Exception) {
                 AppLog.w(TAG, "Contact prefetch failed", e)
-            }
-            // Automatic home-address sync runs last so a slow domain request
-            // cannot delay the content prefetch above. Skipped when the user
-            // set a custom address, so it is never overwritten silently.
-            try {
-                HomeUrlRepository.syncHomeUrl(context)
-            } catch (e: Exception) {
-                AppLog.w(TAG, "Home address sync failed", e)
             }
         }
     }

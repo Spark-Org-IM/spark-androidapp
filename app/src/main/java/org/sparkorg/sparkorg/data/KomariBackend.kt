@@ -24,7 +24,7 @@ internal object KomariBackend : AccountBackend {
     override val accountId: String = "status"
 
     override fun signIn(context: Context, username: String, password: String): SignInResult {
-        val response = KomariApi.loginResponse(username, password)
+        val response = KomariApi.loginResponse(context, username, password)
             ?: return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         val token = response.body
             ?.optJSONObject("data")
@@ -42,16 +42,16 @@ internal object KomariBackend : AccountBackend {
     override fun signOut(context: Context, sessionToken: String) {
         // Best effort: the local session is cleared by the caller even when the
         // server call fails, so a failure here must not surface as an error.
-        if (!KomariApi.logout(sessionToken)) {
+        if (!KomariApi.logout(context, sessionToken)) {
             AppLog.w(TAG, "Server-side logout failed for account=$accountId")
         }
     }
 
     override fun isSessionValid(context: Context, sessionToken: String): Boolean =
-        KomariApi.getMe(sessionToken) != null
+        KomariApi.getMe(context, sessionToken) != null
 
     override fun loadProfile(context: Context, sessionToken: String): AccountProfile? {
-        val me = KomariApi.getMe(sessionToken) ?: return null
+        val me = KomariApi.getMe(context, sessionToken) ?: return null
         val username = me.optString("username").ifBlank { "guest" }
         val role = when {
             me.optBoolean("is_admin", false) -> "admin"
@@ -65,7 +65,8 @@ internal object KomariBackend : AccountBackend {
     }
 
     /** Komari's web UI is served from the same origin. */
-    override fun webLoginUrl(context: Context): String = KomariApi.BASE_URL
+    override fun webLoginUrl(context: Context): String =
+        InstanceConfigRepository.effectiveStatus(context)
 
     /** Maps the HTTP status of a rejected login to a user-facing failure kind. */
     private fun failureKind(status: Int): SignInResult.FailureKind = when (status) {

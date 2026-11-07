@@ -93,6 +93,19 @@ internal object ContentCache {
         }
     }
 
+    /**
+     * Deletes the whole content cache.
+     *
+     * Called when the main business server changes: cached rows belong to the
+     * old server and must never be shown for the new one.
+     */
+    fun clearAll(context: Context) {
+        val dir = File(context.applicationContext.cacheDir, CACHE_DIR)
+        if (dir.exists() && !dir.deleteRecursively()) {
+            AppLog.w(TAG, "Failed to delete the content cache directory")
+        }
+    }
+
     /** Resolves the backing file of [key] inside the per-language cache dir. */
     private fun fileFor(context: Context, key: String): File {
         val dir = File(context.applicationContext.cacheDir, CACHE_DIR)
