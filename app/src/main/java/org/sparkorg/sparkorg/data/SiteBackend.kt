@@ -13,9 +13,10 @@ import java.net.HttpURLConnection
  *  - **in-app password** via `POST /api/v2/auth/login`, followed by
  *    `POST /api/v2/auth/login/2fa` (TOTP / recovery code) when the server
  *    answers `twofaRequired`. The stored session is the `spark_admin` cookie.
- *  - **system browser OAuth** via `/oauth/authorize` with PKCE S256. The
- *    browser returns `sparkorg://auth?code=…&state=…`; the app exchanges the
- *    code at `/oauth/token` and stores the access/refresh token bundle.
+ *  - **system browser** via `/oauth/authorize` with PKCE S256. The browser
+ *    returns `sparkorg://auth?code=…&state=…`; the app exchanges the code for
+ *    a **v2 personal token** (`spark_...`), so every later call goes through
+ *    `/api/v2` with the account's live permissions.
  *
  * A successful second-factor call re-keys the cookie session, so its response
  * cookie (not the pending one) is the value persisted.
@@ -104,7 +105,7 @@ internal object SiteBackend : AccountBackend {
         }
     }
 
-    /* ── OAuth through the system browser ─────────────────────────────── */
+    /* ── Browser sign-in (returns a v2 personal token) ────────────────── */
 
     /**
      * Builds the authorization URL and stores the PKCE verifier until the
@@ -114,13 +115,13 @@ internal object SiteBackend : AccountBackend {
      * app which started the flow is the one redeeming the code.
      */
     override fun beginWebLogin(context: Context): WebLoginRequest? {
-        val pending = SiteOAuth.newPending()
+        val pending = SiteWebLogin.newPending()
         if (!SessionStore.saveOAuthPending(context, accountId, pending.encode())) {
-            AppLog.w(TAG, "Cannot start OAuth: pending state was not persisted")
+            AppLog.w(TAG, "Cannot start web sign-in: pending state was not persisted")
             return null
         }
-        AppLog.d(TAG, "Starting OAuth web sign-in for account=$accountId")
-        return WebLoginRequest(SiteOAuth.authorizeUrl(baseUrl(context), pending))
+        AppLog.d(TAG, "Starting browser sign-in for account=$accountId")
+        return WebLoginRequest(SiteWebLogin.authorizeUrl(baseUrl(context), pending))
     }
 
     /**
@@ -131,24 +132,24 @@ internal object SiteBackend : AccountBackend {
      * the exchange succeeds or fails.
      */
     override fun completeWebLogin(context: Context, callback: Uri): SignInResult {
-        if (!SiteOAuth.isCallback(callback)) {
+        if (!SiteWebLogin.isCallback(callback)) {
             return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
         }
 
-        val pending = SiteOAuth.Pending.decode(
+        val pending = SiteWebLogin.Pending.decode(
             SessionStore.getOAuthPending(context, accountId)
         )
         // Single-use: a replayed callback (or a second rotation) must not work.
         SessionStore.clearOAuthPending(context, accountId)
 
         if (pending == null || callback.getQueryParameter("state") != pending.state) {
-            AppLog.w(TAG, "OAuth callback rejected: state mismatch or missing pending state")
+            AppLog.w(TAG, "Callback rejected: state mismatch or missing pending state")
             return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
         }
 
         val error = callback.getQueryParameter("error")
         if (!error.isNullOrBlank()) {
-            AppLog.d(TAG, "OAuth denied by user: error=$error")
+            AppLog.d(TAG, "Browser sign-in denied by user: error=$error")
             return SignInResult.Failure(
                 if (error == "access_denied") {
                     SignInResult.FailureKind.WEB_LOGIN_CANCELLED
@@ -163,29 +164,32 @@ internal object SiteBackend : AccountBackend {
             return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
         }
 
-        val response = SiteAuthApi.oauthToken(
+        val response = SiteAuthApi.appToken(
             baseUrl(context),
             code,
             pending.verifier
         )
-        val tokens = SiteOAuth.Tokens.fromResponse(response.body)
-        if (response.status != HttpURLConnection.HTTP_OK || tokens == null) {
-            AppLog.w(TAG, "OAuth token exchange failed with HTTP ${response.status}")
+        val personalToken = SiteWebLogin.PersonalToken.fromResponse(response.body)
+        if (response.status != HttpURLConnection.HTTP_OK || personalToken == null) {
+            AppLog.w(TAG, "App-token exchange failed with HTTP ${response.status}")
             return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
         }
 
-        AppLog.d(TAG, "OAuth sign-in succeeded for account=$accountId")
-        // The bundle is the persisted session token: it carries the refresh
-        // token, which the cookie path does not have.
-        return SignInResult.Success(sessionToken = tokens.encode(), username = "")
+        AppLog.d(TAG, "Web sign-in succeeded for account=$accountId")
+        // The bundle is a v2 personal token: `/api/v2` resolves its authority
+        // from the account's live permissions on every request.
+        return SignInResult.Success(
+            sessionToken = personalToken.encode(),
+            username = ""
+        )
     }
 
     /* ── session lifecycle ────────────────────────────────────────────── */
 
     override fun signOut(context: Context, sessionToken: String) {
-        val tokens = SiteOAuth.Tokens.decode(sessionToken)
-        if (tokens != null) {
-            signOutOAuth(context, tokens)
+        val personalToken = SiteWebLogin.PersonalToken.decode(sessionToken)
+        if (personalToken != null) {
+            signOutPersonalToken(context, personalToken)
             return
         }
         // Best effort: the caller clears the local token even on failure.
@@ -195,45 +199,41 @@ internal object SiteBackend : AccountBackend {
         }
     }
 
-    /** Revokes both OAuth tokens; a public client authenticates by id alone. */
-    private fun signOutOAuth(context: Context, tokens: SiteOAuth.Tokens) {
-        val base = baseUrl(context)
-        val access = SiteAuthApi.oauthRevoke(base, tokens.accessToken, "access_token")
-        if (access.status != HttpURLConnection.HTTP_OK) {
-            AppLog.w(TAG, "Access-token revocation failed with HTTP ${access.status}")
+    /** Revokes the stored personal token; a missing id is cleared locally only. */
+    private fun signOutPersonalToken(context: Context, token: SiteWebLogin.PersonalToken) {
+        val tokenId = token.tokenId
+        if (tokenId == null) {
+            AppLog.w(TAG, "Personal token has no id; clearing it locally only")
+            return
         }
-        tokens.refreshToken?.let { refresh ->
-            val result = SiteAuthApi.oauthRevoke(base, refresh, "refresh_token")
-            if (result.status != HttpURLConnection.HTTP_OK) {
-                AppLog.w(TAG, "Refresh-token revocation failed with HTTP ${result.status}")
-            }
+        val response = SiteAuthApi.revokePersonalToken(
+            baseUrl(context),
+            token.token,
+            tokenId
+        )
+        if (response.status != HttpURLConnection.HTTP_OK) {
+            AppLog.w(TAG, "Token revocation failed with HTTP ${response.status}")
         }
     }
 
     override fun isSessionValid(context: Context, sessionToken: String): Boolean {
-        if (SiteOAuth.Tokens.decode(sessionToken) != null) {
-            return fetchUserInfo(context, sessionToken) != null
+        if (SiteWebLogin.PersonalToken.decode(sessionToken) != null) {
+            return loadV2User(context, sessionToken) != null
         }
         return SiteAuthApi.me(baseUrl(context), sessionToken).status == HttpURLConnection.HTTP_OK
     }
 
     override fun loadProfile(context: Context, sessionToken: String): AccountProfile? {
-        if (SiteOAuth.Tokens.decode(sessionToken) != null) {
-            val info = fetchUserInfo(context, sessionToken) ?: return null
-            // Only public fields are read. `email` is deliberately ignored.
-            return AccountProfile(
-                username = info.optString("username"),
-                displayName = info.optString("name").ifBlank {
-                    info.optString("username")
-                },
-                role = info.optString("role")
-            )
+        val user = if (SiteWebLogin.PersonalToken.decode(sessionToken) != null) {
+            loadV2User(context, sessionToken) ?: return null
+        } else {
+            val response = SiteAuthApi.me(baseUrl(context), sessionToken)
+            if (response.status != HttpURLConnection.HTTP_OK) return null
+            response.body?.optJSONObject("user") ?: return null
         }
 
-        val response = SiteAuthApi.me(baseUrl(context), sessionToken)
-        if (response.status != HttpURLConnection.HTTP_OK) return null
-        val user = response.body?.optJSONObject("user") ?: return null
-
+        // Only public fields are read. `email` / `permissions` / `preferences`
+        // are deliberately never displayed.
         return AccountProfile(
             username = user.optString("username"),
             displayName = user.optString("display_name").ifBlank {
@@ -246,49 +246,12 @@ internal object SiteBackend : AccountBackend {
         )
     }
 
-    /**
-     * Loads `/oauth/userinfo`, refreshing the access token first when it is
-     * near expiry and once more when the server rejects it.
-     *
-     * A rotated refresh token is persisted immediately, otherwise the next
-     * call would present a token the server has already revoked.
-     */
-    private fun fetchUserInfo(context: Context, sessionToken: String): JSONObject? {
-        val stored = SiteOAuth.Tokens.decode(sessionToken) ?: return null
-        val tokens = if (stored.isExpired()) {
-            refreshTokens(context, stored) ?: return null
-        } else {
-            stored
-        }
-
-        var response = SiteAuthApi.userInfo(baseUrl(context), tokens.accessToken)
-        if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
-            val refreshed = refreshTokens(context, tokens) ?: return null
-            response = SiteAuthApi.userInfo(baseUrl(context), refreshed.accessToken)
-        }
+    /** The `user` object from `/api/v2/me.json` for a personal token. */
+    private fun loadV2User(context: Context, sessionToken: String): JSONObject? {
+        val personalToken = SiteWebLogin.PersonalToken.decode(sessionToken) ?: return null
+        val response = SiteAuthApi.meBearer(baseUrl(context), personalToken.token)
         if (response.status != HttpURLConnection.HTTP_OK) return null
-        return response.body
-    }
-
-    /** Refreshes the bundle and stores the rotated tokens on success. */
-    private fun refreshTokens(
-        context: Context,
-        tokens: SiteOAuth.Tokens
-    ): SiteOAuth.Tokens? {
-        val refreshToken = tokens.refreshToken
-        if (refreshToken.isNullOrBlank()) {
-            AppLog.w(TAG, "OAuth access token expired and no refresh token is stored")
-            return null
-        }
-        val response = SiteAuthApi.oauthRefresh(baseUrl(context), refreshToken)
-        val refreshed = SiteOAuth.Tokens.fromResponse(response.body)
-        if (response.status != HttpURLConnection.HTTP_OK || refreshed == null) {
-            AppLog.w(TAG, "OAuth refresh failed with HTTP ${response.status}")
-            return null
-        }
-        // The old refresh token was revoked by the server: persist the new one.
-        SessionStore.saveToken(context, accountId, refreshed.encode())
-        return refreshed
+        return response.body?.optJSONObject("user")
     }
 
     /** Opens the site's login page; the browser handles passkeys / autofill. */

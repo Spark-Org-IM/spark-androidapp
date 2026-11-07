@@ -10,7 +10,7 @@ import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
-import org.sparkorg.sparkorg.data.SiteOAuth
+import org.sparkorg.sparkorg.data.SiteWebLogin
 import org.sparkorg.sparkorg.databinding.ActivityAccountBinding
 
 /**
@@ -30,7 +30,7 @@ class AccountActivity : AppCompatActivity() {
         /** Tag prefix used to find an already-created fragment. */
         const val FRAGMENT_TAG_PREFIX = "account_tab_"
 
-        /** The account that owns the OAuth browser flow. */
+        /** The account that owns the browser sign-in flow. */
         const val HOME_ACCOUNT_ID = "home"
     }
 
@@ -47,7 +47,7 @@ class AccountActivity : AppCompatActivity() {
      * Kept only in memory: once delivered (or after a configuration change)
      * the intent must not be replayed, because the PKCE state is single-use.
      */
-    private var pendingOAuthCallback: Uri? = null
+    private var pendingWebLoginCallback: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -71,19 +71,19 @@ class AccountActivity : AppCompatActivity() {
         // A browser sign-in returns as a VIEW intent on this activity. Consume
         // it only on a fresh launch: a configuration change must not replay it.
         if (savedInstanceState == null) {
-            prepareOAuthCallback(intent)
+            prepareWebLoginCallback(intent)
         }
 
         showTab(selectedIndex)
-        dispatchOAuthCallback()
+        dispatchWebLoginCallback()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        prepareOAuthCallback(intent)
+        prepareWebLoginCallback(intent)
         showTab(selectedIndex)
-        dispatchOAuthCallback()
+        dispatchWebLoginCallback()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -120,12 +120,12 @@ class AccountActivity : AppCompatActivity() {
      * Recognizes a `sparkorg://auth` browser callback and selects the home tab
      * so the fragment that owns the flow receives it.
      */
-    private fun prepareOAuthCallback(intent: Intent?) {
+    private fun prepareWebLoginCallback(intent: Intent?) {
         if (intent?.action != Intent.ACTION_VIEW) return
         val data = intent.data ?: return
-        if (!SiteOAuth.isCallback(data)) return
+        if (!SiteWebLogin.isCallback(data)) return
 
-        pendingOAuthCallback = data
+        pendingWebLoginCallback = data
         val index = accounts.indexOfFirst { it.id == HOME_ACCOUNT_ID }
         if (index >= 0) {
             selectedIndex = index
@@ -140,17 +140,17 @@ class AccountActivity : AppCompatActivity() {
      * The fragment validates the callback's `state` against the encrypted
      * value saved when the flow started, so a forged intent is rejected.
      */
-    private fun dispatchOAuthCallback() {
-        val callback = pendingOAuthCallback ?: return
+    private fun dispatchWebLoginCallback() {
+        val callback = pendingWebLoginCallback ?: return
         val fragment = supportFragmentManager.findFragmentByTag(
             FRAGMENT_TAG_PREFIX + HOME_ACCOUNT_ID
         ) as? AccountFragment ?: return
 
-        pendingOAuthCallback = null
+        pendingWebLoginCallback = null
         // Replace the launch intent so onSaveInstanceState/restore cannot
         // replay the single-use code.
         setIntent(Intent(this, AccountActivity::class.java))
-        fragment.handleOAuthCallback(callback)
+        fragment.handleWebLoginCallback(callback)
     }
 
     /**
@@ -158,7 +158,7 @@ class AccountActivity : AppCompatActivity() {
      *
      * Fragments are added lazily and kept alive afterwards (attach/detach), so
      * switching tabs does not rebuild the card each time. The transaction is
-     * synchronous so a just-arrived OAuth callback can be delivered right away.
+     * synchronous so a just-arrived browser callback can be delivered right away.
      */
     private fun showTab(index: Int) {
         val account = accounts.getOrNull(index)

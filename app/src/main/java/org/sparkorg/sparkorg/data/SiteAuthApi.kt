@@ -9,11 +9,11 @@ import java.net.URLEncoder
  * Blocking HTTP client for the site's authentication endpoints.
  *
  * Two families live here:
- *  - the v2 JSON API (`/api/v2/auth/...`, `/api/v2/me.json`), which
- *    authenticates with the `spark_admin` cookie;
- *  - the OAuth 2.0 provider (`/oauth/token`, `/oauth/revoke`,
- *    `/oauth/userinfo`), which authenticates a public client with
- *    `client_id` + PKCE and uses a Bearer token.
+ *  - the v2 JSON API (`/api/v2/auth/...`, `/api/v2/me.json`), authenticated
+ *    with either the `spark_admin` cookie or a `spark_...` personal token;
+ *  - the first-party app login (`/oauth/authorize` + `/oauth/token`), which
+ *    authenticates a public client with `client_id` + PKCE and returns a v2
+ *    personal token rather than an OAuth access token.
  *
  * Cookies and tokens are never logged. A body that cannot be parsed as a JSON
  * object (logout and revoke answer an empty body) is treated as absent rather
@@ -62,48 +62,37 @@ internal object SiteAuthApi {
     /* ── OAuth 2.0 (public client + PKCE S256) ─────────────────────────── */
 
     /**
-     * Exchanges the authorization code for tokens.
+     * Exchanges the authorization code for a v2 **personal token**.
      *
      * Only the public-client parameters are sent: no `client_secret` is ever
-     * shipped in the APK. The server enforces PKCE for this client.
+     * shipped in the APK. The server enforces PKCE for this client and, for
+     * the first-party app, answers with a `spark_...` token that `/api/v2`
+     * accepts (not an OAuth access token).
      */
-    fun oauthToken(baseUrl: String, code: String, codeVerifier: String): Response =
+    fun appToken(baseUrl: String, code: String, codeVerifier: String): Response =
         postForm(
             "$baseUrl/oauth/token",
             mapOf(
                 "grant_type" to "authorization_code",
-                "client_id" to SiteOAuth.CLIENT_ID,
+                "client_id" to SiteWebLogin.CLIENT_ID,
                 "code" to code,
-                "redirect_uri" to SiteOAuth.REDIRECT_URI,
+                "redirect_uri" to SiteWebLogin.REDIRECT_URI,
                 "code_verifier" to codeVerifier
             )
         )
 
-    /** Refreshes an expired access token; the refresh token rotates. */
-    fun oauthRefresh(baseUrl: String, refreshToken: String): Response =
-        postForm(
-            "$baseUrl/oauth/token",
-            mapOf(
-                "grant_type" to "refresh_token",
-                "client_id" to SiteOAuth.CLIENT_ID,
-                "refresh_token" to refreshToken
-            )
-        )
+    /** Loads `/api/v2/me.json` with a v2 personal token. */
+    fun meBearer(baseUrl: String, token: String): Response =
+        getJson("$baseUrl/api/v2/me.json", cookie = null, bearer = token)
 
-    /** Revokes an access or refresh token on sign-out. */
-    fun oauthRevoke(baseUrl: String, token: String, tokenTypeHint: String): Response =
-        postForm(
-            "$baseUrl/oauth/revoke",
-            mapOf(
-                "client_id" to SiteOAuth.CLIENT_ID,
-                "token" to token,
-                "token_type_hint" to tokenTypeHint
-            )
+    /** Revokes one of the caller's own personal tokens. */
+    fun revokePersonalToken(baseUrl: String, token: String, tokenId: Long): Response =
+        postJson(
+            "$baseUrl/api/v2/me/tokens/$tokenId/revoke",
+            JSONObject(),
+            cookie = null,
+            bearer = token
         )
-
-    /** Loads the OAuth profile. The response also contains e-mail: ignored. */
-    fun userInfo(baseUrl: String, accessToken: String): Response =
-        getJson("$baseUrl/oauth/userinfo", cookie = null, bearer = accessToken)
 
     /**
      * Blocking POST of a form-encoded body.
@@ -140,7 +129,12 @@ internal object SiteAuthApi {
         }
     }
 
-    private fun postJson(url: String, payload: JSONObject, cookie: String?): Response {
+    private fun postJson(
+        url: String,
+        payload: JSONObject,
+        cookie: String?,
+        bearer: String? = null
+    ): Response {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -154,6 +148,9 @@ internal object SiteAuthApi {
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
                 if (!cookie.isNullOrBlank()) {
                     setRequestProperty("Cookie", "$SESSION_COOKIE=$cookie")
+                }
+                if (!bearer.isNullOrBlank()) {
+                    setRequestProperty("Authorization", "Bearer $bearer")
                 }
             }
             connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }

@@ -111,9 +111,10 @@ class AccountFragment : Fragment() {
     /**
      * Starts the browser sign-in.
      *
-     * For the site this is a real OAuth handoff: the app generates PKCE
+     * For the site this is a real browser handoff: the app generates PKCE
      * state, opens the system browser, and the server redirects back to
-     * `sparkorg://auth`. Backends without an app callback (Komari) fall back
+     * `sparkorg://auth` with a one-time code that the app exchanges for a v2
+     * personal token. Backends without an app callback (Komari) fall back
      * to simply opening their web UI, which does not sign the app in.
      */
     private fun openWebLogin(account: Account) {
@@ -138,7 +139,7 @@ class AccountFragment : Fragment() {
                 }
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                    // Only the OAuth handoff will call back into the app.
+                    // Only the browser handoff will call back into the app.
                     showWebLoginWaiting(request != null)
                 } catch (e: ActivityNotFoundException) {
                     AppLog.w(TAG, "No browser for web sign-in", e)
@@ -153,7 +154,7 @@ class AccountFragment : Fragment() {
      * Completes a browser sign-in after the server redirected to
      * `sparkorg://auth`. Called by [AccountActivity] on the main thread.
      */
-    fun handleOAuthCallback(callback: Uri) {
+    fun handleWebLoginCallback(callback: Uri) {
         if (busy) return
         val account = AccountRepository.getAccounts(requireContext())
             .firstOrNull { it.id == accountId } ?: return

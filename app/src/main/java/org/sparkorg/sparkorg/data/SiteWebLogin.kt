@@ -7,11 +7,13 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * Configuration and helpers for the OAuth 2.0 authorization-code flow with PKCE.
+ * Configuration and helpers for the first-party app login.
  *
- * The app is a **public** OAuth client: an APK cannot keep a `client_secret`,
- * so none is shipped. The server therefore requires PKCE S256 for this client,
- * which is what protects the authorization code on the custom-scheme redirect.
+ * The browser flow is the native-app authorization-code flow with PKCE
+ * (RFC 8252), but the credential it returns is **not** an OAuth access token:
+ * it is a regular v2 personal token (`spark_...`). The app then calls
+ * `/api/v2/*` with `Authorization: Bearer`, so the account's live permission
+ * model applies exactly as it does for the web UI and other clients.
  *
  * The server must have a matching client registered:
  *
@@ -24,7 +26,7 @@ import java.security.SecureRandom
  * The redirect URI is matched exactly, so the intent filter in
  * `AndroidManifest.xml` and [REDIRECT_URI] must stay identical.
  */
-internal object SiteOAuth {
+internal object SiteWebLogin {
 
     /** Registered client id; must match the server's `oauth_clients` row. */
     const val CLIENT_ID = "spark-android"
@@ -37,9 +39,6 @@ internal object SiteOAuth {
 
     const val CALLBACK_SCHEME = "sparkorg"
     const val CALLBACK_HOST = "auth"
-
-    /** Refresh this long before the access token actually expires. */
-    private const val EXPIRY_SKEW_MS = 60_000L
 
     /** Values kept between opening the browser and receiving the callback. */
     data class Pending(val state: String, val verifier: String) {
@@ -67,64 +66,55 @@ internal object SiteOAuth {
     }
 
     /**
-     * Tokens persisted as the account's session.
+     * A v2 personal token persisted as the account's session.
      *
-     * The value is stored by [SessionStore], which encrypts it at rest. The
-     * refresh token rotates on every refresh, so callers must persist the
-     * returned bundle after refreshing.
+     * [token] is the `spark_...` plaintext; [tokenId] is the `api_tokens` row
+     * id, needed to revoke it on sign-out. The value is encrypted at rest by
+     * [SessionStore]. Personal tokens do not expire, so there is no refresh
+     * step: authority follows the account's live permissions on every request.
      */
-    data class Tokens(
-        val accessToken: String,
-        val refreshToken: String?,
-        val expiresAtMs: Long,
-        val scope: String?
-    ) {
-
-        fun isExpired(nowMs: Long = System.currentTimeMillis()): Boolean =
-            nowMs >= expiresAtMs - EXPIRY_SKEW_MS
+    data class PersonalToken(val token: String, val tokenId: Long?) {
 
         fun encode(): String = JSONObject().apply {
-            put("kind", "oauth")
-            put("access", accessToken)
-            if (refreshToken != null) put("refresh", refreshToken)
-            put("expiresAt", expiresAtMs)
-            if (!scope.isNullOrBlank()) put("scope", scope)
+            put("kind", "personal")
+            put("token", token)
+            if (tokenId != null) put("tokenId", tokenId)
         }.toString()
 
         companion object {
-            fun decode(raw: String?): Tokens? {
+            fun decode(raw: String?): PersonalToken? {
                 if (raw.isNullOrBlank()) return null
                 return try {
                     val json = JSONObject(raw)
-                    if (json.optString("kind") != "oauth") return null
-                    val access = json.optString("access")
-                    if (access.isBlank()) return null
-                    Tokens(
-                        accessToken = access,
-                        refreshToken = json.optString("refresh").takeIf { it.isNotBlank() },
-                        expiresAtMs = json.optLong("expiresAt", 0L),
-                        scope = json.optString("scope").takeIf { it.isNotBlank() }
+                    if (json.optString("kind") != "personal") return null
+                    val token = json.optString("token")
+                    if (token.isBlank()) return null
+                    PersonalToken(
+                        token = token,
+                        tokenId = json.optLong("tokenId", 0L).takeIf { it > 0 }
                     )
                 } catch (e: Exception) {
                     null
                 }
             }
 
-            /** Parses the token endpoint's JSON answer. */
-            fun fromResponse(
-                body: JSONObject?,
-                nowMs: Long = System.currentTimeMillis()
-            ): Tokens? {
+            /**
+             * Parses the app-token exchange answer.
+             *
+             * Accepts both shapes so the server can either reuse
+             * `/oauth/token` (`access_token` + `token_id`) or answer like
+             * `/api/v2/me/tokens` (`plaintext` + `token.id`).
+             */
+            fun fromResponse(body: JSONObject?): PersonalToken? {
                 if (body == null) return null
-                val access = body.optString("access_token")
-                if (access.isBlank()) return null
-                val expiresIn = body.optLong("expires_in", 3600L).coerceAtLeast(60L)
-                return Tokens(
-                    accessToken = access,
-                    refreshToken = body.optString("refresh_token").takeIf { it.isNotBlank() },
-                    expiresAtMs = nowMs + expiresIn * 1000L,
-                    scope = body.optString("scope").takeIf { it.isNotBlank() }
-                )
+                val token = body.optString("plaintext").takeIf { it.isNotBlank() }
+                    ?: body.optString("access_token").takeIf { it.isNotBlank() }
+                    ?: return null
+                val tokenId = body.optJSONObject("token")
+                    ?.optLong("id", 0L)
+                    ?.takeIf { it > 0 }
+                    ?: body.optLong("token_id", 0L).takeIf { it > 0 }
+                return PersonalToken(token, tokenId)
             }
         }
     }
