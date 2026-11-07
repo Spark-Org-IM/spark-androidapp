@@ -140,6 +140,7 @@
 
     <!-- 账户：独立页面，每个选项卡对应一个账户，可查看信息并登录。 -->
     <string name="menu_account">账户</string>
+    <string name="drawer_user_default">用户</string>
     <string name="account_title">账户</string>
     <string name="account_tab_default">账户 %1$d</string>
     <string name="account_name_unknown">未登录</string>
@@ -162,7 +163,7 @@
     <string name="account_web_login">在网页上登录</string>
     <string name="account_web_login_hint">在系统浏览器中批准本次登录（支持通行密钥和密码自动填充）。批准后返回本应用，会自动完成登录。</string>
     <string name="account_token_name_custom">自定义令牌名称（仅用于网页区分设备）</string>
-    <string name="account_token_name_prefix">Spark Android Client - </string>
+    <string name="account_token_name_prefix">Spark Android Client -\u0020</string>
     <string name="account_token_name_hint">设备名称，例如 Pixel 9</string>
     <string name="account_token_name_preview">将显示为：%1$s</string>
     <string name="account_web_login_waiting">等待浏览器中批准…</string>

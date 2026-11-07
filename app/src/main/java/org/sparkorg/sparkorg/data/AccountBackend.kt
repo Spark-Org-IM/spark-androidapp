@@ -156,7 +156,9 @@ internal data class AccountProfile(
     val role: String,
     val createdAt: String? = null,
     val lastLoginAt: String? = null,
-    val pgpFingerprint: String? = null
+    val pgpFingerprint: String? = null,
+    /** Absolute avatar URL, or null when the account has no avatar. */
+    val avatarUrl: String? = null
 )
 
 /** Outcome of an [AccountBackend.signIn] attempt. */

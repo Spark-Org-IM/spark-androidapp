@@ -336,6 +336,7 @@ internal object SiteBackend : AccountBackend {
 
         // Only public fields are read. `email` / `permissions` / `preferences`
         // are deliberately never displayed.
+        val avatarPath = user.optString("avatar").takeIf { it.isNotBlank() }
         return AccountProfile(
             username = user.optString("username"),
             displayName = user.optString("display_name").ifBlank {
@@ -344,7 +345,8 @@ internal object SiteBackend : AccountBackend {
             role = user.optString("role"),
             createdAt = user.optString("created_at").takeIf { it.isNotBlank() },
             lastLoginAt = user.optString("last_login_at").takeIf { it.isNotBlank() },
-            pgpFingerprint = user.optString("pgp_fingerprint").takeIf { it.isNotBlank() }
+            pgpFingerprint = user.optString("pgp_fingerprint").takeIf { it.isNotBlank() },
+            avatarUrl = avatarPath?.let { SiteApi.toAbsoluteUrl(context, it) }
         )
     }
 
