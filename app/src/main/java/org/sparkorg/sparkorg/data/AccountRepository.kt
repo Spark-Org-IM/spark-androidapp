@@ -1,6 +1,7 @@
 package org.sparkorg.sparkorg.data
 
 import android.content.Context
+import android.net.Uri
 
 /**
  * Data layer behind the Account screen.
@@ -135,6 +136,40 @@ internal object AccountRepository {
     /** Returns the backend's web sign-in URL, or null when it has none. */
     fun webLoginUrl(context: Context, accountId: String): String? =
         AccountBackends.byAccountId(accountId)?.webLoginUrl(context)
+
+    /**
+     * Starts the OAuth sign-in flow in the system browser.
+     *
+     * Returns null when the backend has no app callback (the UI then falls
+     * back to [webLoginUrl]) or when the PKCE state could not be persisted.
+     * Blocking: must be called off the main thread.
+     */
+    fun beginWebLogin(context: Context, accountId: String): WebLoginRequest? =
+        AccountBackends.byAccountId(accountId)?.beginWebLogin(context)
+
+    /**
+     * Completes the browser callback and stores the resulting session.
+     *
+     * Blocking: must be called off the main thread.
+     */
+    fun completeWebLogin(
+        context: Context,
+        accountId: String,
+        callback: Uri
+    ): SignInResult {
+        val backend = AccountBackends.byAccountId(accountId)
+            ?: return SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
+        val result = backend.completeWebLogin(context, callback)
+        if (result is SignInResult.Success) {
+            persistSession(context, accountId, result.sessionToken)
+        }
+        return result
+    }
+
+    /** Drops the pending browser sign-in so a late callback is ignored. */
+    fun cancelWebLogin(context: Context, accountId: String) {
+        SessionStore.clearOAuthPending(context, accountId)
+    }
 
     /**
      * Signs the account out and clears its local signed-in flag.

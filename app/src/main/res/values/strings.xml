@@ -161,7 +161,12 @@
     <string name="account_error_two_factor_required">This account requires a two-factor code.</string>
     <string name="account_error_unreachable">Cannot reach the server. Check your connection.</string>
     <string name="account_web_login">Sign in on the web</string>
-    <string name="account_web_login_hint">Opens the site in your system browser, where passkeys and password autofill work. This does not sign the app in.</string>
+    <string name="account_web_login_hint">Opens the site in your system browser, where passkeys and password autofill work. After you sign in there, this account is signed in automatically.</string>
+    <string name="account_web_login_waiting">Finish signing in in your browser, then return to this app.</string>
+    <string name="account_web_login_cancel">Cancel web sign-in</string>
+    <string name="account_error_web_login_unavailable">Web sign-in is not available for this account.</string>
+    <string name="account_error_web_login_cancelled">Sign-in was cancelled in the browser.</string>
+    <string name="account_error_web_login_failed">The browser sign-in could not be completed. Try again.</string>
     <string name="account_use_password">Use username and password</string>
     <string name="account_two_factor_hint">Enter the 6-digit code from your authenticator, or a one-time recovery code.</string>
     <string name="account_two_factor_code_hint">Code or recovery code</string>

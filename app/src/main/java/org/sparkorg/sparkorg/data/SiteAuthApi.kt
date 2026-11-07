@@ -3,16 +3,20 @@ package org.sparkorg.sparkorg.data
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 
 /**
- * Blocking HTTP client for the site's v2 authentication endpoints.
+ * Blocking HTTP client for the site's authentication endpoints.
  *
- * The site authenticates browser sessions with the `spark_admin` cookie, so the
- * client has to keep the cookie returned by `/api/v2/auth/login` and send it
- * back on the two-factor, profile and logout calls. Cookies are never logged.
+ * Two families live here:
+ *  - the v2 JSON API (`/api/v2/auth/...`, `/api/v2/me.json`), which
+ *    authenticates with the `spark_admin` cookie;
+ *  - the OAuth 2.0 provider (`/oauth/token`, `/oauth/revoke`,
+ *    `/oauth/userinfo`), which authenticates a public client with
+ *    `client_id` + PKCE and uses a Bearer token.
  *
- * The API answers JSON; a few endpoints (logout) return an empty JSON array, so
- * a body that cannot be parsed as a JSON object is treated as absent rather
+ * Cookies and tokens are never logged. A body that cannot be parsed as a JSON
+ * object (logout and revoke answer an empty body) is treated as absent rather
  * than as an error.
  */
 internal object SiteAuthApi {
@@ -55,6 +59,87 @@ internal object SiteAuthApi {
     fun logout(baseUrl: String, cookie: String): Response =
         postJson("$baseUrl/api/v2/auth/logout", JSONObject(), cookie)
 
+    /* ── OAuth 2.0 (public client + PKCE S256) ─────────────────────────── */
+
+    /**
+     * Exchanges the authorization code for tokens.
+     *
+     * Only the public-client parameters are sent: no `client_secret` is ever
+     * shipped in the APK. The server enforces PKCE for this client.
+     */
+    fun oauthToken(baseUrl: String, code: String, codeVerifier: String): Response =
+        postForm(
+            "$baseUrl/oauth/token",
+            mapOf(
+                "grant_type" to "authorization_code",
+                "client_id" to SiteOAuth.CLIENT_ID,
+                "code" to code,
+                "redirect_uri" to SiteOAuth.REDIRECT_URI,
+                "code_verifier" to codeVerifier
+            )
+        )
+
+    /** Refreshes an expired access token; the refresh token rotates. */
+    fun oauthRefresh(baseUrl: String, refreshToken: String): Response =
+        postForm(
+            "$baseUrl/oauth/token",
+            mapOf(
+                "grant_type" to "refresh_token",
+                "client_id" to SiteOAuth.CLIENT_ID,
+                "refresh_token" to refreshToken
+            )
+        )
+
+    /** Revokes an access or refresh token on sign-out. */
+    fun oauthRevoke(baseUrl: String, token: String, tokenTypeHint: String): Response =
+        postForm(
+            "$baseUrl/oauth/revoke",
+            mapOf(
+                "client_id" to SiteOAuth.CLIENT_ID,
+                "token" to token,
+                "token_type_hint" to tokenTypeHint
+            )
+        )
+
+    /** Loads the OAuth profile. The response also contains e-mail: ignored. */
+    fun userInfo(baseUrl: String, accessToken: String): Response =
+        getJson("$baseUrl/oauth/userinfo", cookie = null, bearer = accessToken)
+
+    /**
+     * Blocking POST of a form-encoded body.
+     *
+     * The OAuth endpoints are standard RFC 6749 endpoints which read
+     * `application/x-www-form-urlencoded`; the v2 JSON API keeps using
+     * [postJson].
+     */
+    private fun postForm(url: String, fields: Map<String, String>): Response {
+        var connection: HttpURLConnection? = null
+        return try {
+            val payload = fields.entries.joinToString("&") { (key, value) ->
+                "${URLEncoder.encode(key, "UTF-8")}=${URLEncoder.encode(value, "UTF-8")}"
+            }
+            connection = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                doOutput = true
+                instanceFollowRedirects = false
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty(
+                    "Content-Type",
+                    "application/x-www-form-urlencoded; charset=utf-8"
+                )
+            }
+            connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+            read(connection)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Form POST failed: $url", e)
+            Response(0, null, null)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     private fun postJson(url: String, payload: JSONObject, cookie: String?): Response {
         var connection: HttpURLConnection? = null
         return try {
@@ -81,7 +166,7 @@ internal object SiteAuthApi {
         }
     }
 
-    private fun getJson(url: String, cookie: String?): Response {
+    private fun getJson(url: String, cookie: String?, bearer: String? = null): Response {
         var connection: HttpURLConnection? = null
         return try {
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -92,6 +177,9 @@ internal object SiteAuthApi {
                 setRequestProperty("Accept", "application/json")
                 if (!cookie.isNullOrBlank()) {
                     setRequestProperty("Cookie", "$SESSION_COOKIE=$cookie")
+                }
+                if (!bearer.isNullOrBlank()) {
+                    setRequestProperty("Authorization", "Bearer $bearer")
                 }
             }
             read(connection)
@@ -110,7 +198,7 @@ internal object SiteAuthApi {
         val body = try {
             if (text.isBlank()) null else JSONObject(text)
         } catch (e: Exception) {
-            // Logout answers `[]`; that is a success with no object body.
+            // Logout / revoke answer an empty body: success without an object.
             null
         }
         return Response(status, body, extractCookie(connection.headerFields))

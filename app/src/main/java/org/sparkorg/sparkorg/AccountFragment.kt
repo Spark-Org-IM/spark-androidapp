@@ -97,6 +97,7 @@ class AccountFragment : Fragment() {
         binding.textAccountEndpoint.text = account.endpoint
 
         binding.buttonAccountWebLogin.setOnClickListener { openWebLogin(account) }
+        binding.buttonAccountWebLoginCancel.setOnClickListener { cancelWebLogin(account) }
         binding.buttonAccountAction.setOnClickListener { showForm() }
         binding.buttonAccountSubmit.setOnClickListener { submit(account) }
         binding.buttonAccountCancel.setOnClickListener { hideForm() }
@@ -107,16 +108,85 @@ class AccountFragment : Fragment() {
         renderState(account)
     }
 
-    /** Opens the service's web login in the system browser (never a WebView). */
+    /**
+     * Starts the browser sign-in.
+     *
+     * For the site this is a real OAuth handoff: the app generates PKCE
+     * state, opens the system browser, and the server redirects back to
+     * `sparkorg://auth`. Backends without an app callback (Komari) fall back
+     * to simply opening their web UI, which does not sign the app in.
+     */
     private fun openWebLogin(account: Account) {
         if (busy) return
-        val url = AccountRepository.webLoginUrl(requireContext(), account.id) ?: return
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (e: ActivityNotFoundException) {
-            AppLog.w(TAG, "No browser for $url", e)
-            showError(R.string.account_error_no_browser)
+        setBusy(true)
+        showError(null)
+        showWebLoginWaiting(false)
+        val context = requireContext().applicationContext
+        io.execute {
+            val request = AccountRepository.beginWebLogin(context, account.id)
+            val fallbackUrl = if (request == null) {
+                AccountRepository.webLoginUrl(context, account.id)
+            } else {
+                null
+            }
+            postToView {
+                setBusy(false)
+                val url = request?.url ?: fallbackUrl
+                if (url == null) {
+                    showError(R.string.account_error_web_login_unavailable)
+                    return@postToView
+                }
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    // Only the OAuth handoff will call back into the app.
+                    showWebLoginWaiting(request != null)
+                } catch (e: ActivityNotFoundException) {
+                    AppLog.w(TAG, "No browser for web sign-in", e)
+                    AccountRepository.cancelWebLogin(context, account.id)
+                    showError(R.string.account_error_no_browser)
+                }
+            }
         }
+    }
+
+    /**
+     * Completes a browser sign-in after the server redirected to
+     * `sparkorg://auth`. Called by [AccountActivity] on the main thread.
+     */
+    fun handleOAuthCallback(callback: Uri) {
+        if (busy) return
+        val account = AccountRepository.getAccounts(requireContext())
+            .firstOrNull { it.id == accountId } ?: return
+        setBusy(true)
+        showError(null)
+        showWebLoginWaiting(false)
+        val context = requireContext().applicationContext
+        io.execute {
+            val result = AccountRepository.completeWebLogin(context, account.id, callback)
+            AppLog.d(
+                TAG,
+                "Web sign-in for account=${account.id} -> ${result::class.java.simpleName}"
+            )
+            postToView {
+                setBusy(false)
+                when (result) {
+                    is SignInResult.Success -> renderState(account)
+                    is SignInResult.Failure -> showError(errorMessage(result))
+                    // The web flow never yields a pending second factor.
+                    is SignInResult.TwoFactorRequired ->
+                        showError(R.string.account_error_web_login_failed)
+                }
+            }
+        }
+    }
+
+    /** Abandons the browser flow; a late callback then fails the state check. */
+    private fun cancelWebLogin(account: Account) {
+        if (busy) return
+        showWebLoginWaiting(false)
+        showError(null)
+        val context = requireContext().applicationContext
+        io.execute { AccountRepository.cancelWebLogin(context, account.id) }
     }
 
     /** Reveals the credential form so the user can type and submit. */
@@ -306,6 +376,7 @@ class AccountFragment : Fragment() {
         if (_binding == null) return
         busy = value
         binding.buttonAccountWebLogin.isEnabled = !value
+        binding.buttonAccountWebLoginCancel.isEnabled = !value
         binding.buttonAccountAction.isEnabled = !value
         binding.buttonAccountSubmit.isEnabled = !value
         binding.buttonAccountCancel.isEnabled = !value
@@ -322,6 +393,15 @@ class AccountFragment : Fragment() {
         if (_binding == null) return
         binding.textAccountError.visibility = if (messageRes == null) View.GONE else View.VISIBLE
         if (messageRes != null) binding.textAccountError.setText(messageRes)
+    }
+
+    /** Shows / hides the "finish in your browser" status and its cancel action. */
+    private fun showWebLoginWaiting(waiting: Boolean) {
+        if (_binding == null) return
+        binding.textAccountWebLoginStatus.visibility =
+            if (waiting) View.VISIBLE else View.GONE
+        binding.buttonAccountWebLoginCancel.visibility =
+            if (waiting) View.VISIBLE else View.GONE
     }
 
     /** Shows an inline error under the two-factor form, or hides it when null. */
@@ -361,6 +441,10 @@ class AccountFragment : Fragment() {
             SignInResult.FailureKind.TWO_FACTOR_EXPIRED -> R.string.account_error_two_factor_expired
             SignInResult.FailureKind.TOO_MANY_ATTEMPTS -> R.string.account_error_too_many_attempts
             SignInResult.FailureKind.LOGIN_LOCKED -> R.string.account_error_login_locked
+            SignInResult.FailureKind.WEB_LOGIN_CANCELLED ->
+                R.string.account_error_web_login_cancelled
+            SignInResult.FailureKind.WEB_LOGIN_FAILED ->
+                R.string.account_error_web_login_failed
             SignInResult.FailureKind.UNREACHABLE -> R.string.account_error_unreachable
         }
         // Success / pending never reach the error row; keep the mapping total.
@@ -392,6 +476,8 @@ class AccountFragment : Fragment() {
             return
         }
 
+        showWebLoginWaiting(false)
+        showError(null)
         binding.groupAccountForm.visibility = View.GONE
         binding.groupAccountTwoFactor.visibility = View.GONE
         binding.buttonAccountAction.setText(R.string.account_use_password)

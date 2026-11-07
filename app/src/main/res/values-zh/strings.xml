@@ -160,7 +160,12 @@
     <string name="account_error_two_factor_required">该账户需要两步验证码。</string>
     <string name="account_error_unreachable">无法连接服务器，请检查网络。</string>
     <string name="account_web_login">在网页上登录</string>
-    <string name="account_web_login_hint">在系统浏览器中打开站点，支持通行密钥和密码自动填充。此方式不会登录应用。</string>
+    <string name="account_web_login_hint">在系统浏览器中打开站点，支持通行密钥和密码自动填充。在浏览器中登录完成后，本应用会自动登录该账户。</string>
+    <string name="account_web_login_waiting">请先在浏览器中完成登录，然后返回本应用。</string>
+    <string name="account_web_login_cancel">取消网页登录</string>
+    <string name="account_error_web_login_unavailable">该账户不支持网页登录。</string>
+    <string name="account_error_web_login_cancelled">已在浏览器中取消登录。</string>
+    <string name="account_error_web_login_failed">网页登录未能完成，请重试。</string>
     <string name="account_use_password">使用账号密码</string>
     <string name="account_two_factor_hint">请输入认证器中的 6 位验证码，或一次性恢复码。</string>
     <string name="account_two_factor_code_hint">验证码 / 恢复码</string>

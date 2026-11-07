@@ -1,6 +1,7 @@
 package org.sparkorg.sparkorg.data
 
 import android.content.Context
+import android.net.Uri
 
 /**
  * Contract every sign-in backend must satisfy.
@@ -74,7 +75,37 @@ internal interface AccountBackend {
      * browser, not the app's WebView engine.
      */
     fun webLoginUrl(context: Context): String? = null
+
+    /**
+     * Starts a full OAuth web sign-in and returns the URL to open in the
+     * system browser.
+     *
+     * Backends without an app callback return null; the UI then falls back to
+     * [webLoginUrl], which only opens the browser and does not sign the app in.
+     * Blocking: must be called off the main thread.
+     */
+    fun beginWebLogin(context: Context): WebLoginRequest? = null
+
+    /**
+     * Completes a web sign-in when the browser redirects to the app.
+     *
+     * Implementations must validate the callback's `state` against the value
+     * saved by [beginWebLogin] before trusting the authorization code. The
+     * returned [SignInResult.Success] carries the token bundle to persist.
+     * Blocking: must be called off the main thread.
+     */
+    fun completeWebLogin(context: Context, callback: Uri): SignInResult =
+        SignInResult.Failure(SignInResult.FailureKind.WEB_LOGIN_FAILED)
 }
+
+/**
+ * The URL to open in the system browser for a full web sign-in.
+ *
+ * It is opened with [android.content.Intent.ACTION_VIEW]; the app never
+ * embeds a WebView, so the system browser's passkey and autofill support is
+ * used instead of the app's WebView engine.
+ */
+internal data class WebLoginRequest(val url: String)
 
 /** Non-private account details rendered after a successful sign-in. */
 internal data class AccountProfile(
@@ -127,6 +158,12 @@ internal sealed class SignInResult {
 
         /** Too many wrong passwords; the account is temporarily locked. */
         LOGIN_LOCKED,
+
+        /** The user denied the authorization request in the browser. */
+        WEB_LOGIN_CANCELLED,
+
+        /** The browser callback was missing, replayed, or the code exchange failed. */
+        WEB_LOGIN_FAILED,
 
         /** Network error, timeout or malformed response. */
         UNREACHABLE
