@@ -65,6 +65,9 @@ class ForumLoginDialogFragment : DialogFragment() {
         }
     }
 
+    // See ForumComposeDialogFragment: the deprecated resize flag remains the
+    // reliable way to keep dialog fields above the keyboard on this API range.
+    @Suppress("DEPRECATION")
     override fun onStart() {
         super.onStart()
         dialog?.window?.setLayout(

@@ -94,6 +94,10 @@ class ForumComposeDialogFragment : DialogFragment() {
         }
     }
 
+    // SOFT_INPUT_ADJUST_RESIZE is deprecated for activities, but it is still
+    // the reliable way to keep a dialog's fields above the keyboard on the
+    // supported API range; window insets alone do not resize this window.
+    @Suppress("DEPRECATION")
     override fun onStart() {
         super.onStart()
         dialog?.window?.setLayout(

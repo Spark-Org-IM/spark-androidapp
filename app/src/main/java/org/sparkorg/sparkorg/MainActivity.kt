@@ -152,6 +152,11 @@ class MainActivity : AppCompatActivity() {
         navController.addOnDestinationChangedListener { _, destination, _ ->
             drawerToggle.isDrawerIndicatorEnabled =
                 appBarConfiguration.topLevelDestinations.contains(destination.id)
+            // The browser shortcut opens the site home; it is only relevant on
+            // the Home screen and would otherwise overlap other screens' own
+            // floating buttons (for example the forum composer).
+            binding.appBarMain.fab.visibility =
+                if (destination.id == R.id.nav_home) View.VISIBLE else View.GONE
         }
 
         // The physical back button must walk the back stack instead of closing
