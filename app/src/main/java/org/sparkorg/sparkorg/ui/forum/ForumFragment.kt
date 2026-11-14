@@ -134,8 +134,9 @@ class ForumFragment : Fragment() {
                     Toast.LENGTH_SHORT
                 ).show()
                 openDiscussion(newId)
+            } else {
+                reload()
             }
-            reload()
         }
 
         renderAccount()

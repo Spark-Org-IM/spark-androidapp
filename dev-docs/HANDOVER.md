@@ -681,6 +681,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 - 范围：**只读浏览 + 登录发帖**。不包含编辑、删除、点赞、通知、私信、举报、管理操作。
 - 入口：侧栏「论坛」→ `nav_forum`；讨论详情 `nav_forum_detail`。
+- 侧栏进入论坛使用干净的 `navigate`（不 restore 旧 back stack），避免发帖后从后台返回时恢复过期状态。
 - 列表：`GET /api/discussions?sort=-lastPostedAt&page[limit]=20&page[offset]=0`；
   - 搜索 `filter[q]`；标签筛选 `filter[tag]=<slug>`；
   - 分页跟响应里的绝对 `links.next`，但只接受以当前论坛根开头的 URL（token 不跨主机）；

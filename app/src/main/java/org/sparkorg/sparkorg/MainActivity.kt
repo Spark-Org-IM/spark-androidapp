@@ -16,6 +16,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
@@ -94,8 +95,16 @@ class MainActivity : AppCompatActivity() {
         // settings entries live in the custom bottom row so they stay pinned
         // to the bottom of the drawer.
         binding.navView.setNavigationItemSelectedListener { item ->
-            val handled = NavigationUI.onNavDestinationSelected(item, navController) ||
-                super.onOptionsItemSelected(item)
+            val handled = if (item.itemId == R.id.nav_forum) {
+                // Open a fresh forum list instead of restoring the state saved
+                // when the user left it (for example after posting a topic and
+                // backgrounding the app).
+                navigateForumFromDrawer()
+                true
+            } else {
+                NavigationUI.onNavDestinationSelected(item, navController) ||
+                    super.onOptionsItemSelected(item)
+            }
             if (handled) {
                 binding.drawerLayout.closeDrawer(GravityCompat.START)
             }
@@ -213,6 +222,26 @@ class MainActivity : AppCompatActivity() {
         // activity's own callback then pops the back stack.
         onBackPressedDispatcher.onBackPressed()
         return true
+    }
+
+    /**
+     * Opens the forum list from the drawer without restoring the previously
+     * saved forum back stack.
+     *
+     * Posting a topic pushes `nav_forum_detail`; `NavigationUI`'s default
+     * restore-state path can then try to restore a stale fragment state when
+     * the user returns to the app and picks Forum. A clean navigate to the list
+     * is both predictable and avoids that restore path.
+     */
+    private fun navigateForumFromDrawer() {
+        navController.navigate(
+            R.id.nav_forum,
+            null,
+            NavOptions.Builder()
+                .setLaunchSingleTop(true)
+                .setPopUpTo(navController.graph.startDestinationId, false)
+                .build()
+        )
     }
 
     /** Opens [url] in the system browser. Shared with the home screen cards. */
