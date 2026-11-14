@@ -14,6 +14,7 @@ import org.sparkorg.sparkorg.AccountActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.ContentCache
+import org.sparkorg.sparkorg.data.ForumSessionStore
 import org.sparkorg.sparkorg.data.InstanceConfigRepository
 import org.sparkorg.sparkorg.data.InstanceSyncService
 import org.sparkorg.sparkorg.data.KomariRepository
@@ -22,17 +23,19 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Edits the three instance addresses.
+ * Edits the four instance addresses.
  *
- * Main and status may be left blank, which means "automatic": the app uses the
- * last value synced from the sync server (or the built-in default). Automatic
- * sync never writes into these fields; it only updates the internal fallback
- * cache and the "effective" line below each field.
+ * Main, status and forum may be left blank, which means "automatic": the app
+ * uses the last value synced from the sync server (or the built-in default).
+ * Automatic sync never writes into these fields; it only updates the internal
+ * fallback cache and the "effective" line below each field.
  *
- * Manual saves never sign an account out. If a changed effective address has a
- * signed-in account, that field is blocked and the user is sent to the Account
- * page. The separate "sync now" action follows the automatic-sync rule: it may
- * test the old credential and sign out if the new server rejects it.
+ * Manual saves never sign a main/status account out. If a changed effective
+ * main/status address has a signed-in account, that field is blocked and the
+ * user is sent to the Account page. The forum token is separate, so changing
+ * the forum address simply clears it. The separate "sync now" action follows
+ * the automatic-sync rule: it may test the old main/status credential and sign
+ * out if the new server rejects it.
  */
 class InstanceAddressFragment : Fragment() {
 
@@ -46,9 +49,11 @@ class InstanceAddressFragment : Fragment() {
         val sync: String,
         val main: String?,
         val status: String?,
+        val forum: String?,
         val syncChanged: Boolean,
         val mainChanged: Boolean,
-        val statusChanged: Boolean
+        val statusChanged: Boolean,
+        val forumChanged: Boolean
     )
 
     override fun onCreateView(
@@ -94,6 +99,7 @@ class InstanceAddressFragment : Fragment() {
         binding.inputInstanceSync.setText(InstanceConfigRepository.syncUrl(context))
         binding.inputInstanceMain.setText(InstanceConfigRepository.mainOverride(context).orEmpty())
         binding.inputInstanceStatus.setText(InstanceConfigRepository.statusOverride(context).orEmpty())
+        binding.inputInstanceForum.setText(InstanceConfigRepository.forumOverride(context).orEmpty())
         renderEffective()
         showMessage(null)
     }
@@ -108,6 +114,8 @@ class InstanceAddressFragment : Fragment() {
             getString(R.string.instance_effective, InstanceConfigRepository.effectiveMain(context))
         binding.textInstanceStatusEffective.text =
             getString(R.string.instance_effective, InstanceConfigRepository.effectiveStatus(context))
+        binding.textInstanceForumEffective.text =
+            getString(R.string.instance_effective, InstanceConfigRepository.effectiveForum(context))
     }
 
     private fun showMessage(message: String?) {
@@ -123,6 +131,7 @@ class InstanceAddressFragment : Fragment() {
         binding.inputInstanceSync.isEnabled = !value
         binding.inputInstanceMain.isEnabled = !value
         binding.inputInstanceStatus.isEnabled = !value
+        binding.inputInstanceForum.isEnabled = !value
         binding.buttonInstanceSave.isEnabled = !value
         binding.buttonInstanceSync.isEnabled = !value
     }
@@ -134,6 +143,7 @@ class InstanceAddressFragment : Fragment() {
         binding.inputInstanceSync.error = null
         binding.inputInstanceMain.error = null
         binding.inputInstanceStatus.error = null
+        binding.inputInstanceForum.error = null
 
         val syncRaw = binding.inputInstanceSync.text?.toString().orEmpty().trim()
         val sync = InstanceConfigRepository.normalizeUrl(syncRaw)
@@ -156,13 +166,26 @@ class InstanceAddressFragment : Fragment() {
             return null
         }
 
+        val forumRaw = binding.inputInstanceForum.text?.toString().orEmpty().trim()
+        val forum = if (forumRaw.isBlank()) {
+            null
+        } else {
+            InstanceConfigRepository.normalizeForumUrl(forumRaw)
+        }
+        if (forumRaw.isNotBlank() && forum == null) {
+            binding.inputInstanceForum.error = getString(R.string.instance_error_invalid_url)
+            return null
+        }
+
         return Form(
             sync = sync,
             main = main,
             status = status,
+            forum = forum,
             syncChanged = sync != InstanceConfigRepository.syncUrl(context),
             mainChanged = main != InstanceConfigRepository.mainOverride(context),
-            statusChanged = status != InstanceConfigRepository.statusOverride(context)
+            statusChanged = status != InstanceConfigRepository.statusOverride(context),
+            forumChanged = forum != InstanceConfigRepository.forumOverride(context)
         )
     }
 
@@ -172,16 +195,24 @@ class InstanceAddressFragment : Fragment() {
         val syncRaw = binding.inputInstanceSync.text?.toString().orEmpty().trim()
         val mainRaw = binding.inputInstanceMain.text?.toString().orEmpty().trim()
         val statusRaw = binding.inputInstanceStatus.text?.toString().orEmpty().trim()
+        val forumRaw = binding.inputInstanceForum.text?.toString().orEmpty().trim()
 
         val sync = InstanceConfigRepository.normalizeUrl(syncRaw)
         val main = if (mainRaw.isBlank()) null else InstanceConfigRepository.normalizeUrl(mainRaw)
         val status = if (statusRaw.isBlank()) null else InstanceConfigRepository.normalizeUrl(statusRaw)
+        val forum = if (forumRaw.isBlank()) {
+            null
+        } else {
+            InstanceConfigRepository.normalizeForumUrl(forumRaw)
+        }
 
         return sync != InstanceConfigRepository.syncUrl(context) ||
             main != InstanceConfigRepository.mainOverride(context) ||
             (mainRaw.isNotBlank() && main == null) ||
             status != InstanceConfigRepository.statusOverride(context) ||
-            (statusRaw.isNotBlank() && status == null)
+            (statusRaw.isNotBlank() && status == null) ||
+            forum != InstanceConfigRepository.forumOverride(context) ||
+            (forumRaw.isNotBlank() && forum == null)
     }
 
     private fun attemptExit() {
@@ -206,7 +237,9 @@ class InstanceAddressFragment : Fragment() {
         if (busy || _binding == null) return
         val context = requireContext().applicationContext
         val form = readForm() ?: return
-        if (!form.syncChanged && !form.mainChanged && !form.statusChanged) {
+        if (!form.syncChanged && !form.mainChanged && !form.statusChanged &&
+            !form.forumChanged
+        ) {
             showMessage(getString(R.string.instance_no_changes))
             if (thenExit) popBack()
             return
@@ -215,12 +248,16 @@ class InstanceAddressFragment : Fragment() {
         val oldSync = InstanceConfigRepository.syncUrl(context)
         val oldMain = InstanceConfigRepository.effectiveMain(context)
         val oldStatus = InstanceConfigRepository.effectiveStatus(context)
+        val oldForum = InstanceConfigRepository.effectiveForum(context)
         val newMain = form.main
             ?: InstanceConfigRepository.autoMain(context)
             ?: InstanceConfigRepository.DEFAULT_MAIN_URL
         val newStatus = form.status
             ?: InstanceConfigRepository.autoStatus(context)
             ?: InstanceConfigRepository.DEFAULT_STATUS_URL
+        val newForum = form.forum
+            ?: InstanceConfigRepository.autoForum(context)
+            ?: InstanceConfigRepository.DEFAULT_FORUM_URL
 
         val mainConflict =
             newMain != oldMain && AccountRepository.isSignedIn(context, "home")
@@ -229,8 +266,9 @@ class InstanceAddressFragment : Fragment() {
         val canSaveSync = form.syncChanged
         val canSaveMain = form.mainChanged && !mainConflict
         val canSaveStatus = form.statusChanged && !statusConflict
+        val canSaveForum = form.forumChanged
         val hasConflict = mainConflict || statusConflict
-        val hasNonConflicting = canSaveSync || canSaveMain || canSaveStatus
+        val hasNonConflicting = canSaveSync || canSaveMain || canSaveStatus || canSaveForum
 
         val diff = ArrayList<String>()
         if (form.syncChanged) {
@@ -241,6 +279,12 @@ class InstanceAddressFragment : Fragment() {
         }
         if (form.statusChanged) {
             diff.add(getString(R.string.instance_diff_status, oldStatus, newStatus))
+        }
+        if (form.forumChanged) {
+            diff.add(getString(R.string.instance_diff_forum, oldForum, newForum))
+            if (ForumSessionStore.token(context) != null) {
+                diff.add(getString(R.string.instance_forum_login_cleared))
+            }
         }
         if (mainConflict) diff.add(getString(R.string.instance_conflict_home))
         if (statusConflict) diff.add(getString(R.string.instance_conflict_status))
@@ -264,8 +308,10 @@ class InstanceAddressFragment : Fragment() {
                     canSaveSync,
                     canSaveMain,
                     canSaveStatus,
+                    canSaveForum,
                     oldMain,
-                    oldStatus
+                    oldStatus,
+                    oldForum
                 )
                 if (!applied) {
                     showMessage(getString(R.string.instance_save_failed))
@@ -297,17 +343,22 @@ class InstanceAddressFragment : Fragment() {
         saveSync: Boolean,
         saveMain: Boolean,
         saveStatus: Boolean,
+        saveForum: Boolean,
         oldMain: String,
-        oldStatus: String
+        oldStatus: String,
+        oldForum: String
     ): Boolean {
         if (saveSync && !InstanceConfigRepository.setSyncUrl(context, form.sync)) return false
         if (saveMain && !InstanceConfigRepository.setMainOverride(context, form.main)) return false
         if (saveStatus && !InstanceConfigRepository.setStatusOverride(context, form.status)) return false
+        if (saveForum && !InstanceConfigRepository.setForumOverride(context, form.forum)) return false
 
         val newMain = InstanceConfigRepository.effectiveMain(context)
         val newStatus = InstanceConfigRepository.effectiveStatus(context)
+        val newForum = InstanceConfigRepository.effectiveForum(context)
         if (newMain != oldMain) ContentCache.clearAll(context)
         if (newStatus != oldStatus) KomariRepository.invalidateCache()
+        if (newForum != oldForum) ForumSessionStore.clear(context)
         renderEffective()
         return true
     }
@@ -362,6 +413,9 @@ class InstanceAddressFragment : Fragment() {
         }
         if (outcome.statusChanged) {
             lines.add(getString(R.string.instance_sync_status_changed, outcome.statusUrl))
+        }
+        if (outcome.forumChanged) {
+            lines.add(getString(R.string.instance_sync_forum_changed, outcome.forumUrl))
         }
         if (outcome.mainHeld) lines.add(getString(R.string.instance_sync_main_held))
         if (outcome.statusHeld) lines.add(getString(R.string.instance_sync_status_held))

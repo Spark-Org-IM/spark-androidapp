@@ -71,6 +71,78 @@
     <string name="search_kind_contact">Contact</string>
     <string name="search_index_failed">Failed to load site content. Please check your network and try again.</string>
 
+    <!-- Forum (Flarum). Public browsing works without an account; posting uses
+         a separate forum token that is never shared with the main site. -->
+    <string name="menu_forum">Forum</string>
+    <string name="forum_detail_title">Discussion</string>
+    <string name="forum_search_hint">Search discussions</string>
+    <string name="forum_search">Search</string>
+    <string name="forum_tag_all">All</string>
+    <string name="forum_account_signed_out">Not signed in · browsing only</string>
+    <string name="forum_account_signed_in">Signed in as %1$s</string>
+    <string name="forum_account_unnamed">forum user</string>
+    <string name="forum_login">Sign in</string>
+    <string name="forum_logout">Sign out</string>
+    <string name="forum_logout_title">Sign out of the forum?</string>
+    <string name="forum_logout_message">The forum token is removed from this device. Your main site account is not affected.</string>
+    <string name="forum_logout_confirm">Sign out</string>
+    <string name="forum_cancel">Cancel</string>
+    <string name="forum_retry">Retry</string>
+    <string name="forum_empty">No discussions yet.</string>
+    <string name="forum_no_result">No discussions match “%1$s”.</string>
+    <string name="forum_new_discussion">New discussion</string>
+    <string name="forum_reply">Reply</string>
+    <string name="forum_locked">Locked</string>
+    <string name="forum_sticky">Pinned</string>
+    <string name="forum_replies">%1$d replies</string>
+    <string name="forum_discussion_meta">%1$s · %2$s · %3$s</string>
+    <string name="forum_detail_meta">Started by %1$s · %2$s</string>
+    <string name="forum_detail_load_failed">Could not load this discussion.</string>
+    <string name="forum_load_failed">Could not load the forum. Check your network and try again.</string>
+    <string name="forum_more_failed">Could not load more.</string>
+    <string name="forum_detail_locked">This discussion is locked.</string>
+    <string name="forum_detail_no_reply_permission">You do not have permission to reply.</string>
+    <string name="forum_login_title">Sign in to the forum</string>
+    <string name="forum_login_desc">Use your forum username or e-mail and password. The password is sent only to the forum and is never stored by this app.</string>
+    <string name="forum_login_id_hint">Username or e-mail</string>
+    <string name="forum_login_password_hint">Password</string>
+    <string name="forum_login_submit">Sign in</string>
+    <string name="forum_login_missing">Enter your username/e-mail and password.</string>
+    <string name="forum_login_failed">Sign-in failed. Check your credentials.</string>
+    <string name="forum_login_unreachable">Could not reach the forum. Check your network.</string>
+    <string name="forum_login_storage_failed">Signed in, but this device cannot store the forum token securely. Check the system security settings and try again.</string>
+    <string name="forum_sign_in_required">Sign in to the forum first.</string>
+    <string name="forum_session_expired">Your forum sign-in has expired. Sign in again.</string>
+    <string name="forum_compose_discussion_title">New discussion</string>
+    <string name="forum_compose_reply_title">Reply</string>
+    <string name="forum_compose_reply_to">Reply to “%1$s”</string>
+    <string name="forum_compose_title_hint">Title</string>
+    <string name="forum_compose_content_label">Post</string>
+    <string name="forum_compose_content_hint">Write your post…</string>
+    <string name="forum_compose_primary_tags">Primary tag</string>
+    <string name="forum_compose_secondary_tags">Other tags (optional)</string>
+    <string name="forum_compose_send">Post</string>
+    <string name="forum_compose_missing_title">Enter a title.</string>
+    <string name="forum_compose_missing_content">Enter some content.</string>
+    <string name="forum_compose_missing_primary_tag">Select one primary tag.</string>
+    <string name="forum_compose_load_tags_failed">Could not load tags. Try again.</string>
+    <string name="forum_compose_retry_tags">Retry tags</string>
+    <string name="forum_compose_failed">Could not post. Check your network and try again.</string>
+    <string name="forum_compose_session_expired">Your forum sign-in has expired. Close this and sign in again.</string>
+    <string name="forum_reply_success">Reply posted.</string>
+    <string name="forum_discussion_created">Discussion created.</string>
+    <string name="forum_event_locked">Locked the discussion</string>
+    <string name="forum_event_unlocked">Unlocked the discussion</string>
+    <string name="forum_event_stickied">Pinned the discussion</string>
+    <string name="forum_event_unstickied">Unpinned the discussion</string>
+    <string name="forum_event_renamed">Renamed the discussion to “%1$s”</string>
+    <string name="forum_event_hidden">Hid a post</string>
+    <string name="forum_event_deleted">Deleted a post</string>
+    <string name="forum_event_unknown">Forum event</string>
+    <string name="forum_post_edited">edited %1$s</string>
+    <string name="forum_post_floor">#%1$d</string>
+    <string name="forum_content_empty">(No content)</string>
+
     <string name="news_detail_title">News</string>
     <string name="contact_detail_title">Contact</string>
     <string name="detail_loading">Loading…</string>
@@ -239,9 +311,9 @@
 
     <!-- Instance address page -->
     <string name="settings_instance_title">Instance addresses</string>
-    <string name="settings_instance_summary">Main: %1$s\nStatus: %2$s</string>
+    <string name="settings_instance_summary">Main: %1$s\nStatus: %2$s\nForum: %3$s</string>
     <string name="instance_address_title">Instance addresses</string>
-    <string name="instance_address_desc">Blank main/status fields use the sync source or built-in default. Automatic sync never fills these fields in.</string>
+    <string name="instance_address_desc">Blank main/status/forum fields use the sync source or built-in default. Automatic sync never fills these fields in.</string>
     <string name="instance_sync_label">Sync server (required)</string>
     <string name="instance_sync_hint">https://…/api/services.json</string>
     <string name="instance_sync_source">Sync source: %1$s</string>
@@ -249,6 +321,8 @@
     <string name="instance_main_hint">Blank = automatic</string>
     <string name="instance_status_label">Status server</string>
     <string name="instance_status_hint">Blank = automatic</string>
+    <string name="instance_forum_label">Forum server</string>
+    <string name="instance_forum_hint">Blank = automatic (https://forum.example.com)</string>
     <string name="instance_effective">Effective: %1$s</string>
     <string name="instance_sync_now">Sync from server now</string>
     <string name="instance_save">Save</string>
@@ -257,6 +331,7 @@
     <string name="instance_sync_done">Sync finished.</string>
     <string name="instance_sync_main_changed">Main server updated: %1$s</string>
     <string name="instance_sync_status_changed">Status server updated: %1$s</string>
+    <string name="instance_sync_forum_changed">Forum server updated: %1$s (forum sign-in cleared)</string>
     <string name="instance_sync_main_held">Main server update held (unreachable); old address kept.</string>
     <string name="instance_sync_status_held">Status server update held (unreachable); old address kept.</string>
     <string name="instance_sync_signed_out">Old login signed out: %1$s</string>
@@ -276,6 +351,8 @@
     <string name="instance_diff_sync">Sync server: %1$s → %2$s</string>
     <string name="instance_diff_main">Main server: %1$s → %2$s</string>
     <string name="instance_diff_status">Status server: %1$s → %2$s</string>
+    <string name="instance_diff_forum">Forum server: %1$s → %2$s</string>
+    <string name="instance_forum_login_cleared">The local forum sign-in will be cleared.</string>
     <string name="instance_conflict_home">Main server is still signed in. Sign out on the Account page first.</string>
     <string name="instance_conflict_status">Status server is still signed in. Sign out on the Account page first.</string>
     <string name="instance_save_non_conflicting">Save other changes</string>

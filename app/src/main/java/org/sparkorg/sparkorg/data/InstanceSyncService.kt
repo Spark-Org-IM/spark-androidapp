@@ -6,20 +6,24 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Synchronizes the three instance addresses from the static sync source.
+ * Synchronizes the four instance addresses from the static sync source.
  *
  * The source (default: `spark-org-im.github.io/api/services.json`) returns
- * either JSON with `home_domain` + `services.STATUS`, or a plain-text home
- * domain (the `home.txt` / `domain.txt` endpoints).
+ * either JSON with `home_domain` + `services.STATUS` / `services.FORUM`, or a
+ * plain-text home domain (the `home.txt` / `domain.txt` endpoints).
  *
  * Automatic updates never fill the user's blank input fields; they update the
- * cached `autoMainUrl` / `autoStatusUrl` only. If an account is signed in and
- * the effective address changes, the old credential is probed against the new
- * address first:
+ * cached `autoMainUrl` / `autoStatusUrl` / `autoForumUrl` only. If an account
+ * is signed in and the effective main/status address changes, the old
+ * credential is probed against the new address first:
  *
  *  - accepted  → apply the new address and keep the session;
  *  - rejected  → revoke on the old server, clear the local session, apply;
  *  - unreachable → keep the old address/session and retry on the next sync.
+ *
+ * The forum token is deliberately independent of the main-site account. When
+ * the effective forum address changes, the local forum token is cleared
+ * because it belongs to the old forum server.
  *
  * Manual address changes made on the instance page are handled by the page's
  * own conflict flow and never sign out here.
@@ -38,15 +42,17 @@ internal object InstanceSyncService {
         val success: Boolean,
         val mainUrl: String,
         val statusUrl: String,
+        val forumUrl: String,
         val mainChanged: Boolean,
         val statusChanged: Boolean,
+        val forumChanged: Boolean,
         val mainHeld: Boolean,
         val statusHeld: Boolean,
         val signedOutAccounts: List<String>,
         val messages: List<String>
     )
 
-    private data class Parsed(val home: String?, val status: String?)
+    private data class Parsed(val home: String?, val status: String?, val forum: String?)
 
     private enum class CredentialCheck { VALID, INVALID, UNREACHABLE }
 
@@ -56,6 +62,7 @@ internal object InstanceSyncService {
         val signedOut = ArrayList<String>()
         val oldMain = InstanceConfigRepository.effectiveMain(context)
         val oldStatus = InstanceConfigRepository.effectiveStatus(context)
+        val oldForum = InstanceConfigRepository.effectiveForum(context)
 
         val parsed = try {
             fetch(InstanceConfigRepository.syncUrl(context))
@@ -69,8 +76,10 @@ internal object InstanceSyncService {
                 success = false,
                 mainUrl = oldMain,
                 statusUrl = oldStatus,
+                forumUrl = oldForum,
                 mainChanged = false,
                 statusChanged = false,
+                forumChanged = false,
                 mainHeld = false,
                 statusHeld = false,
                 signedOutAccounts = signedOut,
@@ -136,8 +145,17 @@ internal object InstanceSyncService {
             }
         }
 
+        // ── Forum server ──────────────────────────────────────────────────
+        // The forum token is separate from the main-site account, so the
+        // automatic sync never probes or revokes it. It is cleared below if
+        // the effective forum address actually changes.
+        parsed.forum?.let { forum ->
+            InstanceConfigRepository.setAutoForum(context, forum)
+        }
+
         val newMain = InstanceConfigRepository.effectiveMain(context)
         val newStatus = InstanceConfigRepository.effectiveStatus(context)
+        val newForum = InstanceConfigRepository.effectiveForum(context)
         if (newMain != oldMain) {
             ContentCache.clearAll(context)
             messages.add("Content cache cleared for the new main server.")
@@ -145,13 +163,19 @@ internal object InstanceSyncService {
         if (newStatus != oldStatus) {
             KomariRepository.invalidateCache()
         }
+        if (newForum != oldForum) {
+            ForumSessionStore.clear(context)
+            messages.add("Forum server changed; local forum login was cleared.")
+        }
 
         return Outcome(
             success = true,
             mainUrl = newMain,
             statusUrl = newStatus,
+            forumUrl = newForum,
             mainChanged = newMain != oldMain,
             statusChanged = newStatus != oldStatus,
+            forumChanged = newForum != oldForum,
             mainHeld = mainHeld,
             statusHeld = statusHeld,
             signedOutAccounts = signedOut,
@@ -232,27 +256,40 @@ internal object InstanceSyncService {
         }
     }
 
+    /** Reads a JSON string, treating a missing or explicit null as blank. */
+    private fun value(obj: JSONObject?, key: String): String {
+        if (obj == null || !obj.has(key) || obj.isNull(key)) return ""
+        return obj.optString(key, "")
+    }
+
     private fun parse(body: String): Parsed? {
         if (!body.startsWith("{")) {
-            // home.txt / domain.txt: one bare domain, no status information.
+            // home.txt / domain.txt: one bare domain, no status/forum data.
             val home = InstanceConfigRepository.normalizeUrl(
                 body.lineSequence().firstOrNull { it.isNotBlank() }
             )
-            return home?.let { Parsed(it, null) }
+            return home?.let { Parsed(it, null, null) }
         }
 
         return try {
             val json = JSONObject(body)
             val services = json.optJSONObject("services")
             val home = InstanceConfigRepository.normalizeUrl(
-                json.optString("home_domain").ifBlank {
-                    services?.optString("HOME").orEmpty()
+                value(json, "home_domain").ifBlank {
+                    value(services, "HOME")
                 }
             )
             val status = InstanceConfigRepository.normalizeUrl(
-                services?.optString("STATUS").orEmpty()
+                value(services, "STATUS")
             )
-            if (home == null && status == null) null else Parsed(home, status)
+            val forum = InstanceConfigRepository.normalizeForumUrl(
+                value(services, "FORUM")
+            )
+            if (home == null && status == null && forum == null) {
+                null
+            } else {
+                Parsed(home, status, forum)
+            }
         } catch (e: Exception) {
             AppLog.w(TAG, "Malformed sync source", e)
             null

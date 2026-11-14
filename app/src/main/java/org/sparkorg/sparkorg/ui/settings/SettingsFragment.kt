@@ -56,13 +56,14 @@ class SettingsFragment : Fragment() {
         if (_binding != null) renderInstanceSummary()
     }
 
-    /** Shows the effective main and status addresses on the single row. */
+    /** Shows the effective main, status and forum addresses on the single row. */
     private fun renderInstanceSummary() {
         val context = requireContext()
         binding.textInstanceAddressSummary.text = getString(
             R.string.settings_instance_summary,
             InstanceConfigRepository.effectiveMain(context),
-            InstanceConfigRepository.effectiveStatus(context)
+            InstanceConfigRepository.effectiveStatus(context),
+            InstanceConfigRepository.effectiveForum(context)
         )
     }
 

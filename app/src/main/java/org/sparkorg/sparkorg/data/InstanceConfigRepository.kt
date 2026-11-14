@@ -5,17 +5,20 @@ import android.content.SharedPreferences
 import java.net.URI
 
 /**
- * The three configurable instance addresses plus their auto-sync fallbacks.
+ * The four configurable instance addresses plus their auto-sync fallbacks.
  *
  * Defaults:
  *  - sync source: the GitHub Pages services.json (required, never blank)
  *  - main business server: blank = auto from the sync source
  *  - status server: blank = auto from the sync source's STATUS, else the
  *    built-in default
+ *  - forum server: blank = auto from the sync source's FORUM, else the
+ *    built-in default
  *
- * `autoMainUrl` / `autoStatusUrl` are the last successfully synced values.
- * They are persisted even while the corresponding input is blank, so a broken
- * sync source never leaves the app without a usable address.
+ * `autoMainUrl` / `autoStatusUrl` / `autoForumUrl` are the last successfully
+ * synced values. They are persisted even while the corresponding input is
+ * blank, so a broken sync source never leaves the app without a usable
+ * address.
  */
 internal object InstanceConfigRepository {
 
@@ -25,11 +28,13 @@ internal object InstanceConfigRepository {
     private const val KEY_SYNC_URL = "sync_url"
     private const val KEY_MAIN_OVERRIDE = "main_override"
     private const val KEY_STATUS_OVERRIDE = "status_override"
+    private const val KEY_FORUM_OVERRIDE = "forum_override"
     private const val KEY_AUTO_MAIN = "auto_main"
     private const val KEY_AUTO_STATUS = "auto_status"
+    private const val KEY_AUTO_FORUM = "auto_forum"
     private const val KEY_MIGRATED = "migrated_from_home_url"
 
-    /** New static sync source; it carries both HOME and STATUS. */
+    /** New static sync source; it carries HOME, FORUM and STATUS. */
     const val DEFAULT_SYNC_URL = "https://spark-org-im.github.io/api/services.json"
 
     /** Built-in main site used when no override and no synced value exist. */
@@ -37,6 +42,9 @@ internal object InstanceConfigRepository {
 
     /** Built-in status server used when neither the override nor sync has one. */
     const val DEFAULT_STATUS_URL = "https://status.sparkorg.dpdns.org"
+
+    /** Built-in forum server used when neither the override nor sync has one. */
+    const val DEFAULT_FORUM_URL = "https://forum.sparkorg.dpdns.org"
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -90,6 +98,12 @@ internal object InstanceConfigRepository {
         return normalizeUrl(prefs(context).getString(KEY_STATUS_OVERRIDE, null))
     }
 
+    /** Manual forum override, or null when the forum server is auto. */
+    fun forumOverride(context: Context): String? {
+        migrateIfNeeded(context)
+        return normalizeForumUrl(prefs(context).getString(KEY_FORUM_OVERRIDE, null))
+    }
+
     /** Stores/clears the main manual override; blank clears it. */
     fun setMainOverride(context: Context, raw: String?): Boolean {
         migrateIfNeeded(context)
@@ -116,6 +130,19 @@ internal object InstanceConfigRepository {
         return true
     }
 
+    /** Stores/clears the forum manual override; blank clears it. */
+    fun setForumOverride(context: Context, raw: String?): Boolean {
+        migrateIfNeeded(context)
+        val editor = prefs(context).edit()
+        if (raw.isNullOrBlank()) {
+            editor.remove(KEY_FORUM_OVERRIDE).apply()
+            return true
+        }
+        val value = normalizeForumUrl(raw) ?: return false
+        editor.putString(KEY_FORUM_OVERRIDE, value).apply()
+        return true
+    }
+
     /** Last successfully synced main address, or null. */
     fun autoMain(context: Context): String? {
         migrateIfNeeded(context)
@@ -126,6 +153,12 @@ internal object InstanceConfigRepository {
     fun autoStatus(context: Context): String? {
         migrateIfNeeded(context)
         return normalizeUrl(prefs(context).getString(KEY_AUTO_STATUS, null))
+    }
+
+    /** Last successfully synced forum address, or null. */
+    fun autoForum(context: Context): String? {
+        migrateIfNeeded(context)
+        return normalizeForumUrl(prefs(context).getString(KEY_AUTO_FORUM, null))
     }
 
     fun setAutoMain(context: Context, raw: String?) {
@@ -144,6 +177,14 @@ internal object InstanceConfigRepository {
         editor.apply()
     }
 
+    fun setAutoForum(context: Context, raw: String?) {
+        migrateIfNeeded(context)
+        val editor = prefs(context).edit()
+        val value = normalizeForumUrl(raw)
+        if (value == null) editor.remove(KEY_AUTO_FORUM) else editor.putString(KEY_AUTO_FORUM, value)
+        editor.apply()
+    }
+
     /** Effective main business URL: manual override, synced value, default. */
     fun effectiveMain(context: Context): String =
         mainOverride(context) ?: autoMain(context) ?: DEFAULT_MAIN_URL
@@ -151,6 +192,10 @@ internal object InstanceConfigRepository {
     /** Effective status URL: manual override, synced value, default. */
     fun effectiveStatus(context: Context): String =
         statusOverride(context) ?: autoStatus(context) ?: DEFAULT_STATUS_URL
+
+    /** Effective forum URL: manual override, synced value, default. */
+    fun effectiveForum(context: Context): String =
+        forumOverride(context) ?: autoForum(context) ?: DEFAULT_FORUM_URL
 
     /**
      * Normalizes a user-entered URL or a bare domain from the sync source.
@@ -171,6 +216,22 @@ internal object InstanceConfigRepository {
             if (uri.host.isNullOrBlank()) null else withScheme.trimEnd('/')
         } catch (e: Exception) {
             null
+        }
+    }
+
+    /**
+     * Forum root URL.
+     *
+     * Accepts either the forum root (`https://forum.example.com`) or the API
+     * root (`https://forum.example.com/api`); the latter is normalized back to
+     * the root because [ForumApi] appends `/api` itself.
+     */
+    fun normalizeForumUrl(raw: String?): String? {
+        val value = normalizeUrl(raw) ?: return null
+        return if (value.endsWith("/api", ignoreCase = true)) {
+            value.dropLast(4)
+        } else {
+            value
         }
     }
 }

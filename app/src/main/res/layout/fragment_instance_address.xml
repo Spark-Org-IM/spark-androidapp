@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Instance address editor: three explicit fields. Blank main/status mean
-     "automatic from the sync source / built-in default"; the current effective
-     URL is always shown below the field. -->
+<!-- Instance address editor: four explicit fields. Blank main/status/forum
+     mean "automatic from the sync source / built-in default"; the current
+     effective URL is always shown below the field. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -102,6 +102,31 @@
             android:layout_marginTop="2dp"
             android:textSize="12sp"
             tools:text="Effective: https://status.sparkorg.dpdns.org" />
+
+        <!-- Forum server -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="@string/instance_forum_label"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <EditText
+            android:id="@+id/input_instance_forum"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/instance_forum_hint"
+            android:inputType="textUri"
+            android:maxLines="1" />
+
+        <TextView
+            android:id="@+id/text_instance_forum_effective"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:textSize="12sp"
+            tools:text="Effective: https://forum.sparkorg.dpdns.org" />
 
         <TextView
             android:id="@+id/text_instance_message"

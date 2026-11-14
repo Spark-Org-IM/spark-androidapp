@@ -17,6 +17,10 @@
             android:icon="@drawable/ic_contact"
             android:title="@string/menu_contact" />
         <item
+            android:id="@+id/nav_forum"
+            android:icon="@drawable/ic_forum"
+            android:title="@string/menu_forum" />
+        <item
             android:id="@+id/nav_status"
             android:icon="@drawable/ic_status"
             android:title="@string/menu_status" />

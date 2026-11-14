@@ -79,6 +79,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_home,
                 R.id.nav_news,
                 R.id.nav_contact,
+                R.id.nav_forum,
                 R.id.nav_status,
                 R.id.nav_search,
                 R.id.nav_settings
@@ -89,9 +90,9 @@ class MainActivity : AppCompatActivity() {
         setupActionBarWithNavController(navController, appBarConfiguration)
         binding.navView.setupWithNavController(navController)
 
-        // The drawer menu only carries the five graph destinations. The user
-        // and settings entries live in the custom bottom row so they stay
-        // pinned to the bottom of the drawer.
+        // The drawer menu carries the six graph destinations. The user and
+        // settings entries live in the custom bottom row so they stay pinned
+        // to the bottom of the drawer.
         binding.navView.setNavigationItemSelectedListener { item ->
             val handled = NavigationUI.onNavDestinationSelected(item, navController) ||
                 super.onOptionsItemSelected(item)

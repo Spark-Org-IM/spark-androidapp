@@ -2,7 +2,7 @@
 
 > 更新时间：2026-11-14  
 > 分支：`dev-261106`  
-> 最新提交：本轮新闻体系（本文件同批提交）；上一提交 `2fabb75`（Material 矢量图标）  
+> 最新提交：本轮论坛接入（本文件同批提交）；上一提交 `f602baf`（新闻体系 Phase 0-4）<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -27,11 +27,19 @@
   - 详情支持 `date.end`、`place.geo` 地图、图片 `alt`/点击原图、原站链接、归档标签；
   - 管理端新增首页新闻 picker（增 / 删 / 上下移动，409 冲突刷新后重试）；
   - 语言解析统一走 `SiteConfigRepository`（`site.json.languages` + 内存/磁盘缓存 + 失败退避）。
+- 论坛（Flarum）：
+  - 实例地址增加第四项「论坛服务器」（手动 / 自动 / 内置默认）；
+  - `services.FORUM` 自动同步；论坛地址变化时清除本机论坛令牌；
+  - 独立的 `spark_forum_session` 加密存储，只存 token / userId / 显示名，不存密码；
+  - 侧栏「论坛」入口：讨论列表、搜索、标签筛选、分页、讨论详情、回复；
+  - 登录发帖：`POST /api/token` 换取独立论坛 token；新帖 / 回复走 Flarum JSON:API；
+  - 主标签单选必选，其它标签多选；未登录浏览，登录后才能发帖。
 
 ### 尚未完成
 
 - 用户管理 Tab（API 传输层已预留 `AdminApi.listUsers/createUser/...`，UI 未接）。
-- 本环境无 JDK/Android SDK，新闻体系与管理改动尚未编译，需在 CodeOnTheGo 验证。
+- 本环境无 JDK/Android SDK，新闻体系、管理与论坛改动尚未编译，需在 CodeOnTheGo 验证。
+- 论坛只做只读 + 登录发帖：编辑/删除/点赞/通知/私信/管理均未做；无离线缓存。
 - 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404；按决定暂不改默认值，等新网站 1.0.0 成为主站后统一切换。
 - 新闻体系 Phase 5 打磨（本地“新新闻”标记、服务端搜索兜底、最后更新时间）本轮不做。
 - Web 侧个人令牌 label 仍写死 `Spark ORG Android`；App 通过 `/api/v2/me/tokens` 二次铸造实现自定义名称（见 7.3）。
@@ -40,7 +48,7 @@
 
 - 本开发环境没有 JDK/Android SDK，**不能编译**。
 - 用户使用 CodeOnTheGo 构建；`b2513b5` 曾构建成功，只有一条 `extractCookie` 警告（已在 `85496b6` 修掉）。
-- **本轮新闻体系 + 管理改动尚未在目标机构建**，请先执行 `assembleDebug`，把编译错误反馈回来再修。
+- **本轮新闻体系 + 管理 + 论坛改动尚未在目标机构建**，请先执行 `assembleDebug`，把编译错误反馈回来再修。
 - 构建命令：`./gradlew :app:assembleDebug`（或 CodeOnTheGo 的 `assembleDebug`）。
 
 ---
@@ -88,8 +96,8 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `data/InstanceConfigRepository.kt` | 三地址、手动/自动、迁移、`autoMain`/`autoStatus` |
-| `data/InstanceSyncService.kt` | 新 `services.json` 同步、凭据测试、自动退出、缓存清理 |
+| `data/InstanceConfigRepository.kt` | 四地址、手动/自动、迁移、`autoMain`/`autoStatus`/`autoForum` |
+| `data/InstanceSyncService.kt` | 新 `services.json` 同步（HOME/FORUM/STATUS）、凭据测试、自动退出、缓存清理 |
 | `data/HomeUrlRepository.kt` | 旧单地址兼容门面（主业务地址） |
 | `data/KomariApi.kt` | 状态 API，全部按 `effectiveStatus` 请求 |
 | `data/KomariRepository.kt` | 节点轮询、状态缓存 |
@@ -102,7 +110,7 @@
 | --- | --- |
 | `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、管理入口、返回分发 |
 | `res/layout/activity_main.xml` | NavigationView + 固定底部一行 + 管理行 |
-| `res/menu/activity_main_drawer.xml` | 5 个主菜单项（账户/设置已移出） |
+| `res/menu/activity_main_drawer.xml` | 6 个主菜单项（论坛、搜索等；账户/设置已移出） |
 | `ui/widget/FadingTextView.kt` | 超长名字右侧渐隐 |
 
 ### 内容管理
@@ -121,6 +129,26 @@
 | `res/layout/activity_admin_home_news.xml` | 首页 picker 布局 |
 | `res/layout/item_admin_home_news.xml` | 首页 picker 行布局 |
 | `res/menu/menu_admin.xml` | 管理页溢出菜单（首页新闻，仅新闻 Tab 可见） |
+
+### 论坛（Flarum）
+
+| 文件 | 作用 |
+| --- | --- |
+| `data/ForumSessionStore.kt` | 独立 `EncryptedSharedPreferences`（`spark_forum_session`），只存 token / userId / 显示名 / base |
+| `data/ForumModels.kt` | `ForumDiscussion` / `ForumPost` / `ForumTag` / `ForumUser` / `ForumPage` / `ForumException` |
+| `data/ForumApi.kt` | Flarum JSON:API 阻塞客户端：列表、搜索、标签、详情、帖子分页、登录、发帖、回复 |
+| `data/ForumRepository.kt` | UI 门面；公开读取 401 匿名重试；写操作 401 清 token；本地存储失败上报 |
+| `ui/forum/ForumFragment.kt` | 讨论列表、搜索、标签筛选、分页、登录/退出、发新帖入口 |
+| `ui/forum/ForumAdapter.kt` | 讨论行（标题、作者、时间、回复数、标签、摘要） |
+| `ui/forum/ForumDiscussionFragment.kt` | 讨论详情、帖子分页、回复入口、登录后继续回复 |
+| `ui/forum/ForumPostAdapter.kt` | 头信息 + 帖子/系统事件渲染 |
+| `ui/forum/ForumLoginDialogFragment.kt` | 论坛登录对话框 |
+| `ui/forum/ForumComposeDialogFragment.kt` | 发新帖 / 回复对话框 |
+| `res/layout/fragment_forum.xml` | 列表页 |
+| `res/layout/fragment_forum_discussion.xml` | 详情页 |
+| `res/layout/dialog_forum_login.xml` | 登录对话框 |
+| `res/layout/dialog_forum_compose.xml` | 发帖/回复对话框（主/次标签两组 ChipGroup） |
+| `res/navigation/mobile_navigation.xml` | `nav_forum` / `nav_forum_detail` |
 
 ### 新闻 UI
 
@@ -274,8 +302,10 @@ App 只展示非隐私字段：用户名、显示名、角色、注册/最近登
 syncUrl            // 必填，默认 https://spark-org-im.github.io/api/services.json
 mainUrlOverride    // 空 = 自动
 statusUrlOverride  // 空 = 自动
+forumUrlOverride   // 空 = 自动
 autoMainUrl        // 最近同步成功值，持久化
 autoStatusUrl      // 最近同步成功值，持久化
+autoForumUrl       // 最近同步成功值，持久化
 ```
 
 生效：
@@ -286,7 +316,13 @@ effectiveMain =
 
 effectiveStatus =
     override ?: autoStatus ?: https://status.sparkorg.dpdns.org
+
+effectiveForum =
+    override ?: autoForum ?: https://forum.sparkorg.dpdns.org
 ```
+
+`normalizeForumUrl()` 复用 `normalizeUrl()` 的协议补全 / 去尾斜杠 / host 校验，
+并接受 `https://forum.example.com/api`（归一化为站点根，`ForumApi` 自己拼 `/api`）。
 
 旧数据迁移：`custom_home_url` → main override；`updated_home_url` → autoMain。
 
@@ -305,19 +341,21 @@ https://spark-org-im.github.io/api/services.json
   "home_domain": "sparkorg.dpdns.org",
   "services": {
     "HOME": "sparkorg.dpdns.org",
+    "FORUM": "forum.sparkorg.dpdns.org",
     "STATUS": "status.sparkorg.dpdns.org"
   }
 }
 ```
 
-也兼容纯文本 `home.txt` / `domain.txt`（只提供主业务；状态保持旧值/默认）。
+也兼容纯文本 `home.txt` / `domain.txt`（只提供主业务；状态/论坛保持旧值/默认）。
 
 **旧的 `api/domain.json` 已 404，不要再用。**
 
 ### 5.3 自动同步规则
 
-- 同步**不会填写用户留空的输入框**；只更新 `autoMainUrl` / `autoStatusUrl` 和页面上的「当前生效」。
+- 同步**不会填写用户留空的输入框**；只更新 `autoMainUrl` / `autoStatusUrl` / `autoForumUrl` 和页面上的「当前生效」。
 - 主业务/状态有手动值时：只更新 auto 缓存，不改生效地址、不测试、不退出。
+- 论坛没有对应的主站凭据，自动同步只更新 `autoForumUrl`；论坛地址实际变化时清除本机论坛令牌（`ForumSessionStore.clear`）。
 - 自动地址变化且账户已登录：
   - 旧凭据在新地址可用（主业务 `GET /api/v2/me.json`；状态 `GET /api/me`）→ 直接更新，保留登录；
   - 被拒绝（401/403 等）→ 旧地址尽力撤销/注销，清本地会话，更新地址；
@@ -326,10 +364,11 @@ https://spark-org-im.github.io/api/services.json
 
 ### 5.4 保存页面规则（手动保存）
 
-- 保存前展示 diff。
+- 保存前展示 diff（含论坛地址）。
 - 按**生效地址**判断冲突：
   - 主业务变化 + `home` 已登录 → 拒绝该字段；
-  - 状态变化 + `status` 已登录 → 拒绝该字段。
+  - 状态变化 + `status` 已登录 → 拒绝该字段；
+  - 论坛变化不参与冲突判断，只清本机论坛令牌。
 - 只提供「只保存不冲突项 / 去账号页 / 取消」。
 - **保存绝不自动退出**；自动退出只发生在同步动作。
 - “去账号页”通过 `AccountActivity.EXTRA_ACCOUNT_ID` 定位 Tab。
@@ -612,12 +651,60 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 详情：有 `date.end`、有 `geo`、多图 `alt`、原站链接、归档标签。
 - 管理：增/删/上移/下移；第 6 条被禁用；409 冲突提示并刷新；401 结束页面；403 提示无权限。
 
+### 7.7 论坛（Flarum）
+
+- 范围：**只读浏览 + 登录发帖**。不包含编辑、删除、点赞、通知、私信、举报、管理操作。
+- 入口：侧栏「论坛」→ `nav_forum`；讨论详情 `nav_forum_detail`。
+- 列表：`GET /api/discussions?sort=-lastPostedAt&page[limit]=20&page[offset]=0`；
+  - 搜索 `filter[q]`；标签筛选 `filter[tag]=<slug>`；
+  - 分页跟响应里的绝对 `links.next`，但只接受以当前论坛根开头的 URL（token 不跨主机）；
+  - `commentCount` 包含首帖，展示回复数用 `commentCount - 1`；
+  - 摘要取 `relationships.firstPost` 指向的首帖（`included.posts` 的 `contentHtml`）。
+- 详情：`GET /api/discussions/{id}`；帖子列表用
+  `GET /api/posts?filter[discussion]=<id>&sort=number&page[limit]=20&page[offset]=0`
+  （`/api/discussions/{id}/posts` 实测 404，不要用）。
+- 帖子正文：`attributes.contentHtml`，用 `HtmlCompat` 在原生 TextView 渲染，不启用 WebView。
+- 系统事件帖：`contentHtml` 为 null，`content` 是对象；`discussionLocked` /
+  `discussionStickied` / `discussionRenamed` 等显示为事件行。
+- 登录：`POST /api/token {identification,password,remember:true}`，成功后保存
+  `token` / `userId` / 显示名；认证头 `Authorization: Token <token>`。
+  - 只存 token，不存密码；密码输入框 `saveEnabled=false`，成功/关闭/销毁时清空。
+  - 显示名取 `/api/users/{id}`；失败回退用户名/输入值，不阻塞登录。
+- 发帖/回复：
+  - 新帖 `POST /api/discussions`，`attributes.title`/`attributes.content` +
+    `relationships.tags`；
+  - 回复 `POST /api/posts`，`attributes.content` + `relationships.discussion`；
+  - 正文按 Markdown 提交，展示用服务端 `contentHtml`；无 Markdown 预览。
+- 标签：
+  - 主标签 = `position != null`；次标签 = `position == null`（Flarum 约定）；
+  - 论坛当前 `maxPrimaryTags=1`、`minPrimaryTags=1`、`maxSecondaryTags=10`；
+  - 发帖 UI：主标签单选必选（论坛存在主标签时），其它标签可选多选；
+  - 次标签上限未在客户端强制，超限由服务端报错。
+- 登录态：
+  - 公开读取带过期 token 收到 401 → 清 token → 匿名重试一次，浏览不中断；
+  - 写操作 401 → 清 token 并提示重新登录；
+  - 论坛 token 与主站 `spark_...` 完全隔离，主站登出不影响论坛；
+  - 切换论坛地址清除本机论坛 token；
+  - 本地加密存储不可用 → `ForumException.LOCAL_FAILURE`，提示无法安全保存令牌。
+- 无离线缓存：每次进入重新请求；论坛不可达只影响论坛页，不影响新闻/联系人/状态。
+- 列表的搜索词和标签在 `onSaveInstanceState` 中保留。
+
+### 7.8 论坛测试清单
+
+- 地址：`services.FORUM` 生效；手动覆盖优先；地址变化清论坛 token；非法地址保存失败。
+- 只读：列表、分页、搜索、标签筛选、详情、系统事件帖；游客可浏览。
+- 登录：错误密码提示；正确登录显示“已登录：显示名”；退出只清论坛 token。
+- 发帖：主标签必选且只能一个；其它标签可选；成功后列表/详情刷新。
+- 权限：锁定主题/无回复权限在打开编辑器前提示；403 显示服务端 detail。
+- 异常：过期 token 浏览自动降级游客；发帖提示重新登录；401/400/网络超时均有可读提示。
+- 构建：CodeOnTheGo `./gradlew :app:assembleDebug` 无 Kotlin 编译错误。
+
 ---
 
 ## 8. 待办 / 已知限制
 
 1. 管理功能 MVP 已实现；用户管理 UI 仍未做（`AdminApi` 接口已预留）。
-2. 本轮新闻体系 + 管理改动尚未在目标机构建；先构建再继续。
+2. 本轮新闻体系 + 管理 + 论坛改动尚未在目标机构建；先构建再继续。
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
 5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
@@ -630,6 +717,9 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 12. 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404。按已确认决定，暂不改默认值、不做探测回退；等新网站 1.0.0 成为主站后统一切换。当前代码在不可达时优雅降级。
 13. 首页 `picks` 是置顶唯一依据，**不要再用 `active` 过滤置顶**；`picks` 为空也不回退全部新闻。
 14. 新闻 Phase 5 未做：本地“新新闻”标记、服务端 search 兜底、最后更新时间。
+15. 论坛只做只读 + 登录发帖：编辑/删除/点赞/通知/私信/举报/管理均未做。
+16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
+17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
 
 ---
 
@@ -687,6 +777,17 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 401/403/400/409 提示。
 - 新闻 Tab 溢出菜单仅在新闻 Tab 可见；首页新闻 picker 增删排序正常。
 
+### 论坛
+
+- `forum.sparkorg.dpdns.org` 为默认论坛；`services.FORUM` 可自动同步；手动覆盖优先。
+- 地址变化后本机论坛登录被清除；主站账号不受影响。
+- 讨论列表、分页、搜索、标签筛选、详情、系统事件帖正常；游客可浏览。
+- 登录：错误密码、正确登录、显示名、退出登录（只清论坛 token）。
+- 发帖：主标签单选必选，其它标签多选；成功后列表/详情刷新。
+- 锁定主题 / 无回复权限在打开编辑器前提示；403 显示服务端 detail。
+- 过期 token：浏览自动降级游客；发帖提示重新登录。
+- 论坛不可达只影响论坛页，新闻/联系人/状态正常。
+
 ---
 
 ## 10. Web API 速查
@@ -734,6 +835,30 @@ POST /api/v2/users/{username}/role
 POST /api/v2/users/{username}/delete
 ```
 
+论坛（Flarum，独立主机、独立令牌）：
+
+```text
+GET  /api
+GET  /api/discussions?sort=-lastPostedAt&page[limit]=20&page[offset]=0
+GET  /api/discussions?filter[q]=...
+GET  /api/discussions?filter[tag]=<slug>
+GET  /api/discussions/{id}
+GET  /api/posts?filter[discussion]=<id>&sort=number&page[limit]=20&page[offset]=0
+GET  /api/tags
+GET  /api/users/{id}
+POST /api/token
+POST /api/discussions
+POST /api/posts
+```
+
+论坛认证头：
+
+```http
+Authorization: Token <flarum-token>
+```
+
+**不要**用论坛令牌访问主站 v2，也不要把 `spark_...` 发给论坛。
+
 管理端点全部接受：
 
 ```http
@@ -747,12 +872,13 @@ Content-Type: application/json
 
 ## 11. 下一步建议顺序
 
-1. 在 CodeOnTheGo 构建本轮提交（新闻体系 + 管理），先修编译错误。
+1. 在 CodeOnTheGo 构建本轮提交（新闻体系 + 管理 + 论坛），先修编译错误。
 2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情/管理 picker。
-3. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
-4. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
-5. 用户管理 Tab 单独排期（接口已就绪）。
-6. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
+3. 验证论坛：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
+4. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
+5. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
+6. 用户管理 Tab 单独排期（接口已就绪）。
+7. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
 
 ---
 

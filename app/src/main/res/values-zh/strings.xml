@@ -71,6 +71,77 @@
     <string name="search_kind_contact">联系人</string>
     <string name="search_index_failed">加载站点内容失败，请检查网络后重试。</string>
 
+    <!-- 论坛（Flarum）：未登录可浏览，发帖使用独立的论坛令牌，不与主站共享。 -->
+    <string name="menu_forum">论坛</string>
+    <string name="forum_detail_title">讨论</string>
+    <string name="forum_search_hint">搜索讨论</string>
+    <string name="forum_search">搜索</string>
+    <string name="forum_tag_all">全部</string>
+    <string name="forum_account_signed_out">未登录 · 仅浏览</string>
+    <string name="forum_account_signed_in">已登录：%1$s</string>
+    <string name="forum_account_unnamed">论坛用户</string>
+    <string name="forum_login">登录</string>
+    <string name="forum_logout">退出登录</string>
+    <string name="forum_logout_title">退出论坛登录？</string>
+    <string name="forum_logout_message">将删除本机保存的论坛令牌，不影响主站账号。</string>
+    <string name="forum_logout_confirm">退出登录</string>
+    <string name="forum_cancel">取消</string>
+    <string name="forum_retry">重试</string>
+    <string name="forum_empty">暂无讨论。</string>
+    <string name="forum_no_result">没有找到与“%1$s”相关的讨论。</string>
+    <string name="forum_new_discussion">发新帖</string>
+    <string name="forum_reply">回复</string>
+    <string name="forum_locked">已锁定</string>
+    <string name="forum_sticky">已置顶</string>
+    <string name="forum_replies">%1$d 条回复</string>
+    <string name="forum_discussion_meta">%1$s · %2$s · %3$s</string>
+    <string name="forum_detail_meta">由 %1$s 发起 · %2$s</string>
+    <string name="forum_detail_load_failed">无法加载该讨论。</string>
+    <string name="forum_load_failed">无法加载论坛，请检查网络后重试。</string>
+    <string name="forum_more_failed">加载更多失败。</string>
+    <string name="forum_detail_locked">该讨论已锁定。</string>
+    <string name="forum_detail_no_reply_permission">你没有回复该讨论的权限。</string>
+    <string name="forum_login_title">登录论坛</string>
+    <string name="forum_login_desc">使用论坛用户名或邮箱与密码登录。密码只会发送到论坛服务器，本应用不会保存。</string>
+    <string name="forum_login_id_hint">用户名或邮箱</string>
+    <string name="forum_login_password_hint">密码</string>
+    <string name="forum_login_submit">登录</string>
+    <string name="forum_login_missing">请输入用户名/邮箱和密码。</string>
+    <string name="forum_login_failed">登录失败，请检查账号密码。</string>
+    <string name="forum_login_unreachable">无法连接论坛，请检查网络。</string>
+    <string name="forum_login_storage_failed">登录成功，但本机无法安全保存论坛令牌。请检查系统安全设置后重试。</string>
+    <string name="forum_sign_in_required">请先登录论坛。</string>
+    <string name="forum_session_expired">论坛登录已失效，请重新登录。</string>
+    <string name="forum_compose_discussion_title">发新帖</string>
+    <string name="forum_compose_reply_title">回复</string>
+    <string name="forum_compose_reply_to">回复“%1$s”</string>
+    <string name="forum_compose_title_hint">标题</string>
+    <string name="forum_compose_content_label">正文</string>
+    <string name="forum_compose_content_hint">写下你的内容…</string>
+    <string name="forum_compose_primary_tags">主标签</string>
+    <string name="forum_compose_secondary_tags">其它标签（可选）</string>
+    <string name="forum_compose_send">发布</string>
+    <string name="forum_compose_missing_title">请输入标题。</string>
+    <string name="forum_compose_missing_content">请输入正文。</string>
+    <string name="forum_compose_missing_primary_tag">请选择一个主标签。</string>
+    <string name="forum_compose_load_tags_failed">标签加载失败，请重试。</string>
+    <string name="forum_compose_retry_tags">重新加载标签</string>
+    <string name="forum_compose_failed">发布失败，请检查网络后重试。</string>
+    <string name="forum_compose_session_expired">论坛登录已失效，请关闭后重新登录。</string>
+    <string name="forum_reply_success">回复已发布。</string>
+    <string name="forum_discussion_created">新帖已发布。</string>
+    <string name="forum_event_locked">锁定了主题</string>
+    <string name="forum_event_unlocked">解锁了主题</string>
+    <string name="forum_event_stickied">置顶了主题</string>
+    <string name="forum_event_unstickied">取消置顶</string>
+    <string name="forum_event_renamed">将主题重命名为“%1$s”</string>
+    <string name="forum_event_hidden">隐藏了帖子</string>
+    <string name="forum_event_deleted">删除了帖子</string>
+    <string name="forum_event_unknown">论坛操作</string>
+    <string name="forum_post_edited">编辑于 %1$s</string>
+    <string name="forum_post_floor">#%1$d</string>
+    <string name="forum_content_empty">（无内容）</string>
+
     <string name="news_detail_title">新闻</string>
     <string name="contact_detail_title">联系人</string>
     <string name="detail_loading">正在加载…</string>
@@ -224,9 +295,9 @@
 
     <!-- Instance address page -->
     <string name="settings_instance_title">实例地址</string>
-    <string name="settings_instance_summary">主业务：%1$s\n状态：%2$s</string>
+    <string name="settings_instance_summary">主业务：%1$s\n状态：%2$s\n论坛：%3$s</string>
     <string name="instance_address_title">实例地址</string>
-    <string name="instance_address_desc">主业务/状态留空时自动使用同步源或内置默认。自动同步不会把这些输入框填上。</string>
+    <string name="instance_address_desc">主业务/状态/论坛留空时自动使用同步源或内置默认。自动同步不会把这些输入框填上。</string>
     <string name="instance_sync_label">同步服务器（必填）</string>
     <string name="instance_sync_hint">https://…/api/services.json</string>
     <string name="instance_sync_source">同步源：%1$s</string>
@@ -234,6 +305,8 @@
     <string name="instance_main_hint">留空 = 自动</string>
     <string name="instance_status_label">服务状态服务器</string>
     <string name="instance_status_hint">留空 = 自动</string>
+    <string name="instance_forum_label">论坛服务器</string>
+    <string name="instance_forum_hint">留空 = 自动（https://forum.example.com）</string>
     <string name="instance_effective">当前生效：%1$s</string>
     <string name="instance_sync_now">立即从同步服务器更新</string>
     <string name="instance_save">保存</string>
@@ -242,6 +315,7 @@
     <string name="instance_sync_done">同步完成。</string>
     <string name="instance_sync_main_changed">主业务地址已更新：%1$s</string>
     <string name="instance_sync_status_changed">状态地址已更新：%1$s</string>
+    <string name="instance_sync_forum_changed">论坛地址已更新：%1$s（论坛登录已清除）</string>
     <string name="instance_sync_main_held">主业务新地址不可达，已保留旧地址，稍后重试。</string>
     <string name="instance_sync_status_held">状态新地址不可达，已保留旧地址，稍后重试。</string>
     <string name="instance_sync_signed_out">旧登录已退出：%1$s</string>
@@ -261,6 +335,8 @@
     <string name="instance_diff_sync">同步服务器：%1$s → %2$s</string>
     <string name="instance_diff_main">主业务服务器：%1$s → %2$s</string>
     <string name="instance_diff_status">状态服务器：%1$s → %2$s</string>
+    <string name="instance_diff_forum">论坛服务器：%1$s → %2$s</string>
+    <string name="instance_forum_login_cleared">本机论坛登录将被清除。</string>
     <string name="instance_conflict_home">主业务服务器仍有登录。请先到账号页退出登录。</string>
     <string name="instance_conflict_status">状态服务器仍有登录。请先到账号页退出登录。</string>
     <string name="instance_save_non_conflicting">只保存不冲突项</string>

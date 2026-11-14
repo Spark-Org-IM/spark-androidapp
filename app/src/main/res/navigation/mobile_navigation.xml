@@ -51,6 +51,27 @@
     </fragment>
 
     <fragment
+        android:id="@+id/nav_forum"
+        android:name="org.sparkorg.sparkorg.ui.forum.ForumFragment"
+        android:label="@string/menu_forum"
+        tools:layout="@layout/fragment_forum">
+        <!-- The discussion detail must be stacked, not replace the list. -->
+        <action
+            android:id="@+id/action_nav_forum_to_nav_forum_detail"
+            app:destination="@id/nav_forum_detail" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_forum_detail"
+        android:name="org.sparkorg.sparkorg.ui.forum.ForumDiscussionFragment"
+        android:label="@string/forum_detail_title"
+        tools:layout="@layout/fragment_forum_discussion">
+        <argument
+            android:name="discussionId"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
         android:id="@+id/nav_search"
         android:name="org.sparkorg.sparkorg.ui.search.SearchFragment"
         android:label="@string/menu_search"
