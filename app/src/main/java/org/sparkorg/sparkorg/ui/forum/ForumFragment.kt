@@ -1,6 +1,7 @@
 package org.sparkorg.sparkorg.ui.forum
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -16,6 +17,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.chip.Chip
+import org.sparkorg.sparkorg.AccountActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ForumDiscussion
 import org.sparkorg.sparkorg.data.ForumRepository
@@ -54,6 +56,9 @@ class ForumFragment : Fragment() {
 
     private var signedIn = false
     private var accountStateInitialized = false
+
+    /** True while the user is on the Account screen signing in to the forum. */
+    private var awaitingLogin = false
 
     private enum class PendingAction { NONE, NEW_DISCUSSION }
 
@@ -114,23 +119,6 @@ class ForumFragment : Fragment() {
         binding.buttonForumRetry.setOnClickListener { reload() }
 
         childFragmentManager.setFragmentResultListener(
-            ForumLoginDialogFragment.REQUEST_KEY,
-            viewLifecycleOwner
-        ) { _, result ->
-            if (!result.getBoolean(ForumLoginDialogFragment.RESULT_SUCCESS)) {
-                pendingAction = PendingAction.NONE
-                return@setFragmentResultListener
-            }
-            val action = pendingAction
-            pendingAction = PendingAction.NONE
-            renderAccount()
-            reload()
-            if (action == PendingAction.NEW_DISCUSSION) {
-                showComposeDiscussion()
-            }
-        }
-
-        childFragmentManager.setFragmentResultListener(
             ForumComposeDialogFragment.REQUEST_KEY,
             viewLifecycleOwner
         ) { _, result ->
@@ -162,6 +150,13 @@ class ForumFragment : Fragment() {
         renderAccount()
         if (accountStateInitialized && before != signedIn) {
             reload()
+        }
+        if (awaitingLogin) {
+            awaitingLogin = false
+            if (signedIn && pendingAction == PendingAction.NEW_DISCUSSION) {
+                showComposeDiscussion()
+            }
+            pendingAction = PendingAction.NONE
         }
         accountStateInitialized = true
     }
@@ -215,12 +210,14 @@ class ForumFragment : Fragment() {
     }
 
     private fun showLogin() {
-        if (childFragmentManager.findFragmentByTag(ForumLoginDialogFragment.TAG) == null) {
-            ForumLoginDialogFragment().show(
-                childFragmentManager,
-                ForumLoginDialogFragment.TAG
-            )
-        }
+        // Forum sign-in lives with the other accounts so all sessions are
+        // managed in one screen. The token still goes to the forum-only store.
+        awaitingLogin = true
+        startActivity(
+            Intent(requireContext(), AccountActivity::class.java).apply {
+                putExtra(AccountActivity.EXTRA_ACCOUNT_ID, FORUM_ACCOUNT_ID)
+            }
+        )
     }
 
     private fun showComposeDiscussion() {
@@ -423,5 +420,8 @@ class ForumFragment : Fragment() {
     private companion object {
         const val STATE_QUERY = "forum_query"
         const val STATE_TAG = "forum_tag"
+
+        /** Account id used by the Account screen's Forum tab. */
+        const val FORUM_ACCOUNT_ID = "forum"
     }
 }

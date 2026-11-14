@@ -1,6 +1,7 @@
 package org.sparkorg.sparkorg
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -17,6 +18,8 @@ import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AccountRepository.Account
 import org.sparkorg.sparkorg.data.AccountRepository.Kind
 import org.sparkorg.sparkorg.data.AppLog
+import org.sparkorg.sparkorg.data.ForumException
+import org.sparkorg.sparkorg.data.ForumRepository
 import org.sparkorg.sparkorg.data.SignInResult
 import org.sparkorg.sparkorg.data.TokenLabelRepository
 import org.sparkorg.sparkorg.data.WebLoginPollResult
@@ -137,8 +140,20 @@ class AccountFragment : Fragment() {
         binding.buttonAccountSignOut.setOnClickListener { confirmSignOut(account) }
 
         setupTokenName(account)
+        setupForumUi(account)
         renderState(account)
         restoreWebLogin(account)
+    }
+
+    /**
+     * The forum uses its own username/password endpoint and has no Device Code
+     * flow, so the browser sign-in block would only lead to an error.
+     */
+    private fun setupForumUi(account: Account) {
+        if (account.kind != Kind.FORUM) return
+        binding.buttonAccountWebLogin.visibility = View.GONE
+        binding.textAccountWebLoginHint.visibility = View.GONE
+        binding.textAccountWebLoginStatus.visibility = View.GONE
     }
 
     /**
@@ -432,7 +447,11 @@ class AccountFragment : Fragment() {
         showError(null)
         val context = requireContext().applicationContext
         io.execute {
-            val result = AccountRepository.signIn(context, account.id, username, password)
+            val result = if (account.kind == Kind.FORUM) {
+                signInForum(context, username, password)
+            } else {
+                AccountRepository.signIn(context, account.id, username, password)
+            }
             AppLog.d(TAG, "Sign-in for account=${account.id} -> ${result::class.java.simpleName}")
             postToView {
                 setBusy(false)
@@ -447,6 +466,34 @@ class AccountFragment : Fragment() {
                     is SignInResult.Failure -> showError(errorMessage(result))
                 }
             }
+        }
+    }
+
+    /**
+     * Forum sign-in with the Flarum token endpoint.
+     *
+     * The token is persisted by [ForumRepository] in the forum-only encrypted
+     * store; it is never written into the main-site session.
+     */
+    private fun signInForum(
+        context: Context,
+        username: String,
+        password: String
+    ): SignInResult {
+        return try {
+            val user = ForumRepository.login(context, username, password)
+            SignInResult.Success(sessionToken = "", username = user.label)
+        } catch (e: ForumException) {
+            val kind = when {
+                e.status == ForumException.LOCAL_FAILURE ->
+                    SignInResult.FailureKind.STORAGE_UNAVAILABLE
+                e.status == 429 -> SignInResult.FailureKind.TOO_MANY_ATTEMPTS
+                e.status in 400..499 -> SignInResult.FailureKind.INVALID_CREDENTIALS
+                else -> SignInResult.FailureKind.UNREACHABLE
+            }
+            SignInResult.Failure(kind)
+        } catch (e: Exception) {
+            SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         }
     }
 
@@ -552,7 +599,11 @@ class AccountFragment : Fragment() {
         setBusy(true)
         val context = requireContext().applicationContext
         io.execute {
-            AccountRepository.signOut(context, account.id)
+            if (account.kind == Kind.FORUM) {
+                ForumRepository.logout(context)
+            } else {
+                AccountRepository.signOut(context, account.id)
+            }
             postToView {
                 setBusy(false)
                 binding.textAccountProfile.text = ""
@@ -639,6 +690,8 @@ class AccountFragment : Fragment() {
             SignInResult.FailureKind.TOO_MANY_ATTEMPTS -> R.string.account_error_too_many_attempts
             SignInResult.FailureKind.LOGIN_LOCKED -> R.string.account_error_login_locked
             SignInResult.FailureKind.UNREACHABLE -> R.string.account_error_unreachable
+            SignInResult.FailureKind.STORAGE_UNAVAILABLE ->
+                R.string.forum_login_storage_failed
         }
         // Success / pending never reach the error row; keep the mapping total.
         is SignInResult.Success -> R.string.account_error_unreachable
@@ -651,7 +704,12 @@ class AccountFragment : Fragment() {
      */
     private fun renderState(account: Account) {
         if (_binding == null) return
-        val signedIn = AccountRepository.isSignedIn(requireContext(), account.id)
+        val context = requireContext().applicationContext
+        val signedIn = if (account.kind == Kind.FORUM) {
+            ForumRepository.isSignedIn(context)
+        } else {
+            AccountRepository.isSignedIn(context, account.id)
+        }
         binding.textAccountState.text = if (signedIn) {
             getString(R.string.account_profile_title)
         } else {
@@ -673,14 +731,24 @@ class AccountFragment : Fragment() {
         stopPolling()
         webLogin = null
         hideWebLoginWaiting()
-        accountId?.let { id ->
-            val context = requireContext().applicationContext
-            io.execute { AccountRepository.cancelWebLogin(context, id) }
-        }
         showError(null)
         binding.groupAccountForm.visibility = View.GONE
         binding.groupAccountTwoFactor.visibility = View.GONE
         binding.buttonAccountAction.setText(R.string.account_use_password)
+
+        if (account.kind == Kind.FORUM) {
+            // The forum profile is just the public display name; the Flarum
+            // token itself is never shown.
+            val name = ForumRepository.displayName(context)
+                .ifBlank { getString(R.string.forum_account_unnamed) }
+            binding.textAccountProfile.text =
+                getString(R.string.account_profile_username, name)
+            return
+        }
+
+        accountId?.let { id ->
+            io.execute { AccountRepository.cancelWebLogin(context, id) }
+        }
         loadProfile(account)
     }
 
@@ -738,6 +806,7 @@ class AccountFragment : Fragment() {
     private fun kindLabel(kind: Kind): Int = when (kind) {
         Kind.HOME -> R.string.account_kind_home
         Kind.STATUS -> R.string.account_kind_status
+        Kind.FORUM -> R.string.account_kind_forum
     }
 
     override fun onResume() {

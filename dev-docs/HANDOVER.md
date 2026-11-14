@@ -31,6 +31,7 @@
   - 实例地址增加第四项「论坛服务器」（手动 / 自动 / 内置默认）；
   - `services.FORUM` 自动同步；论坛地址变化时清除本机论坛令牌；
   - 独立的 `spark_forum_session` 加密存储，只存 token / userId / 显示名，不存密码；
+  - 账户页新增「论坛」Tab，与主页 / 状态账号并列管理论坛登录；
   - 侧栏「论坛」入口：讨论列表、搜索、标签筛选、分页、讨论详情、回复；
   - 登录发帖：`POST /api/token` 换取独立论坛 token；新帖 / 回复走 Flarum JSON:API；
   - 主标签单选必选，其它标签多选；未登录浏览，登录后才能发帖。
@@ -142,11 +143,10 @@
 | `ui/forum/ForumAdapter.kt` | 讨论行（标题、作者、时间、回复数、标签、摘要） |
 | `ui/forum/ForumDiscussionFragment.kt` | 讨论详情、帖子分页、回复入口、登录后继续回复 |
 | `ui/forum/ForumPostAdapter.kt` | 头信息 + 帖子/系统事件渲染 |
-| `ui/forum/ForumLoginDialogFragment.kt` | 论坛登录对话框 |
 | `ui/forum/ForumComposeDialogFragment.kt` | 发新帖 / 回复对话框 |
+| `AccountActivity.kt` / `AccountFragment.kt` | 账户页新增「论坛」Tab：论坛登录 / 退出（复用同一套论坛令牌存储） |
 | `res/layout/fragment_forum.xml` | 列表页 |
 | `res/layout/fragment_forum_discussion.xml` | 详情页 |
-| `res/layout/dialog_forum_login.xml` | 登录对话框 |
 | `res/layout/dialog_forum_compose.xml` | 发帖/回复对话框（主/次标签两组 ChipGroup） |
 | `res/navigation/mobile_navigation.xml` | `nav_forum` / `nav_forum_detail` |
 
@@ -666,9 +666,11 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 帖子正文：`attributes.contentHtml`，用 `HtmlCompat` 在原生 TextView 渲染，不启用 WebView。
 - 系统事件帖：`contentHtml` 为 null，`content` 是对象；`discussionLocked` /
   `discussionStickied` / `discussionRenamed` 等显示为事件行。
-- 登录：`POST /api/token {identification,password,remember:true}`，成功后保存
+- 登录：**账户页新增「论坛」Tab**（与主页 / 状态并列），调用
+  `POST /api/token {identification,password,remember:true}`，成功后保存
   `token` / `userId` / 显示名；认证头 `Authorization: Token <token>`。
-  - 只存 token，不存密码；密码输入框 `saveEnabled=false`，成功/关闭/销毁时清空。
+  - 只存 token，不存密码；账户页表单提交后立即清空密码。
+  - 论坛页 / 讨论页的「登录」按钮跳转到账户页论坛 Tab，不再弹独立登录框。
   - 显示名取 `/api/users/{id}`；失败回退用户名/输入值，不阻塞登录。
 - 发帖/回复：
   - 新帖 `POST /api/discussions`，`attributes.title`/`attributes.content` +
@@ -693,7 +695,8 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 - 地址：`services.FORUM` 生效；手动覆盖优先；地址变化清论坛 token；非法地址保存失败。
 - 只读：列表、分页、搜索、标签筛选、详情、系统事件帖；游客可浏览。
-- 登录：错误密码提示；正确登录显示“已登录：显示名”；退出只清论坛 token。
+- 登录：账户页「论坛」Tab 错误密码提示；正确登录显示已登录；退出只清论坛 token。
+- 论坛页/讨论页点「登录」能直接打开账户页论坛 Tab；返回后自动刷新并按需继续发帖。
 - 发帖：主标签必选且只能一个；其它标签可选；成功后列表/详情刷新。
 - 权限：锁定主题/无回复权限在打开编辑器前提示；403 显示服务端 detail。
 - 异常：过期 token 浏览自动降级游客；发帖提示重新登录；401/400/网络超时均有可读提示。
@@ -752,6 +755,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 浏览器 Device Code 登录、拒绝、取消、过期、杀进程恢复。
 - Web `/profile` 能看到对应令牌；登出后令牌失效。
 - 自定义令牌名只影响 Web 显示；App 不显示。
+- 「论坛」Tab：论坛用户名/密码登录、退出；不影响主页/状态登录；论坛页登录入口直达该 Tab。
 
 ### 实例地址
 

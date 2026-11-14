@@ -96,9 +96,8 @@ effectiveForum = forumOverride ?: autoForum ?: DEFAULT_FORUM_URL
 - 值：token、数字 userId、显示名、签发时的论坛根地址；
 - `token(context)` 会比对当前 `effectiveForum()` 与存储的 base：
   - 不一致 → 清除旧 token 并返回 null，令牌绝不发往新主机；
-- 密码只存在于登录对话框输入框和 `POST /api/token` 请求体：
-  - 输入框 `saveEnabled=false`；
-  - 成功后、对话框关闭时、`onDestroyView` 时清空；
+- 密码只存在于账户页的论坛登录表单和 `POST /api/token` 请求体：
+  - 表单提交后立即清空密码；
   - 不写日志、不写文档、不写 SharedPreferences。
 
 ### 2.2 401 处理
@@ -224,17 +223,17 @@ Authorization: Token <flarum-token>
 | `ui/forum/ForumAdapter.kt` | 讨论行（标题、作者、时间、回复数、标签、摘要） |
 | `ui/forum/ForumDiscussionFragment.kt` | 讨论详情、帖子分页、回复入口、登录后继续回复 |
 | `ui/forum/ForumPostAdapter.kt` | 头信息 + 帖子/系统事件渲染 |
-| `ui/forum/ForumLoginDialogFragment.kt` | 论坛登录对话框 |
 | `ui/forum/ForumComposeDialogFragment.kt` | 发新帖 / 回复对话框 |
+| `AccountActivity.kt` / `AccountFragment.kt` | 账户页「论坛」Tab：论坛登录 / 退出，使用同一论坛令牌存储 |
 | `res/menu/activity_main_drawer.xml` | 侧栏「论坛」入口 |
 | `res/navigation/mobile_navigation.xml` | `nav_forum` / `nav_forum_detail` |
 
 行为：
 
-- 未登录：可浏览、搜索、看标签；点「发新帖」或「回复」先弹登录；
-- 登录成功后：
+- 未登录：可浏览、搜索、看标签；点「发新帖」或「回复」先打开账户页「论坛」Tab；
+- 登录成功后返回论坛：
   - 列表/详情重新按登录身份请求（拿到真实 `canReply`）；
-  - 若之前是点「发新帖」触发的登录，登录后自动打开发帖框；
+  - 若之前是点「发新帖」触发的登录，返回后自动打开发帖框；
   - 若之前是点「回复」触发的登录，详情重新加载后自动打开回复框；
 - 锁定主题或无回复权限：在打开编辑器前用 `canReply` / `isLocked` 提示；
 - 退出登录：确认后只清本机论坛 token，不影响主站账号；
@@ -281,6 +280,7 @@ Authorization: Token <flarum-token>
 - [ ] 新帖：主标签必选且只能一个；其它标签可选
 - [ ] 回复：锁定主题 / 无权限时有提示
 - [ ] 发帖成功后列表/详情刷新
+- [ ] 账户页「论坛」Tab 可登录 / 退出；论坛页与讨论页的登录入口能直接定位到该 Tab
 - [ ] 退出登录只清论坛 token，主站仍登录
 - [ ] 过期 token：浏览自动降级为游客；发帖提示重新登录
 - [ ] 401 / 403 / 400 / 网络超时均有可读提示

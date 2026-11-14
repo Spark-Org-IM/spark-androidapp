@@ -8,7 +8,9 @@ import android.content.Context
  * The Account screen never talks to a specific service directly; it goes
  * through this interface. Adding a new platform therefore means writing one
  * implementation and registering it in [AccountBackends.byAccountId] — no UI
- * change is required.
+ * change is required. The Flarum forum is the one exception: its tab is handled
+ * by [org.sparkorg.sparkorg.AccountFragment] through ForumRepository so the
+ * forum token never enters the main-site session store.
  *
  * Implementations must be safe to call from a background thread: all methods
  * perform blocking network I/O and must not touch the UI.
@@ -221,7 +223,10 @@ internal sealed class SignInResult {
         LOGIN_LOCKED,
 
         /** Network error, timeout or malformed response. */
-        UNREACHABLE
+        UNREACHABLE,
+
+        /** The encrypted local store could not persist the new session. */
+        STORAGE_UNAVAILABLE
     }
 
     /** Credentials rejected; see [kind] for the reason. */

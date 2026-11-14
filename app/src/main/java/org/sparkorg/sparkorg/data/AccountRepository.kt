@@ -26,7 +26,10 @@ internal object AccountRepository {
         HOME,
 
         /** The Komari status service account. */
-        STATUS
+        STATUS,
+
+        /** The separate Flarum forum account. */
+        FORUM
     }
 
     /**
@@ -51,6 +54,10 @@ internal object AccountRepository {
      * accounts can be added at runtime. Every entry gets its own tab. The home
      * endpoint follows the configured home address, so the same custom address
      * used by the home button also drives site sign-in.
+     *
+     * The forum entry is special: [AccountFragment] signs it in through
+     * ForumRepository so the Flarum token stays in its own encrypted store
+     * instead of the main-site session.
      */
     fun getAccounts(context: Context): List<Account> = listOf(
         Account(
@@ -64,6 +71,15 @@ internal object AccountRepository {
             displayName = "Status",
             kind = Kind.STATUS,
             endpoint = InstanceConfigRepository.effectiveStatus(context)
+        ),
+        // The forum is a separate Flarum instance with its own token. It gets
+        // its own tab so all sign-ins live in one place, but its token is
+        // stored by ForumSessionStore, never in the main-site session.
+        Account(
+            id = "forum",
+            displayName = "Forum",
+            kind = Kind.FORUM,
+            endpoint = InstanceConfigRepository.effectiveForum(context)
         )
     )
 

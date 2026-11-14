@@ -1,5 +1,6 @@
 package org.sparkorg.sparkorg.ui.forum
 
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,6 +11,7 @@ import android.widget.Toast
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import org.sparkorg.sparkorg.AccountActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ForumDiscussion
 import org.sparkorg.sparkorg.data.ForumRepository
@@ -43,6 +45,9 @@ class ForumDiscussionFragment : Fragment() {
     private var signedIn = false
     private var accountStateInitialized = false
 
+    /** True while the user is on the Account screen signing in to the forum. */
+    private var awaitingLogin = false
+
     private val discussionId: String
         get() = requireArguments().getString(ARG_DISCUSSION_ID).orEmpty()
 
@@ -72,18 +77,6 @@ class ForumDiscussionFragment : Fragment() {
         binding.buttonForumDiscussionRetry.setOnClickListener { reload() }
 
         childFragmentManager.setFragmentResultListener(
-            ForumLoginDialogFragment.REQUEST_KEY,
-            viewLifecycleOwner
-        ) { _, result ->
-            if (!result.getBoolean(ForumLoginDialogFragment.RESULT_SUCCESS)) {
-                pendingReply = false
-                return@setFragmentResultListener
-            }
-            signedIn = ForumRepository.isSignedIn(requireContext().applicationContext)
-            reload()
-        }
-
-        childFragmentManager.setFragmentResultListener(
             ForumComposeDialogFragment.REQUEST_KEY,
             viewLifecycleOwner
         ) { _, result ->
@@ -110,6 +103,12 @@ class ForumDiscussionFragment : Fragment() {
         renderAccountState()
         if (accountStateInitialized && before != signedIn) {
             reload()
+        }
+        if (awaitingLogin) {
+            awaitingLogin = false
+            // Signed in: reload() above reopens the composer through
+            // pendingReply. Cancelled: drop the queued reply intent.
+            if (!signedIn) pendingReply = false
         }
         accountStateInitialized = true
     }
@@ -224,12 +223,12 @@ class ForumDiscussionFragment : Fragment() {
     }
 
     private fun showLogin() {
-        if (childFragmentManager.findFragmentByTag(ForumLoginDialogFragment.TAG) == null) {
-            ForumLoginDialogFragment().show(
-                childFragmentManager,
-                ForumLoginDialogFragment.TAG
-            )
-        }
+        awaitingLogin = true
+        startActivity(
+            Intent(requireContext(), AccountActivity::class.java).apply {
+                putExtra(AccountActivity.EXTRA_ACCOUNT_ID, FORUM_ACCOUNT_ID)
+            }
+        )
     }
 
     private fun showLoading() {
@@ -269,5 +268,8 @@ class ForumDiscussionFragment : Fragment() {
 
     companion object {
         const val ARG_DISCUSSION_ID = "discussionId"
+
+        /** Account id used by the Account screen's Forum tab. */
+        private const val FORUM_ACCOUNT_ID = "forum"
     }
 }

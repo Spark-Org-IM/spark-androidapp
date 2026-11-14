@@ -101,17 +101,7 @@
     <string name="forum_more_failed">加载更多失败。</string>
     <string name="forum_detail_locked">该讨论已锁定。</string>
     <string name="forum_detail_no_reply_permission">你没有回复该讨论的权限。</string>
-    <string name="forum_login_title">登录论坛</string>
-    <string name="forum_login_desc">使用论坛用户名或邮箱与密码登录。密码只会发送到论坛服务器，本应用不会保存。</string>
-    <string name="forum_login_id_hint">用户名或邮箱</string>
-    <string name="forum_login_password_hint">密码</string>
-    <string name="forum_login_submit">登录</string>
-    <string name="forum_login_missing">请输入用户名/邮箱和密码。</string>
-    <string name="forum_login_failed">登录失败，请检查账号密码。</string>
-    <string name="forum_login_unreachable">无法连接论坛，请检查网络。</string>
     <string name="forum_login_storage_failed">登录成功，但本机无法安全保存论坛令牌。请检查系统安全设置后重试。</string>
-    <string name="forum_sign_in_required">请先登录论坛。</string>
-    <string name="forum_session_expired">论坛登录已失效，请重新登录。</string>
     <string name="forum_compose_discussion_title">发新帖</string>
     <string name="forum_compose_reply_title">回复</string>
     <string name="forum_compose_reply_to">回复“%1$s”</string>
@@ -224,6 +214,7 @@
     <string name="account_name_unknown">未登录</string>
     <string name="account_kind_home">主页</string>
     <string name="account_kind_status">服务器状态</string>
+    <string name="account_kind_forum">论坛</string>
     <string name="account_sign_in">登录</string>
     <string name="account_sign_out">退出登录</string>
     <string name="account_sign_in_hint">凭据将发送至账户服务器。</string>

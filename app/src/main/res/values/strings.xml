@@ -102,17 +102,7 @@
     <string name="forum_more_failed">Could not load more.</string>
     <string name="forum_detail_locked">This discussion is locked.</string>
     <string name="forum_detail_no_reply_permission">You do not have permission to reply.</string>
-    <string name="forum_login_title">Sign in to the forum</string>
-    <string name="forum_login_desc">Use your forum username or e-mail and password. The password is sent only to the forum and is never stored by this app.</string>
-    <string name="forum_login_id_hint">Username or e-mail</string>
-    <string name="forum_login_password_hint">Password</string>
-    <string name="forum_login_submit">Sign in</string>
-    <string name="forum_login_missing">Enter your username/e-mail and password.</string>
-    <string name="forum_login_failed">Sign-in failed. Check your credentials.</string>
-    <string name="forum_login_unreachable">Could not reach the forum. Check your network.</string>
     <string name="forum_login_storage_failed">Signed in, but this device cannot store the forum token securely. Check the system security settings and try again.</string>
-    <string name="forum_sign_in_required">Sign in to the forum first.</string>
-    <string name="forum_session_expired">Your forum sign-in has expired. Sign in again.</string>
     <string name="forum_compose_discussion_title">New discussion</string>
     <string name="forum_compose_reply_title">Reply</string>
     <string name="forum_compose_reply_to">Reply to “%1$s”</string>
@@ -226,6 +216,7 @@
     <string name="account_name_unknown">Not signed in</string>
     <string name="account_kind_home">Home</string>
     <string name="account_kind_status">Status</string>
+    <string name="account_kind_forum">Forum</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_in_hint">Credentials are sent to the account server.</string>
