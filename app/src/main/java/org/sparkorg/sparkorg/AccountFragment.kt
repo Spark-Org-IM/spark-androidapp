@@ -352,7 +352,7 @@ class AccountFragment : Fragment() {
 
     /** Reacts to one poll result. */
     private fun handlePollResult(account: Account, result: WebLoginPollResult) {
-        AppLog.d(TAG, "Web sign-in poll -> ${result::class.java.simpleName}")
+        AppLog.d(TAG, "Web sign-in poll completed")
         when (result) {
             is WebLoginPollResult.Pending -> schedulePoll(result.intervalMs)
             is WebLoginPollResult.SlowDown -> schedulePoll(result.intervalMs)
@@ -452,7 +452,7 @@ class AccountFragment : Fragment() {
             } else {
                 AccountRepository.signIn(context, account.id, username, password)
             }
-            AppLog.d(TAG, "Sign-in for account=${account.id} -> ${result::class.java.simpleName}")
+            AppLog.d(TAG, "Sign-in for account=${account.id} completed")
             postToView {
                 setBusy(false)
                 // The password is consumed either way: never keep it in memory.
@@ -539,7 +539,7 @@ class AccountFragment : Fragment() {
         val context = requireContext().applicationContext
         io.execute {
             val result = AccountRepository.signInTwoFactor(context, account.id, pending, code)
-            AppLog.d(TAG, "2FA for account=${account.id} -> ${result::class.java.simpleName}")
+            AppLog.d(TAG, "2FA for account=${account.id} completed")
             postToView {
                 setBusy(false)
                 clearTwoFactorCode()
