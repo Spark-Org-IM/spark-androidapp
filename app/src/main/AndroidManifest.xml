@@ -41,6 +41,10 @@
             android:name="org.sparkorg.sparkorg.ui.admin.AdminEditActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+        <!-- Home-page pinned news picker (news.edit only). -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.admin.AdminHomeNewsActivity"
+            android:exported="false" />
 
         <!-- Digital Asset Links declaration for the Autofill service (Bitwarden).
              Tells the system which website this app is associated with, so that

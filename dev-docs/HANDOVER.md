@@ -1,8 +1,8 @@
 # Spark ORG Android — 开发交接（HANDOVER）
 
-> 更新时间：2026-11-08  
+> 更新时间：2026-11-14  
 > 分支：`dev-261106`  
-> 最新提交：`85496b6`（实例地址页面）；管理功能改动尚在工作区（未提交）  
+> 最新提交：本轮新闻体系（本文件同批提交）；上一提交 `2fabb75`（Material 矢量图标）  
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -21,17 +21,26 @@
 - 实例地址：同步源 / 主业务 / 状态服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
 - 设置页地址板块改为单行入口，进入新的实例地址页。
 - 内容管理（MVP）：侧栏「管理」入口、`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
+- 新闻体系（Phase 0-4）：
+  - 新闻列表改为 `picks` 置顶 → 最新 → 折叠归档三段；置顶不受 `active` 影响；
+  - 首页「最新动态」改为读取 `/api/v2/home-news.json` 的 `picks`，为空时隐藏整块；
+  - 详情支持 `date.end`、`place.geo` 地图、图片 `alt`/点击原图、原站链接、归档标签；
+  - 管理端新增首页新闻 picker（增 / 删 / 上下移动，409 冲突刷新后重试）；
+  - 语言解析统一走 `SiteConfigRepository`（`site.json.languages` + 内存/磁盘缓存 + 失败退避）。
 
 ### 尚未完成
 
 - 用户管理 Tab（API 传输层已预留 `AdminApi.listUsers/createUser/...`，UI 未接）。
-- 管理功能改动尚未在本环境编译（无 JDK/Android SDK），需在 CodeOnTheGo 验证。
+- 本环境无 JDK/Android SDK，新闻体系与管理改动尚未编译，需在 CodeOnTheGo 验证。
+- 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404；按决定暂不改默认值，等新网站 1.0.0 成为主站后统一切换。
+- 新闻体系 Phase 5 打磨（本地“新新闻”标记、服务端搜索兜底、最后更新时间）本轮不做。
 - Web 侧个人令牌 label 仍写死 `Spark ORG Android`；App 通过 `/api/v2/me/tokens` 二次铸造实现自定义名称（见 7.3）。
 
 ### 构建
 
 - 本开发环境没有 JDK/Android SDK，**不能编译**。
-- 用户使用 CodeOnTheGo 构建；此前 `b2513b5` 已构建成功，只有一条 `extractCookie` 警告（已在 `85496b6` 修掉）。
+- 用户使用 CodeOnTheGo 构建；`b2513b5` 曾构建成功，只有一条 `extractCookie` 警告（已在 `85496b6` 修掉）。
+- **本轮新闻体系 + 管理改动尚未在目标机构建**，请先执行 `assembleDebug`，把编译错误反馈回来再修。
 - 构建命令：`./gradlew :app:assembleDebug`（或 CodeOnTheGo 的 `assembleDebug`）。
 
 ---
@@ -56,9 +65,10 @@
 | 文件 | 作用 |
 | --- | --- |
 | `data/SiteApi.kt` | v2 基础地址、语言、分页集合、JSON GET |
-| `data/NewsRepository.kt` | 新闻列表/详情、缓存、图片对象解析 |
+| `data/SiteConfigRepository.kt` | `site.json` 语言解析、内存/磁盘缓存、失败退避 |
+| `data/NewsRepository.kt` | 新闻列表/详情、首页 picks、三段 feed 排序、缓存、图片对象解析 |
 | `data/ContactRepository.kt` | 联系人列表/详情、缓存 |
-| `data/ContentCache.kt` | 内容磁盘缓存 + `clearAll()` |
+| `data/ContentCache.kt` | 内容磁盘缓存 + 显式 TTL + `clearAll()` |
 | `data/SearchRepository.kt` | 本地全文索引（来源已是 v2） |
 
 ### 账户 / 令牌
@@ -100,12 +110,26 @@
 | 文件 | 作用 |
 | --- | --- |
 | `data/AdminApi.kt` | v2 管理传输：站点语言、列表、history raw、公开详情合并 fallback、保存/删除、用户管理预留接口 |
-| `ui/admin/AdminActivity.kt` | 管理列表、权限 Tab、新增/删除、401/403 处理 |
+| `ui/admin/AdminActivity.kt` | 管理列表、权限 Tab、新增/删除、401/403 处理；新闻 Tab 的溢出菜单进入首页 picker |
 | `ui/admin/AdminEntryAdapter.kt` | 管理列表行 |
 | `ui/admin/AdminEditActivity.kt` | 动态多语言编辑表单（raw payload 为唯一数据源） |
+| `ui/admin/AdminHomeNewsActivity.kt` | 首页置顶 picker：增/删/上下移动、409 冲突刷新 |
+| `ui/admin/AdminHomeNewsAdapter.kt` | 置顶行（序号、标题、上移/下移/移除） |
 | `res/layout/activity_admin.xml` | 管理列表布局 |
 | `res/layout/activity_admin_edit.xml` | 编辑页布局 |
 | `res/layout/item_admin_entry.xml` | 管理列表行布局 |
+| `res/layout/activity_admin_home_news.xml` | 首页 picker 布局 |
+| `res/layout/item_admin_home_news.xml` | 首页 picker 行布局 |
+| `res/menu/menu_admin.xml` | 管理页溢出菜单（首页新闻，仅新闻 Tab 可见） |
+
+### 新闻 UI
+
+| 文件 | 作用 |
+| --- | --- |
+| `ui/news/NewsFragment.kt` | feed 加载、缓存优先、失败重试 |
+| `ui/news/NewsAdapter.kt` | 置顶 / 最新 / 折叠归档三段渲染 |
+| `ui/home/HomeFragment.kt` | 首页 picks；为空隐藏标题与列表 |
+| `ui/detail/NewsDetailFragment.kt` | 日期范围、geo、图片 alt/原图、原站链接、归档标签 |
 
 ---
 
@@ -125,6 +149,13 @@
 ```
 
 App 当前 UI 语言只有 en / zh，但 **管理编辑器必须按 `languages` 动态支持所有语言，绝不能硬编码 zh-cn / en-us**。
+
+语言解析统一由 `SiteConfigRepository` 负责：
+
+- 内容请求走 `SiteApi.contentLanguage(context)`：优先 App 语言，其次站点 `defaultLanguage`，再其次 `languages.first()`；
+- 管理端 `AdminApi.loadSite()` 强制刷新，失败时回退缓存；
+- `site.json` 在磁盘缓存 24 小时；失败后 10 分钟内不再重试，避免默认主站 404 时每次请求都等超时；
+- 缓存目录仍按 App 语言分目录（`ContentCache`），不影响切换后的一致性。
 
 ### 3.2 集合与详情
 
@@ -148,7 +179,22 @@ GET /api/v2/{lang}/search.json?q=...&snippet=1
 
 - 旧缓存里的图片字符串仍兼容。
 
-### 3.3 基础地址
+### 3.3 首页置顶（home-news）
+
+```text
+GET  /api/v2/home-news.json
+POST /api/v2/home-news/add      {slug}
+POST /api/v2/home-news/remove   {slug}
+POST /api/v2/home-news/reorder  {picks:[slug…]}
+```
+
+- 公开读取返回 `{max,picks,items}`；持有 `news.edit` 的会话/令牌额外返回 `candidates` 与 `query`；
+- 最多 `max=5`；add 重复或已满返回 409；reorder 提交的集合必须是当前 picks 的排列，否则 409；
+- **`picks` 是置顶的唯一依据，不再受新闻 `active` 影响**；
+- `picks` 为空时首页隐藏新闻块，**不回退全部新闻**；新闻页仍显示其余新闻；
+- 排序：置顶按 picks 顺序；其余 `date.start` 倒序；无效日期排后；同时间按 `priority` 升序、再按 `slug`。
+
+### 3.4 基础地址
 
 `HomeUrlRepository.getHomeUrl(context)` 委托 `InstanceConfigRepository.effectiveMain()`：
 
@@ -316,6 +362,11 @@ https://spark-org-im.github.io/api/services.json
   - 「新增」按钮；
   - 删除前确认。
 - 编辑界面是独立 `AdminEditActivity`（字段多，避免列表页过于复杂）。
+- 新闻 Tab 右上角溢出菜单「首页新闻」进入 `AdminHomeNewsActivity`：
+  - 列表按服务端 picks 顺序显示序号、标题；
+  - 上移 / 下移提交完整 picks 数组；移除前确认；
+  - add 打开候选列表（仅未置顶项）；
+  - 成功后清缓存并重新加载；409 提示“已在别处变化”并刷新。
 - 全部使用 v2 管理 API，不操作 Web 仓库。
 
 ### 6.3 多语言（**硬性要求**）
@@ -541,12 +592,32 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 刷新：`MainActivity.onResume` + 抽屉打开。
 - 名字：>10 半角；有空格最多 3 行；无空格或 >3 行 → 单行截断 + 右侧渐隐。
 
+### 7.5 新闻体系
+
+- 列表：`NewsFragment` 先渲染缓存，再后台刷新；无缓存且刷新失败显示错误 + 重试按钮。
+- 三段结构：`pinned`（picks 顺序，不过滤 active）→ `latest`（其余 active，日期倒序）→ `archived`（其余 inactive，日期倒序，默认折叠）。
+- 首页：`HomeFragment` 按 picks 渲染标题 + 日期；`picks` 为空时标题和列表一起隐藏；picks 接口不可达且无缓存时，回退最新 3 条 active 新闻。
+- 详情：`date.end` 显示为范围；`place.geo` 点击打开 `geo:`（无地图应用回退 OpenStreetMap）；图片用 `alt` 作 contentDescription 并点击打开原图；`detail.url` 提供“在网站打开”；`active=false` 显示“已归档”。
+- 缓存 TTL：新闻列表 20 分钟、home-news 5 分钟、site.json 24 小时；详情按 `date.accuracy`。
+- 管理端任何保存/删除/置顶成功后调用 `ContentCache.clearAll()` 并刷新列表。
+
+### 7.6 新闻相关测试清单
+
+- 有 picks：新闻页置顶按菜单顺序，且不重复出现在最新。
+- picks 为空：首页新闻块整体隐藏；新闻页仍显示最新/归档。
+- picks 含 `active=false`：仍置顶显示。
+- 无网络 + 有缓存：列表/首页/详情正常显示，刷新失败不清空。
+- 无网络 + 无缓存：新闻页显示错误 + 重试。
+- 切换 App 语言：请求 `contentLanguage()` 选出的语言；站点无该语言时回退默认。
+- 详情：有 `date.end`、有 `geo`、多图 `alt`、原站链接、归档标签。
+- 管理：增/删/上移/下移；第 6 条被禁用；409 冲突提示并刷新；401 结束页面；403 提示无权限。
+
 ---
 
 ## 8. 待办 / 已知限制
 
 1. 管理功能 MVP 已实现；用户管理 UI 仍未做（`AdminApi` 接口已预留）。
-2. 管理功能改动尚未在目标机构建；先构建再继续。
+2. 本轮新闻体系 + 管理改动尚未在目标机构建；先构建再继续。
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
 5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
@@ -556,6 +627,9 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 9. Device Code scopes 当前不传 = 全部权限；不要添加收窄 UI（产品决定）。
 10. 管理编辑必须用 `history.json` 的 raw payload；不要用 v2 扁平详情直接重建。
 11. 只有编辑权限（无 `history.revert`）的账号走公开详情合并时，`contact.userId` 等未暴露字段会丢；UI 已警告。
+12. 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404。按已确认决定，暂不改默认值、不做探测回退；等新网站 1.0.0 成为主站后统一切换。当前代码在不可达时优雅降级。
+13. 首页 `picks` 是置顶唯一依据，**不要再用 `active` 过滤置顶**；`picks` 为空也不回退全部新闻。
+14. 新闻 Phase 5 未做：本地“新新闻”标记、服务端 search 兜底、最后更新时间。
 
 ---
 
@@ -572,6 +646,15 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 新闻详情图片对象能显示。
 - 分页 `hasMore` 生效。
 - 自定义主页地址后，新闻/联系人跟随新地址。
+
+### 新闻体系
+
+- 新闻页三段：置顶（picks 顺序）→ 最新（日期倒序）→ 归档（默认折叠，日期倒序）。
+- 首页 picks：顺序正确；为空时标题与列表都不显示。
+- picks 含 inactive 新闻仍置顶。
+- 详情：日期范围、geo 地图、图片 alt/点击原图、原站链接、归档标签。
+- 断网 + 缓存：列表/首页/详情可读；断网 + 无缓存：新闻页错误 + 重试。
+- 管理端置顶 picker：增/删/上移/下移；第 6 条禁用；409 后刷新；401/403 提示正确。
 
 ### 账户
 
@@ -595,13 +678,14 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 长名字（有空格 / 无空格）。
 - 用户/设置点击行为。
 
-### 管理（实现后）
+### 管理
 
 - 管理员侧栏按钮出现；非管理员隐藏。
 - 新闻/联系人/平台列表、新增、修改、删除。
 - 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。
 - 保存后保留 raw 里未展示字段（contact.userId、news.date.end、旧语言 key）。
 - 401/403/400/409 提示。
+- 新闻 Tab 溢出菜单仅在新闻 Tab 可见；首页新闻 picker 增删排序正常。
 
 ---
 
@@ -618,6 +702,12 @@ GET  /api/v2/{lang}/contact.json
 GET  /api/v2/{lang}/contact/{slug}.json
 GET  /api/v2/{lang}/platform.json
 GET  /api/v2/{lang}/platform/{slug}.json
+
+# 首页置顶
+GET  /api/v2/home-news.json
+POST /api/v2/home-news/add
+POST /api/v2/home-news/remove
+POST /api/v2/home-news/reorder
 
 # 账户
 POST /api/v2/auth/login
@@ -657,20 +747,20 @@ Content-Type: application/json
 
 ## 11. 下一步建议顺序
 
-1. 用户构建 `85496b6`，确认实例地址页/同步无编译或运行问题。
-2. 在 `AccountProfile` 增加 `permissions`，侧栏增加管理员「管理」行。
-3. 新建 `AdminActivity` + `AdminApi`（Bearer/Cookie 兼容）。
-4. 实现多语言内容列表 + 编辑表单（按 `site.json` languages 动态生成）。
-5. 用 `history.json` raw payload 编辑，`{slug,data}` 保存，删除确认。
-6. 内容缓存清理 + 列表刷新。
-7. 视确认结果加入用户管理 Tab。
-8. 补字符串、文档、构建自测。
+1. 在 CodeOnTheGo 构建本轮提交（新闻体系 + 管理），先修编译错误。
+2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情/管理 picker。
+3. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
+4. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
+5. 用户管理 Tab 单独排期（接口已就绪）。
+6. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
 
 ---
 
 ## 12. 重要原则
 
 - **管理编辑器是多语言，不是双语**：语言列表来自 `/api/v2/site.json`，字段 map 动态生成，保存时保留旧/未知语言 key。
+- **首页置顶只看 `picks`**：不要再用新闻自身的 `active` 决定置顶；`picks` 为空时首页隐藏新闻块，不回退全部新闻。
+- **新闻与论坛是两套体系**：新闻只使用站点 v2 API，不抓取论坛、不交叉发布；论坛不可达不影响新闻。
 - **不直接改 Web 仓库**：需要 Web 改动时写进反馈。
 - **不把令牌/密码/Cookie/邮箱写入日志或文档**。
 - **不自动退出用户**：只有地址自动同步的凭据测试允许自动退出；手动保存永远不退出。

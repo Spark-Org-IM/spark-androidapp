@@ -106,23 +106,10 @@ internal object AdminApi {
 
     /** Loads the site language configuration. Returns null on failure. */
     fun loadSite(context: Context): AdminSiteConfig? {
-        val json = SiteApi.getJson(
-            SiteApi.buildUrl(context, "/api/v2/site.json")
-        ) ?: return null
-        val array = json.optJSONArray("languages") ?: return null
-        val languages = ArrayList<String>(array.length())
-        for (i in 0 until array.length()) {
-            val code = array.optString(i)
-            if (code.isNotBlank()) languages.add(code)
-        }
-        if (languages.isEmpty()) return null
-        val declaredDefault = json.optString("defaultLanguage")
-        val default = if (languages.contains(declaredDefault)) {
-            declaredDefault
-        } else {
-            languages.first()
-        }
-        return AdminSiteConfig(languages, default)
+        // Shared with the content layer so admin and news agree on languages.
+        // Forced so a language added on the server shows up without a restart;
+        // a failed refresh falls back to the cached copy.
+        return SiteConfigRepository.load(context, force = true)
     }
 
     /**
@@ -378,6 +365,51 @@ internal object AdminApi {
             op = if (response.status in 200..299) response.body?.optString("op") else null
         )
     }
+
+    /* ── home-page picks ─────────────────────────────────────────────── */
+
+    /**
+     * Loads `/api/v2/home-news.json` with the stored credential.
+     *
+     * A signed-in editor gets `candidates` in addition to the public picks, so
+     * the picker can offer the remaining entries. [query] filters candidates on
+     * the server (ignored for anonymous callers).
+     */
+    fun loadHomeNews(context: Context, query: String? = null): AdminResponse {
+        val credential = credential(context)
+            ?: return AdminResponse(HttpURLConnection.HTTP_UNAUTHORIZED, null)
+        val suffix = if (query.isNullOrBlank()) "" else "?q=${encode(query)}"
+        val response = get(baseUrl(context), "/api/v2/home-news.json$suffix", credential)
+        return AdminResponse(response.status, response.body)
+    }
+
+    /** Adds [slug] to the home picks. 409 when already present or full. */
+    fun addHomeNews(context: Context, slug: String): AdminResponse =
+        postAuth(
+            "/api/v2/home-news/add",
+            JSONObject().put("slug", slug),
+            context
+        )
+
+    /** Removes [slug] from the home picks; idempotent (`changed: false`). */
+    fun removeHomeNews(context: Context, slug: String): AdminResponse =
+        postAuth(
+            "/api/v2/home-news/remove",
+            JSONObject().put("slug", slug),
+            context
+        )
+
+    /**
+     * Submits the complete pick order. The server rejects (409) an array that
+     * is not a permutation of the current picks, so the caller must refresh
+     * and retry when that happens.
+     */
+    fun reorderHomeNews(context: Context, picks: List<String>): AdminResponse =
+        postAuth(
+            "/api/v2/home-news/reorder",
+            JSONObject().put("picks", JSONArray(picks)),
+            context
+        )
 
     /* ── reserved: user management (not wired to the UI yet) ──────────── */
 

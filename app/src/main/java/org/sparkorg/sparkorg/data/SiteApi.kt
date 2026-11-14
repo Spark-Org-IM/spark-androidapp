@@ -43,6 +43,14 @@ internal object SiteApi {
         }
     }
 
+    /**
+     * Language segment used for content requests, validated against the site's
+     * own language list (see [SiteConfigRepository]). Never hardcodes the pair
+     * as the only possibility.
+     */
+    fun contentLanguage(context: Context): String =
+        SiteConfigRepository.contentLanguage(context)
+
     private fun isSystemChinese(): Boolean {
         val locale = java.util.Locale.getDefault()
         return locale.language.equals("zh", ignoreCase = true)

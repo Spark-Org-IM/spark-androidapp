@@ -88,6 +88,13 @@
     <string name="news_detail_accuracy_month">%1$s（月份）</string>
     <string name="news_detail_accuracy_year">%1$s（年份）</string>
     <string name="news_detail_image">图片 %1$d</string>
+    <string name="news_detail_archived">已归档</string>
+    <string name="news_detail_date_range">%1$s – %2$s</string>
+    <string name="news_open_on_site">在网站打开</string>
+    <string name="news_pinned_badge">置顶</string>
+    <string name="news_section_pinned">置顶</string>
+    <string name="news_section_latest">最新</string>
+    <string name="news_load_failed">无法加载新闻。请检查网络后重试。</string>
 
     <string name="contact_section_tel">电话</string>
     <string name="contact_section_email">邮箱</string>
@@ -334,5 +341,25 @@
     <string name="admin_error_network">无法连接服务器，请检查网络。</string>
     <string name="admin_error_forbidden">你没有执行此操作的权限。</string>
     <string name="admin_error_not_found">条目已不存在。</string>
+
+    <!-- 首页新闻置顶管理 -->
+    <string name="admin_home_news">首页新闻</string>
+    <string name="admin_home_news_title">首页新闻</string>
+    <string name="admin_home_news_count">已置顶 %1$d / %2$d</string>
+    <string name="admin_home_news_empty">首页还没有置顶新闻。</string>
+    <string name="admin_home_news_add">添加</string>
+    <string name="admin_home_news_add_title">置顶新闻</string>
+    <string name="admin_home_news_used">已置顶</string>
+    <string name="admin_home_news_full">首页置顶已达上限。</string>
+    <string name="admin_home_news_remove">移除</string>
+    <string name="admin_home_news_move_up">上移</string>
+    <string name="admin_home_news_move_down">下移</string>
+    <string name="admin_home_news_added">已置顶。</string>
+    <string name="admin_home_news_removed">已移除。</string>
+    <string name="admin_home_news_reordered">顺序已保存。</string>
+    <string name="admin_home_news_conflict">列表已在别处变化并已刷新，请重试。</string>
+    <string name="admin_home_news_load_failed">无法加载首页新闻。</string>
+    <string name="admin_home_news_search_hint">筛选新闻</string>
+    <string name="admin_home_news_no_candidates">所有新闻都已置顶，或暂无可选新闻。</string>
 
 </resources>

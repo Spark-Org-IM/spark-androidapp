@@ -85,7 +85,7 @@ object ContactRepository {
 
     /** Performs the list request and caches a successful payload. */
     private fun fetchContacts(context: Context): JSONObject? {
-        val lang = SiteApi.apiLanguage(context)
+        val lang = SiteApi.contentLanguage(context)
         val json = SiteApi.getCollection(context, String.format(PATH_CONTACT, lang))
             ?: return null
         ContentCache.put(context, ContentCache.KEY_CONTACT_LIST, json)
@@ -116,7 +116,7 @@ object ContactRepository {
      * Returns null when the request fails.
      */
     fun loadContactDetail(context: Context, slug: String): ContactDetail? {
-        val lang = SiteApi.apiLanguage(context)
+        val lang = SiteApi.contentLanguage(context)
         val url = SiteApi.buildUrl(context, String.format(PATH_CONTACT_ITEM, lang, slug))
         val json = SiteApi.getJson(url) ?: return null
         ContentCache.put(context, ContentCache.KEY_CONTACT_ITEM + slug, json)

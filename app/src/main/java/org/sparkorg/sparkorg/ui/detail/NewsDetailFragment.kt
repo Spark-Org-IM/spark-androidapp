@@ -1,5 +1,8 @@
 package org.sparkorg.sparkorg.ui.detail
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.Html
@@ -18,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.sparkorg.sparkorg.R
+import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.data.NewsRepository
 import org.sparkorg.sparkorg.data.SiteApi
@@ -94,6 +98,8 @@ class NewsDetailFragment : Fragment() {
         binding.groupNewsDetailError.visibility = View.GONE
 
         binding.textNewsDetailTitle.text = detail.title
+        binding.textNewsDetailArchived.visibility =
+            if (detail.active) View.GONE else View.VISIBLE
 
         // Date line: hidden entirely when the payload carries no usable date.
         val date = detail.date
@@ -105,17 +111,47 @@ class NewsDetailFragment : Fragment() {
                 getString(R.string.news_detail_date, formatDate(date))
         }
 
-        // Place line: hidden unless the payload provides a description.
+        // Place line: hidden unless the payload provides a description or geo.
         val place = detail.place
-        if (place == null || place.desc.isBlank()) {
+        val placeText = place?.desc.orEmpty()
+        val geo = place?.geo.orEmpty()
+        if (place == null || (placeText.isBlank() && geo.isBlank())) {
             binding.textNewsDetailPlace.visibility = View.GONE
+            binding.textNewsDetailPlace.setOnClickListener(null)
         } else {
             binding.textNewsDetailPlace.visibility = View.VISIBLE
-            binding.textNewsDetailPlace.text = getString(R.string.news_detail_place, place.desc)
+            binding.textNewsDetailPlace.text = if (placeText.isBlank()) {
+                geo
+            } else {
+                getString(R.string.news_detail_place, placeText)
+            }
+            // A geo string ("lat,long") turns the whole line into a map link.
+            val hasGeo = geo.isNotBlank()
+            binding.textNewsDetailPlace.isClickable = hasGeo
+            binding.textNewsDetailPlace.setOnClickListener(
+                if (hasGeo) View.OnClickListener { openGeo(geo, placeText) } else null
+            )
         }
 
         renderDesc(detail.desc)
         renderImages(detail.images)
+        bindOpenOnSite(detail.url)
+    }
+
+    /**
+     * Shows "open on the website" when the payload carries a deep link.
+     * The API sends a site-relative path, so it is resolved against the
+     * configured home URL before being handed to a browser.
+     */
+    private fun bindOpenOnSite(rawUrl: String) {
+        if (rawUrl.isBlank()) {
+            binding.textNewsDetailOpenSite.visibility = View.GONE
+            binding.textNewsDetailOpenSite.setOnClickListener(null)
+            return
+        }
+        val absolute = SiteApi.toAbsoluteUrl(requireContext().applicationContext, rawUrl)
+        binding.textNewsDetailOpenSite.visibility = View.VISIBLE
+        binding.textNewsDetailOpenSite.setOnClickListener { openExternal(absolute) }
     }
 
     /** Renders the rich-text description, making links inside it tappable. */
@@ -156,10 +192,12 @@ class NewsDetailFragment : Fragment() {
     }
 
     /**
-     * Adds one ImageView per image URL, keeping the intrinsic aspect ratio.
+     * Adds one ImageView per image, keeping the intrinsic aspect ratio.
      * The container stays hidden when the payload lists no images.
+     * Each image carries its alt text as the content description and opens
+     * the full-size URL on tap.
      */
-    private fun renderImages(images: List<String>) {
+    private fun renderImages(images: List<NewsRepository.NewsImage>) {
         val container: LinearLayout = binding.layoutNewsDetailImages
         clearImages(container)
 
@@ -170,7 +208,7 @@ class NewsDetailFragment : Fragment() {
 
         container.visibility = View.VISIBLE
         val spacing = resources.getDimensionPixelSize(R.dimen.news_detail_image_spacing)
-        images.forEachIndexed { index, url ->
+        images.forEachIndexed { index, image ->
             val imageView = ImageView(requireContext()).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -178,10 +216,15 @@ class NewsDetailFragment : Fragment() {
                 ).apply { if (index > 0) topMargin = spacing }
                 adjustViewBounds = true
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = getString(R.string.news_detail_image, index + 1)
+                contentDescription = image.alt.ifBlank {
+                    getString(R.string.news_detail_image, index + 1)
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openExternal(image.url) }
             }
             container.addView(imageView)
-            ImageLoader.load(imageView, url)
+            ImageLoader.load(imageView, image.url)
         }
     }
 
@@ -196,13 +239,49 @@ class NewsDetailFragment : Fragment() {
 
     /** Builds the display date, appending a hint about how precise it is. */
     private fun formatDate(date: NewsRepository.NewsDate): String {
-        val start = date.start
-        return when (date.accuracy.lowercase()) {
-            "hour" -> getString(R.string.news_detail_accuracy_hour, start)
-            "day" -> getString(R.string.news_detail_accuracy_day, start)
-            "month" -> getString(R.string.news_detail_accuracy_month, start)
-            "year" -> getString(R.string.news_detail_accuracy_year, start)
-            else -> start
+        val start = formatDateValue(date.start, date.accuracy)
+        val end = date.end?.takeIf { it.isNotBlank() }
+            ?.let { formatDateValue(it, date.accuracy) }
+        return if (end != null) {
+            getString(R.string.news_detail_date_range, start, end)
+        } else {
+            start
+        }
+    }
+
+    /**
+     * Trims the timestamp to the declared accuracy and adds the matching hint,
+     * so a day-precise entry does not pretend to know the time of day.
+     */
+    private fun formatDateValue(value: String, accuracy: String): String {
+        val trimmed = value.take(NewsRepository.dateLength(accuracy))
+        return when (accuracy.lowercase()) {
+            "hour", "minute" -> getString(R.string.news_detail_accuracy_hour, trimmed)
+            "day" -> getString(R.string.news_detail_accuracy_day, trimmed)
+            "month" -> getString(R.string.news_detail_accuracy_month, trimmed)
+            "year" -> getString(R.string.news_detail_accuracy_year, trimmed)
+            else -> trimmed
+        }
+    }
+
+    /** Opens "lat,long" in a map app, with a web map as fallback. */
+    private fun openGeo(geo: String, label: String) {
+        val query = if (label.isBlank()) geo else "$geo($label)"
+        val uri = Uri.parse("geo:$geo?q=${Uri.encode(query)}")
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (e: ActivityNotFoundException) {
+            openExternal("https://www.openstreetmap.org/search?query=${Uri.encode(geo)}")
+        }
+    }
+
+    /** Hands [url] to an external app (browser, image viewer, ...). */
+    private fun openExternal(url: String) {
+        if (url.isBlank()) return
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: ActivityNotFoundException) {
+            AppLog.w(TAG, "No activity can open $url", e)
         }
     }
 

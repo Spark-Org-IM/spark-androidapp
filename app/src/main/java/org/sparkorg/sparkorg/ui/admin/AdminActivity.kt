@@ -69,6 +69,16 @@ class AdminActivity : AppCompatActivity() {
         }
     }
 
+    private val homeNewsLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            // The picks changed: the home screen and news feed must reload.
+            ContentCache.clearAll(applicationContext)
+            loadList()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -80,6 +90,15 @@ class AdminActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         binding.toolbarAdmin.setNavigationOnClickListener { finish() }
+        binding.toolbarAdmin.inflateMenu(R.menu.menu_admin)
+        binding.toolbarAdmin.setOnMenuItemClickListener { item ->
+            if (item.itemId == R.id.action_admin_home_news) {
+                openHomeNewsPicker()
+                true
+            } else {
+                false
+            }
+        }
         binding.listAdmin.layoutManager = LinearLayoutManager(this)
         binding.listAdmin.adapter = adapter
         binding.fabAdminAdd.setOnClickListener {
@@ -140,6 +159,7 @@ class AdminActivity : AppCompatActivity() {
             object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
                 override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
                     selectedKind = tab.tag as? ContentKind
+                    updateHomeNewsMenu()
                     loadList()
                 }
 
@@ -153,7 +173,21 @@ class AdminActivity : AppCompatActivity() {
             }
         )
         selectedKind = allowedKinds.first()
+        updateHomeNewsMenu()
         loadList()
+    }
+
+    /** The home-news picker only makes sense while the News tab is active. */
+    private fun updateHomeNewsMenu() {
+        binding.toolbarAdmin.menu
+            .findItem(R.id.action_admin_home_news)
+            ?.isVisible = selectedKind == ContentKind.NEWS
+    }
+
+    /** Opens the pinned-news editor (requires `news.edit`, enforced upstream). */
+    private fun openHomeNewsPicker() {
+        if (selectedKind != ContentKind.NEWS) return
+        homeNewsLauncher.launch(Intent(this, AdminHomeNewsActivity::class.java))
     }
 
     /** Loads the current tab's index rows. */

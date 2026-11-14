@@ -63,9 +63,11 @@
                     android:textAppearance="?attr/textAppearanceBodyMedium" />
             </LinearLayout>
 
-            <!-- Latest news: the three most recent headlines. Clicking one
-                 opens the news page of the website. -->
+            <!-- Latest news: the home-page picks, in pick order. Clicking one
+                 opens the news detail screen. Hidden when the site has no
+                 picks (the API does not fall back to all news). -->
             <TextView
+                android:id="@+id/text_home_news_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="24dp"

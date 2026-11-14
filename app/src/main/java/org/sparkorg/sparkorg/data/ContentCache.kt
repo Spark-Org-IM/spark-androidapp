@@ -43,6 +43,17 @@ internal object ContentCache {
     const val KEY_NEWS_ITEM = "news_item_"
     const val KEY_CONTACT_ITEM = "contact_item_"
 
+    /** Home-page pinned news; changes more often than the list itself. */
+    const val KEY_HOME_NEWS = "home_news"
+
+    /** `/api/v2/site.json` (language list + default). */
+    const val KEY_SITE_CONFIG = "site_config"
+
+    /** List endpoints carry no date, so their TTL is passed explicitly. */
+    const val TTL_NEWS_LIST_MS = 20L * 60L * 1000L
+    const val TTL_HOME_NEWS_MS = 5L * 60L * 1000L
+    const val TTL_SITE_CONFIG_MS = 24L * 60L * 60L * 1000L
+
     /**
      * Returns the cached JSON for [key] when it exists and has not expired,
      * or null when there is no cache or the entry is stale.
@@ -71,12 +82,15 @@ internal object ContentCache {
     /**
      * Stores [payload] under [key], computing the lifetime from the payload's
      * own `date` object when present.
+     *
+     * [ttlMs] overrides that derivation for payloads without a date (lists,
+     * home-news picks, site config).
      */
-    fun put(context: Context, key: String, payload: JSONObject) {
+    fun put(context: Context, key: String, payload: JSONObject, ttlMs: Long? = null) {
         try {
             val wrapper = JSONObject().apply {
                 put("payload", payload.toString())
-                put("expireAt", System.currentTimeMillis() + ttlFor(payload))
+                put("expireAt", System.currentTimeMillis() + (ttlMs ?: ttlFor(payload)))
             }
             fileFor(context, key).writeText(wrapper.toString())
             AppLog.d(TAG, "Cache stored for $key")

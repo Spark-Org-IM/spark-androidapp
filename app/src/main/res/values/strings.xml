@@ -88,6 +88,13 @@
     <string name="news_detail_accuracy_month">%1$s (month)</string>
     <string name="news_detail_accuracy_year">%1$s (year)</string>
     <string name="news_detail_image">Image %1$d</string>
+    <string name="news_detail_archived">Archived</string>
+    <string name="news_detail_date_range">%1$s – %2$s</string>
+    <string name="news_open_on_site">Open on the website</string>
+    <string name="news_pinned_badge">Pinned</string>
+    <string name="news_section_pinned">Pinned</string>
+    <string name="news_section_latest">Latest</string>
+    <string name="news_load_failed">Could not load news. Check your connection and try again.</string>
 
     <string name="contact_section_tel">Phone</string>
     <string name="contact_section_email">E-mail</string>
@@ -349,5 +356,25 @@
     <string name="admin_error_network">Cannot reach the server. Check your connection.</string>
     <string name="admin_error_forbidden">You do not have permission for this action.</string>
     <string name="admin_error_not_found">The entry no longer exists.</string>
+
+    <!-- Home-page news picker. -->
+    <string name="admin_home_news">Home page news</string>
+    <string name="admin_home_news_title">Home page news</string>
+    <string name="admin_home_news_count">%1$d of %2$d pinned</string>
+    <string name="admin_home_news_empty">No news is pinned to the home page.</string>
+    <string name="admin_home_news_add">Add</string>
+    <string name="admin_home_news_add_title">Pin a news item</string>
+    <string name="admin_home_news_used">Already pinned</string>
+    <string name="admin_home_news_full">The home page already holds the maximum number of picks.</string>
+    <string name="admin_home_news_remove">Remove</string>
+    <string name="admin_home_news_move_up">Move up</string>
+    <string name="admin_home_news_move_down">Move down</string>
+    <string name="admin_home_news_added">Pinned.</string>
+    <string name="admin_home_news_removed">Removed.</string>
+    <string name="admin_home_news_reordered">Order saved.</string>
+    <string name="admin_home_news_conflict">The list changed elsewhere and was refreshed. Try again.</string>
+    <string name="admin_home_news_load_failed">Could not load the home page picks.</string>
+    <string name="admin_home_news_search_hint">Filter news</string>
+    <string name="admin_home_news_no_candidates">Every news item is already pinned or none is available.</string>
 
 </resources>
