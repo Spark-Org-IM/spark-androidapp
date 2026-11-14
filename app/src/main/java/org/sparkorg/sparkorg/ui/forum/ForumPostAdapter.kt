@@ -21,7 +21,7 @@ import org.sparkorg.sparkorg.databinding.ItemForumPostHeaderBinding
  * Flarum mixes normal comments with system/event posts (`discussionLocked`,
  * `discussionStickied`, …); the latter are rendered as muted event lines.
  */
-class ForumPostAdapter(
+internal class ForumPostAdapter(
     private val onReply: () -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 

@@ -15,7 +15,7 @@ import org.sparkorg.sparkorg.databinding.ItemForumDiscussionBinding
  * @param onItemClick called with the tapped discussion; the fragment owns
  *   navigation so the adapter stays free of navigation dependencies.
  */
-class ForumAdapter(
+internal class ForumAdapter(
     private val onItemClick: (ForumDiscussion) -> Unit
 ) : RecyclerView.Adapter<ForumAdapter.ViewHolder>() {
 
