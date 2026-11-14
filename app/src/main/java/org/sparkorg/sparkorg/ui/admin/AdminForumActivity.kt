@@ -63,6 +63,7 @@ class AdminForumActivity : AppCompatActivity() {
         binding.toolbarAdminForum.setNavigationOnClickListener { finish() }
         binding.listAdminForum.layoutManager = LinearLayoutManager(this)
         binding.listAdminForum.adapter = adapter
+        binding.swipeAdminForum.setOnRefreshListener { reload(fromSwipe = true) }
         binding.listAdminForum.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
@@ -102,7 +103,7 @@ class AdminForumActivity : AppCompatActivity() {
     }
 
     /** Loads the first page for the current search text. */
-    private fun reload() {
+    private fun reload(fromSwipe: Boolean = false) {
         if (!signedIn) {
             showSignInState()
             return
@@ -112,8 +113,12 @@ class AdminForumActivity : AppCompatActivity() {
         nextPageUrl = null
         loading = true
         loadingMore = false
-        adapter.submit(emptyList())
-        showLoading()
+        if (fromSwipe) {
+            binding.swipeAdminForum.isRefreshing = true
+        } else {
+            adapter.submit(emptyList())
+            showLoading()
+        }
 
         val context = applicationContext
         executor.execute {
@@ -125,9 +130,19 @@ class AdminForumActivity : AppCompatActivity() {
             mainHandler.post {
                 if (isFinishing || isDestroyed || requestedGeneration != generation) return@post
                 loading = false
+                binding.swipeAdminForum.isRefreshing = false
                 binding.progressAdminForum.visibility = View.GONE
                 if (page == null) {
-                    showMessage(getString(R.string.admin_forum_load_failed), retry = true)
+                    if (fromSwipe && adapter.itemCount > 0) {
+                        binding.groupAdminForumEmpty.visibility = View.GONE
+                        Toast.makeText(
+                            this,
+                            R.string.admin_forum_load_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        showMessage(getString(R.string.admin_forum_load_failed), retry = true)
+                    }
                     return@post
                 }
                 nextPageUrl = page.nextUrl
@@ -312,6 +327,7 @@ class AdminForumActivity : AppCompatActivity() {
     }
 
     private fun showMessage(message: String, retry: Boolean) {
+        binding.swipeAdminForum.isRefreshing = false
         binding.listAdminForum.visibility = View.GONE
         binding.groupAdminForumEmpty.visibility = View.VISIBLE
         binding.textAdminForumEmpty.text = message
@@ -321,6 +337,7 @@ class AdminForumActivity : AppCompatActivity() {
     }
 
     private fun showSignInState() {
+        binding.swipeAdminForum.isRefreshing = false
         binding.groupAdminForumSearch.visibility = View.GONE
         binding.listAdminForum.visibility = View.GONE
         binding.groupAdminForumEmpty.visibility = View.VISIBLE

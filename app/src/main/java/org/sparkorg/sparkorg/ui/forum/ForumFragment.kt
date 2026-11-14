@@ -87,6 +87,7 @@ class ForumFragment : Fragment() {
 
         binding.listForum.layoutManager = LinearLayoutManager(requireContext())
         binding.listForum.adapter = adapter
+        binding.swipeForum.setOnRefreshListener { reload(fromSwipe = true) }
         binding.listForum.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
@@ -291,7 +292,7 @@ class ForumFragment : Fragment() {
         binding.editForumSearch.clearFocus()
     }
 
-    private fun reload() {
+    private fun reload(fromSwipe: Boolean = false) {
         if (_binding == null) return
         val executor = networkExecutor ?: return
         val context = requireContext().applicationContext
@@ -303,8 +304,14 @@ class ForumFragment : Fragment() {
         loading = true
         loadingMore = false
 
-        adapter.submit(emptyList())
-        showLoading()
+        if (fromSwipe) {
+            // Keep the current list visible while refreshing; the spinner is
+            // the only loading feedback.
+            binding.swipeForum.isRefreshing = true
+        } else {
+            adapter.submit(emptyList())
+            showLoading()
+        }
 
         executor.execute {
             val page = try {
@@ -315,9 +322,20 @@ class ForumFragment : Fragment() {
             mainHandler.post {
                 if (_binding == null || requestedGeneration != generation) return@post
                 loading = false
+                binding.swipeForum.isRefreshing = false
                 binding.progressForum.visibility = View.GONE
                 if (page == null) {
-                    showMessage(getString(R.string.forum_load_failed), retry = true)
+                    if (fromSwipe && adapter.itemCount > 0) {
+                        // A failed refresh must not clear the visible list.
+                        binding.groupForumMessage.visibility = View.GONE
+                        Toast.makeText(
+                            requireContext(),
+                            R.string.forum_load_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        showMessage(getString(R.string.forum_load_failed), retry = true)
+                    }
                     return@post
                 }
 

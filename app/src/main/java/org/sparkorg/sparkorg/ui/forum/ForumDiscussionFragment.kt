@@ -66,6 +66,7 @@ class ForumDiscussionFragment : Fragment() {
 
         binding.listForumDiscussion.layoutManager = LinearLayoutManager(requireContext())
         binding.listForumDiscussion.adapter = adapter
+        binding.swipeForumDiscussion.setOnRefreshListener { reload(fromSwipe = true) }
         binding.listForumDiscussion.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
@@ -117,7 +118,7 @@ class ForumDiscussionFragment : Fragment() {
         signedIn = ForumRepository.isSignedIn(requireContext().applicationContext)
     }
 
-    private fun reload() {
+    private fun reload(fromSwipe: Boolean = false) {
         if (_binding == null) return
         val executor = networkExecutor ?: return
         val context = requireContext().applicationContext
@@ -126,7 +127,11 @@ class ForumDiscussionFragment : Fragment() {
         val requestedGeneration = generation
         nextUrl = null
         loadingMore = false
-        showLoading()
+        if (fromSwipe) {
+            binding.swipeForumDiscussion.isRefreshing = true
+        } else {
+            showLoading()
+        }
 
         executor.execute {
             val meta = try {
@@ -145,8 +150,18 @@ class ForumDiscussionFragment : Fragment() {
             }
             mainHandler.post {
                 if (_binding == null || requestedGeneration != generation) return@post
+                binding.swipeForumDiscussion.isRefreshing = false
                 if (meta == null || posts == null) {
-                    showError()
+                    if (fromSwipe && adapter.itemCount > 0) {
+                        binding.groupForumDiscussionMessage.visibility = View.GONE
+                        Toast.makeText(
+                            requireContext(),
+                            R.string.forum_detail_load_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } else {
+                        showError()
+                    }
                     return@post
                 }
 

@@ -2,7 +2,7 @@
 
 > 更新时间：2026-11-14  
 > 分支：`dev-261106`  
-> 最新提交：本轮管理 Hub + 论坛管理 + 新闻管理分组（本文件同批提交）；上一提交 `5cd9a21`（新闻管理分组）<br>
+> 最新提交：本轮管理 Hub + 论坛管理 + 下拉刷新（本文件同批提交）；上一提交 `c72d290`（论坛管理）<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -715,6 +715,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
   - 切换论坛地址清除本机论坛 token；
   - 本地加密存储不可用 → `ForumException.LOCAL_FAILURE`，提示无法安全保存令牌。
 - 无离线缓存：每次进入重新请求；论坛不可达只影响论坛页，不影响新闻/联系人/状态。
+- 列表与详情都支持下拉刷新；刷新失败时保留已有内容并提示。
 - 列表的搜索词和标签在 `onSaveInstanceState` 中保留。
 
 ### 7.8 论坛测试清单
@@ -733,6 +734,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 入口：管理菜单 → 论坛 → `AdminForumActivity`。
 - 认证：只使用论坛令牌；未登录时显示登录提示，按钮跳账户页论坛 Tab，返回后自动加载。
 - 列表：`ForumRepository.discussions`，支持搜索与 `links.next` 分页；状态徽标显示置顶 / 锁定 / 已隐藏。
+- 支持下拉刷新；刷新失败保留当前列表，仅提示错误。
 - 操作按 Flarum 返回的 `canSticky` / `canLock` / `canHide` / `canDelete` 显示：
   - 置顶 / 取消置顶：`PATCH /api/discussions/{id}` + `isSticky`；
   - 锁定 / 解锁：`PATCH /api/discussions/{id}` + `isLocked`；
@@ -766,6 +768,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
 18. 论坛管理的 `PATCH /api/discussions/{id}` 字段（`isSticky` / `isLocked` / `isHidden`）仍需用管理员账号在真实论坛验证；状态页管理仍仅计划。见 `dev-docs/admin-hub-plan.md`。
 19. 管理菜单当前仍按主页内容权限显示；论坛 / 状态管理正式落地后需改为按服务独立权限。
+20. Flarum 的 Pusher / WebSocket push 未接入；当前用下拉刷新手动获取最新内容。接入 push 需要 Pusher 客户端、频道鉴权和后台/前台生命周期处理，单独立项。
 
 ---
 
@@ -822,6 +825,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 论坛入口进入论坛管理；未登录论坛时显示登录提示，登录返回后自动加载。
 - 状态页显示「计划中」；点击只弹说明，不发请求。
 - 论坛管理：非管理员无「管理」按钮或 403；管理员可置顶 / 锁定 / 隐藏 / 删除（删除需确认）。
+- 论坛列表、讨论详情、论坛管理列表支持下拉刷新；刷新失败不清空已有内容。
 - 新闻/联系人/平台列表、新增、修改、删除。
 - 新闻列表分组：已置顶（picks 顺序）→ 启用 → 禁用；置顶项不重复；空组不显示。
 - 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。

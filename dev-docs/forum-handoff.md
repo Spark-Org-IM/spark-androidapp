@@ -237,7 +237,8 @@ Authorization: Token <flarum-token>
   - 若之前是点「回复」触发的登录，详情重新加载后自动打开回复框；
 - 锁定主题或无回复权限：在打开编辑器前用 `canReply` / `isLocked` 提示；
 - 退出登录：确认后只清本机论坛 token，不影响主站账号；
-- 列表/详情无离线缓存，每次进入重新请求；论坛不可达只影响论坛页。
+- 列表/详情无离线缓存，每次进入重新请求；论坛不可达只影响论坛页；
+- 列表与详情支持下拉刷新；刷新失败保留已显示内容。
 
 ---
 
@@ -297,6 +298,7 @@ Authorization: Token <flarum-token>
 - 不做编辑、删除、点赞、通知、私信、举报、管理操作；
 - 无 Markdown 预览；正文按 Markdown 提交，展示用服务端 `contentHtml`；
 - 无离线缓存；论坛断网时页面显示错误 + 重试；
+- Flarum 的 Pusher / WebSocket push 未接入；当前使用下拉刷新手动更新；接入需要 Pusher 客户端与频道鉴权；
 - 次标签上限（`maxSecondaryTags`）未在客户端强制，超限由服务端报错；
 - 主标签按 `position != null` 判定（Flarum 约定）；若论坛以后调整标签结构，需要复查；
 - 登录后可发帖依赖论坛权限；无权限时服务端 403，App 展示服务端 detail；
