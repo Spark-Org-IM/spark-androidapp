@@ -87,8 +87,11 @@ android {
             if (hasValidSigningProps) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // This is an open-source project: readable release stack traces are
+            // worth more than the small size win from R8. Keep names and line
+            // numbers so crash reports can be fixed without a mapping file.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 

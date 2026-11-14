@@ -1,3 +1,7 @@
+# NOTE: release builds currently disable R8 minification (open-source app:
+# readable crash traces matter more than the small size win). These rules stay
+# here for the day minification is re-enabled.
+
 # Add project specific ProGuard rules here.
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.

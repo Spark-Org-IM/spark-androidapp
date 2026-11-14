@@ -52,6 +52,7 @@
 - 用户使用 CodeOnTheGo 构建；`b2513b5` 曾构建成功，只有一条 `extractCookie` 警告（已在 `85496b6` 修掉）。
 - **本轮新闻体系 + 管理 + 论坛改动尚未在目标机构建**，请先执行 `assembleDebug`，把编译错误反馈回来再修。
 - 构建命令：`./gradlew :app:assembleDebug`（或 CodeOnTheGo 的 `assembleDebug`）。
+- release 构建已关闭 R8 混淆与资源压缩（开源项目，保留类名/行号，崩溃堆栈可直接读）；`proguard-rules.pro` 保留备用。
 
 ---
 
