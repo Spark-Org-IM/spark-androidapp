@@ -368,6 +368,9 @@
     <string name="admin_kind_platform">Open platform</string>
     <string name="admin_add">New</string>
     <string name="admin_empty">Nothing here yet.</string>
+    <string name="admin_group_pinned">Pinned (%1$d)</string>
+    <string name="admin_group_enabled">Enabled (%1$d)</string>
+    <string name="admin_group_disabled">Disabled (%1$d)</string>
     <string name="admin_load_failed">Could not load the content list.</string>
     <string name="admin_priority">Priority %1$d</string>
     <string name="admin_meta_with_status">Priority %1$d · %2$s</string>

@@ -383,6 +383,18 @@ internal object AdminApi {
         return AdminResponse(response.status, response.body)
     }
 
+    /**
+     * Slugs in home-pick order, or an empty list when the picks cannot be
+     * loaded. Used to group the news management list into pinned / enabled /
+     * disabled; a failure must not break the list itself.
+     */
+    fun loadHomePicks(context: Context): List<String> {
+        val response = loadHomeNews(context)
+        if (!response.isSuccess) return emptyList()
+        val body = response.body ?: return emptyList()
+        return NewsRepository.parseHomeNews(body).picks
+    }
+
     /** Adds [slug] to the home picks. 409 when already present or full. */
     fun addHomeNews(context: Context, slug: String): AdminResponse =
         postAuth(

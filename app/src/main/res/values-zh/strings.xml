@@ -352,6 +352,9 @@
     <string name="admin_kind_platform">开放平台</string>
     <string name="admin_add">新增</string>
     <string name="admin_empty">暂无内容。</string>
+    <string name="admin_group_pinned">已置顶（%1$d）</string>
+    <string name="admin_group_enabled">启用（%1$d）</string>
+    <string name="admin_group_disabled">禁用（%1$d）</string>
     <string name="admin_load_failed">无法加载内容列表。</string>
     <string name="admin_priority">优先级 %1$d</string>
     <string name="admin_meta_with_status">优先级 %1$d · %2$s</string>

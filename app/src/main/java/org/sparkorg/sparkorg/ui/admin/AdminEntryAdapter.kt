@@ -1,42 +1,89 @@
 package org.sparkorg.sparkorg.ui.admin
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AdminSummary
 import org.sparkorg.sparkorg.databinding.ItemAdminEntryBinding
+import org.sparkorg.sparkorg.databinding.ItemAdminGroupHeaderBinding
+
+/**
+ * One row in the management list.
+ *
+ * News is shown in three sections (pinned / enabled / disabled); other content
+ * kinds are a flat list of [Entry] rows.
+ */
+internal sealed class AdminListRow {
+    /** A section title, for example "Pinned (2)". */
+    data class Header(val title: String) : AdminListRow()
+
+    /** One editable entry. */
+    data class Entry(val item: AdminSummary) : AdminListRow()
+}
 
 /**
  * Renders one management list.
  *
- * Each row shows the entry's current-language title, its slug and its
+ * Each entry shows the entry's current-language title, its slug and its
  * priority (plus active state for news). Tapping the row edits it; the trash
  * button asks the activity for confirmation before deleting.
  */
 internal class AdminEntryAdapter(
     private val onEdit: (AdminSummary) -> Unit,
     private val onDelete: (AdminSummary) -> Unit
-) : RecyclerView.Adapter<AdminEntryAdapter.Holder>() {
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
-    private val items = ArrayList<AdminSummary>()
+    private val rows = ArrayList<AdminListRow>()
 
-    fun submit(newItems: List<AdminSummary>) {
-        items.clear()
-        items.addAll(newItems)
+    fun submit(newRows: List<AdminListRow>) {
+        rows.clear()
+        rows.addAll(newRows)
         notifyDataSetChanged()
     }
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
-        Holder(ItemAdminEntryBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+    override fun getItemCount(): Int = rows.size
 
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        holder.bind(items[position], onEdit, onDelete)
+    override fun getItemViewType(position: Int): Int = when (rows[position]) {
+        is AdminListRow.Header -> TYPE_HEADER
+        is AdminListRow.Entry -> TYPE_ENTRY
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun onCreateViewHolder(
+        parent: ViewGroup,
+        viewType: Int
+    ): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return if (viewType == TYPE_HEADER) {
+            HeaderHolder(
+                ItemAdminGroupHeaderBinding.inflate(inflater, parent, false)
+            )
+        } else {
+            EntryHolder(
+                ItemAdminEntryBinding.inflate(inflater, parent, false)
+            )
+        }
+    }
 
-    class Holder(
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val row = rows[position]) {
+            is AdminListRow.Header -> (holder as HeaderHolder).bind(row.title)
+            is AdminListRow.Entry ->
+                (holder as EntryHolder).bind(row.item, onEdit, onDelete)
+        }
+    }
+
+    class HeaderHolder(
+        private val binding: ItemAdminGroupHeaderBinding
+    ) : RecyclerView.ViewHolder(binding.root) {
+
+        fun bind(title: String) {
+            binding.textAdminGroupHeader.text = title
+        }
+    }
+
+    class EntryHolder(
         private val binding: ItemAdminEntryBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
@@ -49,6 +96,8 @@ internal class AdminEntryAdapter(
             binding.textAdminEntryTitle.text = item.title.ifBlank { item.slug }
             binding.textAdminEntrySlug.text = item.slug
             binding.textAdminEntryMeta.text = buildMeta(context, item)
+            binding.textAdminEntrySlug.visibility =
+                if (item.slug.isBlank()) View.GONE else View.VISIBLE
             binding.root.setOnClickListener { onEdit(item) }
             binding.buttonAdminEntryDelete.setOnClickListener { onDelete(item) }
         }
@@ -64,5 +113,10 @@ internal class AdminEntryAdapter(
             )
             return context.getString(R.string.admin_meta_with_status, item.priority, status)
         }
+    }
+
+    private companion object {
+        const val TYPE_HEADER = 0
+        const val TYPE_ENTRY = 1
     }
 }

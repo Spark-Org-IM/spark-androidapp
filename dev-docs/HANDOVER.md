@@ -2,7 +2,7 @@
 
 > 更新时间：2026-11-14  
 > 分支：`dev-261106`  
-> 最新提交：本轮管理 Hub + 论坛接入（本文件同批提交）；上一提交 `6c523d2`（论坛账户 Tab）<br>
+> 最新提交：本轮管理 Hub + 新闻管理分组 + 论坛接入（本文件同批提交）；上一提交 `7b3e5b1`（管理 Hub）<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -416,6 +416,7 @@ https://spark-org-im.github.io/api/services.json
 - 顶部 Tab：`新闻` / `联系人` / `开放平台`（按权限动态显示）。
 - 每个 Tab：
   - 列表：slug + 当前语言标题/姓名 + active/priority；
+  - 新闻列表分为「已置顶 / 启用 / 禁用」三组：置顶顺序跟 `home-news.json` 的 picks，置顶项不再重复出现在启用/禁用组；
   - 点击进入编辑；
   - 「新增」按钮；
   - 删除前确认。
@@ -799,6 +800,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 侧栏「管理」进入管理菜单；主页入口进入主页管理，标题为「主页管理」。
 - 论坛 / 状态页显示「计划中」；点击只弹说明，不发请求。
 - 新闻/联系人/平台列表、新增、修改、删除。
+- 新闻列表分组：已置顶（picks 顺序）→ 启用 → 禁用；置顶项不重复；空组不显示。
 - 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。
 - 保存后保留 raw 里未展示字段（contact.userId、news.date.end、旧语言 key）。
 - 401/403/400/409 提示。

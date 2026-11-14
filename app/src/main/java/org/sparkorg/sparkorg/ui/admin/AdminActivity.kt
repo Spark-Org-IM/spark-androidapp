@@ -203,6 +203,13 @@ class AdminActivity : AppCompatActivity() {
                 SiteApi.apiLanguage(applicationContext)
             )
             val items = AdminApi.loadIndex(applicationContext, kind, language)
+            // News is grouped by the home-page picks plus active state. The
+            // other kinds stay a flat list.
+            val pinned = if (kind == ContentKind.NEWS) {
+                AdminApi.loadHomePicks(applicationContext)
+            } else {
+                emptyList()
+            }
             mainHandler.post {
                 if (isFinishing || isDestroyed || generation != listGeneration) return@post
                 setLoading(false)
@@ -215,9 +222,61 @@ class AdminActivity : AppCompatActivity() {
                 binding.textAdminEmpty.text = getString(R.string.admin_empty)
                 binding.textAdminEmpty.visibility =
                     if (items.isEmpty()) View.VISIBLE else View.GONE
-                adapter.submit(items)
+                adapter.submit(buildRows(kind, items, pinned))
             }
         }
+    }
+
+    /** Builds the flat or grouped row list for [kind]. */
+    private fun buildRows(
+        kind: ContentKind,
+        items: List<AdminSummary>,
+        pinnedSlugs: List<String>
+    ): List<AdminListRow> {
+        if (kind != ContentKind.NEWS) {
+            return items.map { AdminListRow.Entry(it) }
+        }
+        return buildNewsRows(items, pinnedSlugs)
+    }
+
+    /**
+     * Groups news into Pinned / Enabled / Disabled.
+     *
+     * A pinned item appears only in the Pinned group even when its `active`
+     * flag is false, matching the home page: the picks list is the sole source
+     * of truth for pinning. Pinned order follows `home-news.json`; the other
+     * groups keep the index order.
+     */
+    private fun buildNewsRows(
+        items: List<AdminSummary>,
+        pinnedSlugs: List<String>
+    ): List<AdminListRow> {
+        val bySlug = items.associateBy { it.slug }
+        val pinned = pinnedSlugs.distinct().mapNotNull { bySlug[it] }
+        val pinnedSet = pinned.map { it.slug }.toSet()
+        val enabled = items.filter { it.slug !in pinnedSet && it.active != false }
+        val disabled = items.filter { it.slug !in pinnedSet && it.active == false }
+
+        val rows = ArrayList<AdminListRow>()
+        if (pinned.isNotEmpty()) {
+            rows.add(
+                AdminListRow.Header(getString(R.string.admin_group_pinned, pinned.size))
+            )
+            pinned.forEach { rows.add(AdminListRow.Entry(it)) }
+        }
+        if (enabled.isNotEmpty()) {
+            rows.add(
+                AdminListRow.Header(getString(R.string.admin_group_enabled, enabled.size))
+            )
+            enabled.forEach { rows.add(AdminListRow.Entry(it)) }
+        }
+        if (disabled.isNotEmpty()) {
+            rows.add(
+                AdminListRow.Header(getString(R.string.admin_group_disabled, disabled.size))
+            )
+            disabled.forEach { rows.add(AdminListRow.Entry(it)) }
+        }
+        return rows
     }
 
     /** Opens the editor for [slug], or the create form when it is null. */
