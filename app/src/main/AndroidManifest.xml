@@ -42,6 +42,11 @@
         <activity
             android:name="org.sparkorg.sparkorg.ui.admin.AdminActivity"
             android:exported="false" />
+
+        <!-- Forum moderation (discussions: pin / lock / hide / delete). -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.admin.AdminForumActivity"
+            android:exported="false" />
         <activity
             android:name="org.sparkorg.sparkorg.ui.admin.AdminEditActivity"
             android:exported="false"

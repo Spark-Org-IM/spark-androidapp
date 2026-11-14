@@ -16,9 +16,8 @@ import org.sparkorg.sparkorg.databinding.ActivityAdminHubBinding
  * Management menu.
  *
  * The drawer's Manage entry opens this hub instead of jumping straight into
- * home-site content. Home management is fully implemented; forum and status
- * entries are visible so the planned scope is discoverable, and tapping them
- * explains what will be added without performing any request yet.
+ * home-site content. Home management and forum moderation are implemented; the
+ * status entry explains its planned scope without performing any request yet.
  *
  * [AdminActivity] still re-checks the live home profile before showing content,
  * so this menu does not need to duplicate that permission check.
@@ -44,10 +43,7 @@ class AdminHubActivity : AppCompatActivity() {
             startActivity(Intent(this, AdminActivity::class.java))
         }
         binding.rowAdminForum.setOnClickListener {
-            showPlan(
-                R.string.admin_hub_forum_plan_title,
-                R.string.admin_hub_forum_plan_message
-            )
+            startActivity(Intent(this, AdminForumActivity::class.java))
         }
         binding.rowAdminStatus.setOnClickListener {
             showPlan(

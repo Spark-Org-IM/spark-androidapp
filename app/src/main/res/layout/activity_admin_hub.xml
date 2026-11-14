@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Management hub: choose which service to manage. Home site is implemented;
-     forum and status entries show their planned scope for now. -->
+<!-- Management hub: choose which service to manage. Home site and forum are
+     implemented; the status page is a planned entry. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -96,7 +96,7 @@
                 android:layout_marginStart="56dp"
                 android:background="?android:attr/listDivider" />
 
-            <!-- Forum: planned, shows the intended scope when tapped. -->
+            <!-- Forum: discussion moderation using the forum-only token. -->
             <LinearLayout
                 android:id="@+id/row_admin_forum"
                 android:layout_width="match_parent"
@@ -139,16 +139,6 @@
                         android:textColor="?android:attr/textColorSecondary"
                         android:textSize="12sp" />
                 </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingStart="8dp"
-                    android:paddingEnd="8dp"
-                    android:text="@string/admin_hub_planned"
-                    android:textColor="?attr/colorPrimary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
 
                 <ImageView
                     android:layout_width="24dp"

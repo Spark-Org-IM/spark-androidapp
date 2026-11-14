@@ -116,6 +116,32 @@ internal object ForumRepository {
             )
         }
 
+    // ── moderation ────────────────────────────────────────────────────────
+
+    fun setSticky(context: Context, discussionId: String, value: Boolean) {
+        write(context) { token ->
+            ForumApi.setSticky(base(context), token, discussionId, value)
+        }
+    }
+
+    fun setLocked(context: Context, discussionId: String, value: Boolean) {
+        write(context) { token ->
+            ForumApi.setLocked(base(context), token, discussionId, value)
+        }
+    }
+
+    fun setHidden(context: Context, discussionId: String, value: Boolean) {
+        write(context) { token ->
+            ForumApi.setHidden(base(context), token, discussionId, value)
+        }
+    }
+
+    fun deleteDiscussion(context: Context, discussionId: String) {
+        write(context) { token ->
+            ForumApi.deleteDiscussion(base(context), token, discussionId)
+        }
+    }
+
     /** Runs a read; a stale token is dropped and the request retried anonymously. */
     private fun <T> read(context: Context, block: (String?) -> T): T {
         val token = ForumSessionStore.token(context)

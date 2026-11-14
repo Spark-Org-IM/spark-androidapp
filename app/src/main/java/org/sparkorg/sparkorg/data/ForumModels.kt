@@ -17,7 +17,12 @@ internal data class ForumDiscussion(
     val excerpt: String,
     val canReply: Boolean,
     val isSticky: Boolean,
-    val isLocked: Boolean
+    val isLocked: Boolean,
+    val canSticky: Boolean = false,
+    val canLock: Boolean = false,
+    val canHide: Boolean = false,
+    val canDelete: Boolean = false,
+    val isHidden: Boolean = false
 ) {
     /** Flarum's commentCount includes the first post. */
     val replyCount: Int get() = (commentCount - 1).coerceAtLeast(0)

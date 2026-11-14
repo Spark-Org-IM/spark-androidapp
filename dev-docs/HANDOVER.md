@@ -2,7 +2,7 @@
 
 > 更新时间：2026-11-14  
 > 分支：`dev-261106`  
-> 最新提交：本轮管理 Hub + 新闻管理分组 + 论坛接入（本文件同批提交）；上一提交 `7b3e5b1`（管理 Hub）<br>
+> 最新提交：本轮管理 Hub + 论坛管理 + 新闻管理分组（本文件同批提交）；上一提交 `5cd9a21`（新闻管理分组）<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -20,7 +20,8 @@
 - 侧栏底部：用户 + 设置一排置底；登录后显示头像和全名。
 - 实例地址：同步源 / 主业务 / 状态服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
 - 设置页地址板块改为单行入口，进入新的实例地址页。
-- 内容管理（MVP）：侧栏「管理」→ 管理菜单（主页 / 论坛 / 状态页）→ 主页管理；`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。论坛 / 状态页管理仅计划，见 `dev-docs/admin-hub-plan.md`。
+- 内容管理（MVP）：侧栏「管理」→ 管理菜单（主页 / 论坛 / 状态页）→ 主页管理；`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
+- 论坛管理（讨论 MVP）：管理菜单 → 论坛 → 讨论列表；按 Flarum `can*` 标志提供置顶 / 锁定 / 隐藏 / 删除；删除二次确认；未登录论坛时引导到账户页论坛 Tab。帖子 / 标签 / 用户管理仍待后续。
 - 新闻体系（Phase 0-4）：
   - 新闻列表改为 `picks` 置顶 → 最新 → 折叠归档三段；置顶不受 `active` 影响；
   - 首页「最新动态」改为读取 `/api/v2/home-news.json` 的 `picks`，为空时隐藏整块；
@@ -119,14 +120,18 @@
 | 文件 | 作用 |
 | --- | --- |
 | `data/AdminApi.kt` | v2 管理传输：站点语言、列表、history raw、公开详情合并 fallback、保存/删除、用户管理预留接口 |
-| `ui/admin/AdminHubActivity.kt` | 管理菜单：主页管理（已实现）/ 论坛管理（计划）/ 状态页管理（计划） |
+| `ui/admin/AdminHubActivity.kt` | 管理菜单：主页管理 / 论坛管理（已实现讨论 MVP）/ 状态页管理（计划） |
 | `ui/admin/AdminActivity.kt` | 主页管理列表、权限 Tab、新增/删除、401/403 处理；新闻 Tab 的溢出菜单进入首页 picker |
+| `ui/admin/AdminForumActivity.kt` | 论坛管理：讨论列表、搜索、分页、置顶/锁定/隐藏/删除 |
+| `ui/admin/AdminForumAdapter.kt` | 论坛管理讨论行；按 `can*` 显示「管理」 |
 | `ui/admin/AdminEntryAdapter.kt` | 管理列表行 |
 | `ui/admin/AdminEditActivity.kt` | 动态多语言编辑表单（raw payload 为唯一数据源） |
 | `ui/admin/AdminHomeNewsActivity.kt` | 首页置顶 picker：增/删/上下移动、409 冲突刷新 |
 | `ui/admin/AdminHomeNewsAdapter.kt` | 置顶行（序号、标题、上移/下移/移除） |
 | `res/layout/activity_admin.xml` | 主页管理列表布局 |
 | `res/layout/activity_admin_hub.xml` | 管理菜单布局（主页 / 论坛 / 状态页） |
+| `res/layout/activity_admin_forum.xml` | 论坛管理布局（搜索 / 列表 / 登录提示） |
+| `res/layout/item_admin_forum_discussion.xml` | 论坛管理讨论行 |
 | `res/layout/activity_admin_edit.xml` | 编辑页布局 |
 | `res/layout/item_admin_entry.xml` | 管理列表行布局 |
 | `res/layout/activity_admin_home_news.xml` | 首页 picker 布局 |
@@ -400,12 +405,13 @@ https://spark-org-im.github.io/api/services.json
 ```text
 管理
   ├─ 主页     → AdminActivity（已实现）
-  ├─ 论坛     → 计划中（说明对话框）
+  ├─ 论坛     → AdminForumActivity（讨论管理 MVP）
   └─ 状态页   → 计划中（说明对话框）
 ```
 
 - 主页入口打开现有 `AdminActivity`；其标题为「主页管理」。
-- 论坛 / 状态页入口带「计划中」标记，点击只展示实施范围，不发请求。
+- 论坛入口打开 `AdminForumActivity`：使用论坛令牌，按 `can*` 提供置顶 / 锁定 / 隐藏 / 删除；未登录时引导到账户页论坛 Tab。
+- 状态页入口带「计划中」标记，点击只展示实施范围，不发请求。
 - 当前 Hub 可见性仍按主页内容权限；论坛 / 状态管理正式实现后改为按服务独立权限。
 - 详细计划见 `dev-docs/admin-hub-plan.md`。
 
@@ -722,6 +728,21 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 异常：过期 token 浏览自动降级游客；发帖提示重新登录；401/400/网络超时均有可读提示。
 - 构建：CodeOnTheGo `./gradlew :app:assembleDebug` 无 Kotlin 编译错误。
 
+### 7.9 论坛管理（讨论 MVP）
+
+- 入口：管理菜单 → 论坛 → `AdminForumActivity`。
+- 认证：只使用论坛令牌；未登录时显示登录提示，按钮跳账户页论坛 Tab，返回后自动加载。
+- 列表：`ForumRepository.discussions`，支持搜索与 `links.next` 分页；状态徽标显示置顶 / 锁定 / 已隐藏。
+- 操作按 Flarum 返回的 `canSticky` / `canLock` / `canHide` / `canDelete` 显示：
+  - 置顶 / 取消置顶：`PATCH /api/discussions/{id}` + `isSticky`；
+  - 锁定 / 解锁：`PATCH /api/discussions/{id}` + `isLocked`；
+  - 隐藏 / 恢复：`PATCH /api/discussions/{id}` + `isHidden`；
+  - 删除：`DELETE /api/discussions/{id}`，二次确认。
+- 401 → 清论坛 token 并回到登录提示；403 → 无权限；其它错误展示 Flarum detail。
+- Android `HttpURLConnection` 不支持 PATCH，`ForumApi` 用 `POST` + `X-HTTP-Method-Override: PATCH`；已用匿名请求确认论坛按 PATCH 路由。
+- **注意**：`PATCH` 字段仍需用管理员账号在真实论坛验证；若论坛版本不接受 `isHidden`，需改为对应隐藏端点。
+- 帖子 / 标签 / 用户管理尚未实现。
+
 ---
 
 ## 8. 待办 / 已知限制
@@ -740,11 +761,11 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 12. 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404。按已确认决定，暂不改默认值、不做探测回退；等新网站 1.0.0 成为主站后统一切换。当前代码在不可达时优雅降级。
 13. 首页 `picks` 是置顶唯一依据，**不要再用 `active` 过滤置顶**；`picks` 为空也不回退全部新闻。
 14. 新闻 Phase 5 未做：本地“新新闻”标记、服务端 search 兜底、最后更新时间。
-15. 论坛只做只读 + 登录发帖：编辑/删除/点赞/通知/私信/举报/管理均未做。
+15. 论坛前台只做只读 + 登录发帖：编辑/点赞/通知/私信/举报未做；管理端只做了讨论置顶/锁定/隐藏/删除，帖子/标签/用户未做。
 16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
-18. 论坛管理、状态页管理尚未实现，仅管理菜单中的计划入口；实施前必须先实测 Flarum / Komari 管理端点，见 `dev-docs/admin-hub-plan.md`。
-19. 管理菜单当前仍按主页内容权限显示；论坛 / 状态管理实现后需改为按服务独立权限。
+18. 论坛管理的 `PATCH /api/discussions/{id}` 字段（`isSticky` / `isLocked` / `isHidden`）仍需用管理员账号在真实论坛验证；状态页管理仍仅计划。见 `dev-docs/admin-hub-plan.md`。
+19. 管理菜单当前仍按主页内容权限显示；论坛 / 状态管理正式落地后需改为按服务独立权限。
 
 ---
 
@@ -798,7 +819,9 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 - 管理员侧栏按钮出现；非管理员隐藏。
 - 侧栏「管理」进入管理菜单；主页入口进入主页管理，标题为「主页管理」。
-- 论坛 / 状态页显示「计划中」；点击只弹说明，不发请求。
+- 论坛入口进入论坛管理；未登录论坛时显示登录提示，登录返回后自动加载。
+- 状态页显示「计划中」；点击只弹说明，不发请求。
+- 论坛管理：非管理员无「管理」按钮或 403；管理员可置顶 / 锁定 / 隐藏 / 删除（删除需确认）。
 - 新闻/联系人/平台列表、新增、修改、删除。
 - 新闻列表分组：已置顶（picks 顺序）→ 启用 → 禁用；置顶项不重复；空组不显示。
 - 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。
@@ -901,15 +924,16 @@ Content-Type: application/json
 
 ## 11. 下一步建议顺序
 
-1. 在 CodeOnTheGo 构建本轮提交（管理 Hub + 新闻体系 + 管理 + 论坛），先修编译错误。
+1. 在 CodeOnTheGo 构建本轮提交（管理 Hub + 论坛管理 + 新闻体系 + 论坛），先修编译错误。
 2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情/管理 picker。
-3. 验证管理菜单：主页管理入口、论坛/状态页计划弹窗。
-4. 验证论坛：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
-5. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
-6. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
-7. 用户管理 Tab 单独排期（接口已就绪）。
-8. 论坛管理 / 状态页管理按 `dev-docs/admin-hub-plan.md` 的顺序实施；先只读盘点端点，再写操作。
-9. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
+3. 验证管理菜单：主页管理入口、论坛管理入口、状态页计划弹窗。
+4. 用论坛 **管理员账号** 验证讨论置顶 / 锁定 / 隐藏 / 删除；如果 `isHidden` 不生效，按真实论坛请求修正字段。
+5. 验证论坛前台：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
+6. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
+7. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
+8. 用户管理 Tab 单独排期（接口已就绪）。
+9. 论坛帖子 / 标签 / 用户管理、状态页管理按 `dev-docs/admin-hub-plan.md` 继续。
+10. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
 
 ---
 
