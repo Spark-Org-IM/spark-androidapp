@@ -30,7 +30,7 @@ import org.sparkorg.sparkorg.data.ContentKind
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
-import org.sparkorg.sparkorg.ui.admin.AdminActivity
+import org.sparkorg.sparkorg.ui.admin.AdminHubActivity
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -108,7 +108,7 @@ class MainActivity : AppCompatActivity() {
         }
         binding.drawerAdmin.setOnClickListener {
             binding.drawerLayout.closeDrawer(GravityCompat.START)
-            startActivity(Intent(this, AdminActivity::class.java))
+            startActivity(Intent(this, AdminHubActivity::class.java))
         }
         binding.drawerSettings.setOnClickListener {
             binding.drawerLayout.closeDrawer(GravityCompat.START)

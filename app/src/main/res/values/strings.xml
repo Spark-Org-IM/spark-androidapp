@@ -353,6 +353,16 @@
          the matching edit grant; administrators implicitly have all of them. -->
     <string name="menu_admin">Manage</string>
     <string name="admin_title">Manage content</string>
+    <string name="admin_home_title">Home management</string>
+    <string name="admin_hub_desc">Choose which service to manage.</string>
+    <string name="admin_hub_home_summary">News, contacts and open platform</string>
+    <string name="admin_hub_forum_summary">Discussions, tags and users</string>
+    <string name="admin_hub_status_summary">Nodes, announcements and maintenance</string>
+    <string name="admin_hub_planned">Planned</string>
+    <string name="admin_hub_forum_plan_title">Forum management (planned)</string>
+    <string name="admin_hub_forum_plan_message">Planned scope: moderate discussions and posts (pin, lock, hide, delete), manage tags, and manage forum users. It needs a Flarum administrator account and a forum-scoped token; the main-site spark_ token will not be reused. The Flarum admin endpoints still need to be verified against the live forum.</string>
+    <string name="admin_hub_status_plan_title">Status management (planned)</string>
+    <string name="admin_hub_status_plan_message">Planned scope: manage nodes, announcements and maintenance windows. It needs a Komari administrator account. The admin endpoints must be verified against the deployed Komari version before implementation.</string>
     <string name="admin_kind_news">News</string>
     <string name="admin_kind_contact">Contacts</string>
     <string name="admin_kind_platform">Open platform</string>

@@ -2,7 +2,7 @@
 
 > 更新时间：2026-11-14  
 > 分支：`dev-261106`  
-> 最新提交：本轮论坛接入（本文件同批提交）；上一提交 `f602baf`（新闻体系 Phase 0-4）<br>
+> 最新提交：本轮管理 Hub + 论坛接入（本文件同批提交）；上一提交 `6c523d2`（论坛账户 Tab）<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -20,7 +20,7 @@
 - 侧栏底部：用户 + 设置一排置底；登录后显示头像和全名。
 - 实例地址：同步源 / 主业务 / 状态服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
 - 设置页地址板块改为单行入口，进入新的实例地址页。
-- 内容管理（MVP）：侧栏「管理」入口、`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
+- 内容管理（MVP）：侧栏「管理」→ 管理菜单（主页 / 论坛 / 状态页）→ 主页管理；`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。论坛 / 状态页管理仅计划，见 `dev-docs/admin-hub-plan.md`。
 - 新闻体系（Phase 0-4）：
   - 新闻列表改为 `picks` 置顶 → 最新 → 折叠归档三段；置顶不受 `active` 影响；
   - 首页「最新动态」改为读取 `/api/v2/home-news.json` 的 `picks`，为空时隐藏整块；
@@ -119,17 +119,20 @@
 | 文件 | 作用 |
 | --- | --- |
 | `data/AdminApi.kt` | v2 管理传输：站点语言、列表、history raw、公开详情合并 fallback、保存/删除、用户管理预留接口 |
-| `ui/admin/AdminActivity.kt` | 管理列表、权限 Tab、新增/删除、401/403 处理；新闻 Tab 的溢出菜单进入首页 picker |
+| `ui/admin/AdminHubActivity.kt` | 管理菜单：主页管理（已实现）/ 论坛管理（计划）/ 状态页管理（计划） |
+| `ui/admin/AdminActivity.kt` | 主页管理列表、权限 Tab、新增/删除、401/403 处理；新闻 Tab 的溢出菜单进入首页 picker |
 | `ui/admin/AdminEntryAdapter.kt` | 管理列表行 |
 | `ui/admin/AdminEditActivity.kt` | 动态多语言编辑表单（raw payload 为唯一数据源） |
 | `ui/admin/AdminHomeNewsActivity.kt` | 首页置顶 picker：增/删/上下移动、409 冲突刷新 |
 | `ui/admin/AdminHomeNewsAdapter.kt` | 置顶行（序号、标题、上移/下移/移除） |
-| `res/layout/activity_admin.xml` | 管理列表布局 |
+| `res/layout/activity_admin.xml` | 主页管理列表布局 |
+| `res/layout/activity_admin_hub.xml` | 管理菜单布局（主页 / 论坛 / 状态页） |
 | `res/layout/activity_admin_edit.xml` | 编辑页布局 |
 | `res/layout/item_admin_entry.xml` | 管理列表行布局 |
 | `res/layout/activity_admin_home_news.xml` | 首页 picker 布局 |
 | `res/layout/item_admin_home_news.xml` | 首页 picker 行布局 |
 | `res/menu/menu_admin.xml` | 管理页溢出菜单（首页新闻，仅新闻 Tab 可见） |
+| `dev-docs/admin-hub-plan.md` | 管理 Hub、论坛管理、状态页管理的范围与实施计划 |
 
 ### 论坛（Flarum）
 
@@ -386,11 +389,27 @@ https://spark-org-im.github.io/api/services.json
 - 仅在以下条件显示：
   - `home` 账户已登录；
   - `/api/v2/me.json` 的 `role == "admin"`，或 `permissions` 含 `news.edit` / `contact.edit` / `platform.edit` 中至少一项。
-- 点击关闭抽屉并启动 `AdminActivity`。
+- 点击关闭抽屉并启动 `AdminHubActivity`（管理菜单），不再直接进入内容列表。
 - 不满足条件/退出登录时隐藏。
-- 侧栏只决定是否显示；`AdminActivity` 启动后会重新读取资料，按实时权限决定显示哪些 Tab，并在无权限时直接退出。
+- 侧栏只决定是否显示；Hub 与 `AdminActivity` 启动后会重新读取资料/权限，并在无权限时退出。
 
-### 6.2 AdminActivity（MVP）
+### 6.2 管理 Hub
+
+`AdminHubActivity` 是管理入口的分层菜单：
+
+```text
+管理
+  ├─ 主页     → AdminActivity（已实现）
+  ├─ 论坛     → 计划中（说明对话框）
+  └─ 状态页   → 计划中（说明对话框）
+```
+
+- 主页入口打开现有 `AdminActivity`；其标题为「主页管理」。
+- 论坛 / 状态页入口带「计划中」标记，点击只展示实施范围，不发请求。
+- 当前 Hub 可见性仍按主页内容权限；论坛 / 状态管理正式实现后改为按服务独立权限。
+- 详细计划见 `dev-docs/admin-hub-plan.md`。
+
+### 6.3 AdminActivity（主页管理，MVP）
 
 已实现：
 
@@ -408,7 +427,7 @@ https://spark-org-im.github.io/api/services.json
   - 成功后清缓存并重新加载；409 提示“已在别处变化”并刷新。
 - 全部使用 v2 管理 API，不操作 Web 仓库。
 
-### 6.3 多语言（**硬性要求**）
+### 6.4 多语言（**硬性要求**）
 
 **不要编码成双语！** 站点语言由 `/api/v2/site.json` 的 `languages` 决定，未来可能增加语言。
 
@@ -450,7 +469,7 @@ https://spark-org-im.github.io/api/services.json
 - `writeLangValue()` / `ensureLanguageMap()` 支持点号路径（`place.desc`），不会造出字面量 `"place.desc"` key，也不会删除 raw 里已有的其它语言 key。
 - 至少默认语言的标题/名称必填（新闻 `title`、平台 `name`）；其它语言允许留空。
 
-### 6.4 每种 kind 的字段
+### 6.5 每种 kind 的字段
 
 > 语言 map 字段：每个语言一份；标量字段：不随语言变化。
 
@@ -510,7 +529,7 @@ https://spark-org-im.github.io/api/services.json
 }
 ```
 
-### 6.5 获取原始 raw data（关键）
+### 6.6 获取原始 raw data（关键）
 
 v2 详情是按语言扁平化的，**不能直接拿来编辑再保存**，否则会丢：
 
@@ -532,7 +551,7 @@ Authorization: Bearer spark_...
 
 实现：`AdminApi.loadRaw()` 先请求 history；401 → 登录失效；其它失败（含只有编辑权限时的 403）→ 逐语言拉公开详情合并，返回 `complete = false`，`AdminEditActivity` 顶部显示警告。合并只重建公开 API 有的字段：`contact.userId`、未知扩展字段、以及不在站点 `languages` 里的旧语言 key 会丢；`date` 对象是整体复制的，`date.end` 不受影响。
 
-### 6.6 保存 / 删除
+### 6.7 保存 / 删除
 
 保存：
 
@@ -562,7 +581,7 @@ Authorization: Bearer spark_...
   - 403 → 无权限；
   - 400/409 → 显示服务端 `error.message`。
 
-### 6.7 用户管理（本轮不做，接口已预留）
+### 6.8 用户管理（本轮不做，接口已预留）
 
 API 已支持：
 
@@ -576,7 +595,7 @@ POST /api/v2/users/{username}/delete
 
 `AdminApi` 已实现对应方法（`listUsers` / `createUser` / `changeUserPassword` / `changeUserRole` / `deleteUser`），但 UI 尚未接入。后续建议单独 Tab，复用 `users.manage` 权限与二次确认。
 
-### 6.8 管理按钮的权限来源
+### 6.9 管理按钮的权限来源
 
 - `AccountProfile.permissions: List<String>`（内部使用，不展示）。
 - `SiteBackend.loadProfile` 从 `/me.json` 解析 `permissions`。
@@ -723,6 +742,8 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 15. 论坛只做只读 + 登录发帖：编辑/删除/点赞/通知/私信/举报/管理均未做。
 16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
+18. 论坛管理、状态页管理尚未实现，仅管理菜单中的计划入口；实施前必须先实测 Flarum / Komari 管理端点，见 `dev-docs/admin-hub-plan.md`。
+19. 管理菜单当前仍按主页内容权限显示；论坛 / 状态管理实现后需改为按服务独立权限。
 
 ---
 
@@ -775,6 +796,8 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 ### 管理
 
 - 管理员侧栏按钮出现；非管理员隐藏。
+- 侧栏「管理」进入管理菜单；主页入口进入主页管理，标题为「主页管理」。
+- 论坛 / 状态页显示「计划中」；点击只弹说明，不发请求。
 - 新闻/联系人/平台列表、新增、修改、删除。
 - 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。
 - 保存后保留 raw 里未展示字段（contact.userId、news.date.end、旧语言 key）。
@@ -876,19 +899,22 @@ Content-Type: application/json
 
 ## 11. 下一步建议顺序
 
-1. 在 CodeOnTheGo 构建本轮提交（新闻体系 + 管理 + 论坛），先修编译错误。
+1. 在 CodeOnTheGo 构建本轮提交（管理 Hub + 新闻体系 + 管理 + 论坛），先修编译错误。
 2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情/管理 picker。
-3. 验证论坛：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
-4. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
-5. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
-6. 用户管理 Tab 单独排期（接口已就绪）。
-7. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
+3. 验证管理菜单：主页管理入口、论坛/状态页计划弹窗。
+4. 验证论坛：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
+5. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
+6. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
+7. 用户管理 Tab 单独排期（接口已就绪）。
+8. 论坛管理 / 状态页管理按 `dev-docs/admin-hub-plan.md` 的顺序实施；先只读盘点端点，再写操作。
+9. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
 
 ---
 
 ## 12. 重要原则
 
 - **管理编辑器是多语言，不是双语**：语言列表来自 `/api/v2/site.json`，字段 map 动态生成，保存时保留旧/未知语言 key。
+- **管理按服务分层**：主页、论坛、状态页是独立系统，权限互不继承；Hub 每个入口独立判断，不能用一个管理员开关覆盖全部。
 - **首页置顶只看 `picks`**：不要再用新闻自身的 `active` 决定置顶；`picks` 为空时首页隐藏新闻块，不回退全部新闻。
 - **新闻与论坛是两套体系**：新闻只使用站点 v2 API，不抓取论坛、不交叉发布；论坛不可达不影响新闻。
 - **不直接改 Web 仓库**：需要 Web 改动时写进反馈。

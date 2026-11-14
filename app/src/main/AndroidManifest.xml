@@ -32,8 +32,13 @@
             android:name="org.sparkorg.sparkorg.AccountActivity"
             android:exported="false" />
 
-        <!-- Content management (news / contact / platform). Opened from the
-             drawer only when the home account has an edit grant. -->
+        <!-- Management hub: choose home site, forum or status management.
+             Opened from the drawer only when the home account has an edit grant. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.admin.AdminHubActivity"
+            android:exported="false" />
+
+        <!-- Home-site content management (news / contact / platform). -->
         <activity
             android:name="org.sparkorg.sparkorg.ui.admin.AdminActivity"
             android:exported="false" />

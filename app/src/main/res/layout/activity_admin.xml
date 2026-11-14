@@ -15,7 +15,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         app:navigationIcon="@drawable/ic_arrow_back"
-        app:title="@string/admin_title" />
+        app:title="@string/admin_home_title" />
 
     <com.google.android.material.tabs.TabLayout
         android:id="@+id/tab_admin"
