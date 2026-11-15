@@ -28,6 +28,7 @@ import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.ContentKind
+import org.sparkorg.sparkorg.data.ForumRepository
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
@@ -282,7 +283,11 @@ class MainActivity : AppCompatActivity() {
 
     /** Resets the user row to its logged-out state. */
     private fun showDrawerSignedOut() {
-        binding.drawerAdmin.visibility = View.GONE
+        // A forum-only moderator has no main-site session but still needs the
+        // manage menu to reach forum moderation. Keep the entry reachable in
+        // that case; the hub itself decides which areas apply.
+        binding.drawerAdmin.visibility =
+            if (ForumRepository.isSignedIn(applicationContext)) View.VISIBLE else View.GONE
         binding.textDrawerUserName.text = getString(R.string.drawer_user_default)
         binding.textDrawerUserName.maxLines = 1
         binding.textDrawerUserName.ellipsize = TextUtils.TruncateAt.END
@@ -301,7 +306,9 @@ class MainActivity : AppCompatActivity() {
         // accounts holding at least one content-edit grant. The activity
         // re-checks the live profile before showing anything.
         binding.drawerAdmin.visibility =
-            if (ContentKind.values().any { profile.hasPermission(it.permission) }) {
+            if (ContentKind.values().any { profile.hasPermission(it.permission) } ||
+                ForumRepository.isSignedIn(applicationContext)
+            ) {
                 View.VISIBLE
             } else {
                 View.GONE

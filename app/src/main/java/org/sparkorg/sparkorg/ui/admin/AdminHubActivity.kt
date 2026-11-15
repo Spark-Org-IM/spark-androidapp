@@ -10,6 +10,7 @@ import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
+import org.sparkorg.sparkorg.data.ForumRepository
 import org.sparkorg.sparkorg.databinding.ActivityAdminHubBinding
 
 /**
@@ -52,9 +53,12 @@ class AdminHubActivity : AppCompatActivity() {
             )
         }
 
-        // The drawer hides Manage when the home account is signed out; this
-        // guards against a stale screen after an account switch.
-        if (!AccountRepository.isSignedIn(applicationContext, "home")) {
+        // The drawer hides Manage when no account can manage anything; this
+        // guards against a stale screen after an account switch. A forum-only
+        // session is enough to reach discussion moderation.
+        if (!AccountRepository.isSignedIn(applicationContext, "home") &&
+            !ForumRepository.isSignedIn(applicationContext)
+        ) {
             Toast.makeText(
                 this,
                 R.string.admin_sign_in_required,
