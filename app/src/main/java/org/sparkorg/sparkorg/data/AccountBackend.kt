@@ -242,8 +242,7 @@ internal sealed class SignInResult {
 internal object AccountBackends {
 
     private val BACKENDS: Map<String, AccountBackend> = listOf<AccountBackend>(
-        SiteBackend,
-        KomariBackend
+        SiteBackend
     ).associateBy { it.accountId }
 
     /**

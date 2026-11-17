@@ -3,7 +3,6 @@ package org.sparkorg.sparkorg.ui.admin
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AccountRepository
@@ -17,8 +16,7 @@ import org.sparkorg.sparkorg.databinding.ActivityAdminHubBinding
  * Management menu.
  *
  * The drawer's Manage entry opens this hub instead of jumping straight into
- * home-site content. Home management and forum moderation are implemented; the
- * status entry explains its planned scope without performing any request yet.
+ * home-site content. Home management and forum moderation are implemented.
  *
  * [AdminActivity] still re-checks the live home profile before showing content,
  * so this menu does not need to duplicate that permission check.
@@ -46,12 +44,6 @@ class AdminHubActivity : AppCompatActivity() {
         binding.rowAdminForum.setOnClickListener {
             startActivity(Intent(this, AdminForumActivity::class.java))
         }
-        binding.rowAdminStatus.setOnClickListener {
-            showPlan(
-                R.string.admin_hub_status_plan_title,
-                R.string.admin_hub_status_plan_message
-            )
-        }
 
         // The drawer hides Manage when no account can manage anything; this
         // guards against a stale screen after an account switch. A forum-only
@@ -66,14 +58,5 @@ class AdminHubActivity : AppCompatActivity() {
             ).show()
             finish()
         }
-    }
-
-    /** Explains a not-yet-implemented management area. */
-    private fun showPlan(titleRes: Int, messageRes: Int) {
-        AlertDialog.Builder(this)
-            .setTitle(titleRes)
-            .setMessage(messageRes)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
     }
 }

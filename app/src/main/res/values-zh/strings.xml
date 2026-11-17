@@ -22,46 +22,12 @@
     <string name="news_group_inactive_toggle">展开或收起已归档新闻</string>
     <string name="contact_empty">暂无联系人。</string>
 
-    <string name="menu_status">服务器状态</string>
-    <string name="status_empty">暂无服务器状态。</string>
-    <string name="status_node_specs">%1$s · %2$d 核</string>
-    <string name="status_node_online">在线</string>
-    <string name="status_node_offline">离线</string>
 
-    <string name="status_detail_unknown_node">未知节点</string>
-    <string name="status_detail_no_data">正在等待数据…</string>
-    <string name="status_detail_updated_at">更新于 %1$s</string>
-    <string name="status_detail_cores">%1$d 核</string>
-    <string name="status_detail_cores_physical">%1$d（%2$d 物理核）</string>
 
     <!-- 高速刷新：30 秒窗口内每秒轮询；停止文案携带剩余秒数。 -->
-    <string name="status_detail_fast_refresh">高速刷新</string>
-    <string name="status_detail_fast_stop">停止（%1$ds）</string>
 
-    <string name="status_detail_cpu">CPU</string>
-    <string name="status_detail_memory">内存</string>
-    <string name="status_detail_swap">交换空间</string>
-    <string name="status_detail_load">负载</string>
-    <string name="status_detail_network">网络</string>
-    <string name="status_detail_connections">连接数</string>
-    <string name="status_detail_disk">存储</string>
-    <string name="status_detail_specs">规格参数</string>
 
-    <string name="status_detail_value_pair">%1$s / %2$s</string>
-    <string name="status_detail_load_value">1 分钟 %1$.2f · 5 分钟 %2$.2f · 15 分钟 %3$.2f</string>
-    <string name="status_detail_network_value">↑ %1$s · ↓ %2$s</string>
-    <string name="status_detail_connections_value">TCP %1$d · UDP %2$d</string>
 
-    <string name="status_detail_spec_cpu">处理器</string>
-    <string name="status_detail_spec_cores">CPU 核心</string>
-    <string name="status_detail_spec_arch">架构</string>
-    <string name="status_detail_spec_os">操作系统</string>
-    <string name="status_detail_spec_kernel">内核</string>
-    <string name="status_detail_spec_gpu">GPU</string>
-    <string name="status_detail_spec_virtualization">虚拟化</string>
-    <string name="status_detail_spec_region">地区</string>
-    <string name="status_detail_spec_mem">内存总量</string>
-    <string name="status_detail_spec_disk">磁盘总量</string>
 
     <string name="search_hint">搜索新闻与联系人</string>
     <string name="search_empty_prompt">输入关键词以搜索新闻与联系人。</string>
@@ -198,10 +164,6 @@
     <string name="settings_theme_light">浅色</string>
     <string name="settings_theme_dark">深色（纯黑）</string>
 
-    <string name="settings_status_poll_title">状态刷新间隔</string>
-    <string name="settings_status_poll_15s">每 15 秒</string>
-    <string name="settings_status_poll_30s">每 30 秒</string>
-    <string name="settings_status_poll_60s">每 60 秒</string>
 
     <string name="settings_logging_title">诊断</string>
     <string name="settings_logging_switch">记录日志</string>
@@ -213,7 +175,6 @@
     <string name="account_tab_default">账户 %1$d</string>
     <string name="account_name_unknown">未登录</string>
     <string name="account_kind_home">主页</string>
-    <string name="account_kind_status">服务器状态</string>
     <string name="account_kind_forum">论坛</string>
     <string name="account_sign_in">登录</string>
     <string name="account_sign_out">退出登录</string>
@@ -286,16 +247,14 @@
 
     <!-- Instance address page -->
     <string name="settings_instance_title">实例地址</string>
-    <string name="settings_instance_summary">主业务：%1$s\n状态：%2$s\n论坛：%3$s</string>
+    <string name="settings_instance_summary">主业务：%1$s\n论坛：%2$s</string>
     <string name="instance_address_title">实例地址</string>
-    <string name="instance_address_desc">主业务/状态/论坛留空时自动使用同步源或内置默认。自动同步不会把这些输入框填上。</string>
+    <string name="instance_address_desc">主业务/论坛留空时自动使用同步源或内置默认。自动同步不会把这些输入框填上。</string>
     <string name="instance_sync_label">同步服务器（必填）</string>
     <string name="instance_sync_hint">https://…/api/services.json</string>
     <string name="instance_sync_source">同步源：%1$s</string>
     <string name="instance_main_label">主业务服务器</string>
     <string name="instance_main_hint">留空 = 自动</string>
-    <string name="instance_status_label">服务状态服务器</string>
-    <string name="instance_status_hint">留空 = 自动</string>
     <string name="instance_forum_label">论坛服务器</string>
     <string name="instance_forum_hint">留空 = 自动（https://forum.example.com）</string>
     <string name="instance_effective">当前生效：%1$s</string>
@@ -305,10 +264,8 @@
     <string name="instance_sync_failed">同步失败，已保留旧地址。</string>
     <string name="instance_sync_done">同步完成。</string>
     <string name="instance_sync_main_changed">主业务地址已更新：%1$s</string>
-    <string name="instance_sync_status_changed">状态地址已更新：%1$s</string>
     <string name="instance_sync_forum_changed">论坛地址已更新：%1$s（论坛登录已清除）</string>
     <string name="instance_sync_main_held">主业务新地址不可达，已保留旧地址，稍后重试。</string>
-    <string name="instance_sync_status_held">状态新地址不可达，已保留旧地址，稍后重试。</string>
     <string name="instance_sync_signed_out">旧登录已退出：%1$s</string>
     <string name="instance_no_changes">没有改动。</string>
     <string name="instance_saved">已保存。</string>
@@ -325,11 +282,9 @@
     <string name="instance_conflict_title">部分更改需要先退出登录</string>
     <string name="instance_diff_sync">同步服务器：%1$s → %2$s</string>
     <string name="instance_diff_main">主业务服务器：%1$s → %2$s</string>
-    <string name="instance_diff_status">状态服务器：%1$s → %2$s</string>
     <string name="instance_diff_forum">论坛服务器：%1$s → %2$s</string>
     <string name="instance_forum_login_cleared">本机论坛登录将被清除。</string>
     <string name="instance_conflict_home">主业务服务器仍有登录。请先到账号页退出登录。</string>
-    <string name="instance_conflict_status">状态服务器仍有登录。请先到账号页退出登录。</string>
     <string name="instance_save_non_conflicting">只保存不冲突项</string>
     <string name="instance_go_account">去账号页</string>
 
@@ -341,8 +296,6 @@
     <string name="admin_hub_desc">选择要管理的服务。</string>
     <string name="admin_hub_home_summary">新闻、联系人与开放平台</string>
     <string name="admin_hub_forum_summary">讨论：置顶、锁定、隐藏、删除</string>
-    <string name="admin_hub_status_summary">节点、公告与维护</string>
-    <string name="admin_hub_planned">计划中</string>
     <string name="admin_forum_title">论坛管理</string>
     <string name="admin_forum_search_hint">搜索讨论</string>
     <string name="admin_forum_search">搜索</string>
@@ -369,8 +322,6 @@
     <string name="admin_forum_session_expired">论坛登录已失效，请重新登录。</string>
     <string name="admin_forum_forbidden">当前论坛账号没有该操作权限。</string>
     <string name="admin_forum_failed">操作失败。</string>
-    <string name="admin_hub_status_plan_title">状态页管理（计划中）</string>
-    <string name="admin_hub_status_plan_message">计划范围：管理节点、公告与维护窗口。需要 Komari 管理员账号。实施前必须先按实际部署的 Komari 版本验证管理端点。</string>
     <string name="admin_kind_news">新闻</string>
     <string name="admin_kind_contact">联系人</string>
     <string name="admin_kind_platform">开放平台</string>

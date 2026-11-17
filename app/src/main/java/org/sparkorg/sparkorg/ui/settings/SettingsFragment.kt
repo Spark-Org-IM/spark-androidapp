@@ -19,8 +19,7 @@ import org.sparkorg.sparkorg.data.SettingsRepository
 import org.sparkorg.sparkorg.databinding.FragmentSettingsBinding
 
 /**
- * Settings screen: instance addresses, language, theme, status poll interval
- * and debug logging.
+ * Settings screen: instance addresses, language, theme and debug logging.
  */
 class SettingsFragment : Fragment() {
 
@@ -46,7 +45,6 @@ class SettingsFragment : Fragment() {
 
         setupLanguageDropdown()
         setupThemeDropdown()
-        setupStatusPollDropdown()
         setupLoggingSwitch()
     }
 
@@ -56,13 +54,12 @@ class SettingsFragment : Fragment() {
         if (_binding != null) renderInstanceSummary()
     }
 
-    /** Shows the effective main, status and forum addresses on the single row. */
+    /** Shows the effective main and forum addresses on the single row. */
     private fun renderInstanceSummary() {
         val context = requireContext()
         binding.textInstanceAddressSummary.text = getString(
             R.string.settings_instance_summary,
             InstanceConfigRepository.effectiveMain(context),
-            InstanceConfigRepository.effectiveStatus(context),
             InstanceConfigRepository.effectiveForum(context)
         )
     }
@@ -175,52 +172,6 @@ class SettingsFragment : Fragment() {
     }
 
     /**
-     * Populates the status refresh interval dropdown and persists the choice.
-     * Both the node list and the detail screen read this value on every poll,
-     * so the change applies as soon as those screens are reopened.
-     */
-    private fun setupStatusPollDropdown() {
-        val labels = STATUS_POLL_OPTIONS.map { seconds ->
-            when (seconds) {
-                SettingsRepository.STATUS_POLL_15S -> getString(R.string.settings_status_poll_15s)
-                SettingsRepository.STATUS_POLL_60S -> getString(R.string.settings_status_poll_60s)
-                else -> getString(R.string.settings_status_poll_30s)
-            }
-        }
-
-        val adapter = ArrayAdapter(
-            requireContext(), R.layout.item_language_dropdown, labels
-        )
-        binding.dropdownStatusPoll.adapter = adapter
-
-        val currentSeconds = SettingsRepository.getStatusPollIntervalSeconds(requireContext())
-        val currentIndex = STATUS_POLL_OPTIONS.indexOf(currentSeconds).coerceAtLeast(0)
-        // setSelection fires onItemSelected immediately, which would overwrite
-        // the stored preference on every screen open. Skip that first callback.
-        var isInitializing = true
-        binding.dropdownStatusPoll.setSelection(currentIndex)
-        binding.dropdownStatusPoll.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>?,
-                    view: View?,
-                    position: Int,
-                    id: Long
-                ) {
-                    if (isInitializing) {
-                        isInitializing = false
-                        return
-                    }
-                    SettingsRepository.setStatusPollIntervalSeconds(
-                        requireContext(), STATUS_POLL_OPTIONS[position]
-                    )
-                }
-
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-    }
-
-    /**
      * Asks the user whether to restart now. The choice is already persisted,
      * so cancelling simply keeps the current screen with the old language
      * until the app is restarted manually.
@@ -250,17 +201,5 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
-    }
-
-    companion object {
-        /**
-         * Selectable status refresh intervals, in seconds. Order defines the
-         * dropdown order and must stay in sync with [SettingsRepository].
-         */
-        private val STATUS_POLL_OPTIONS = intArrayOf(
-            SettingsRepository.STATUS_POLL_15S,
-            SettingsRepository.STATUS_POLL_30S,
-            SettingsRepository.STATUS_POLL_60S
-        )
     }
 }

@@ -221,8 +221,7 @@ class AccountFragment : Fragment() {
      *
      * The site returns an approval URL and a short user code. The app opens
      * the URL in the system browser and polls until the user approves.
-     * Backends without this flow (Komari) fall back to opening their web UI,
-     * which does not sign the app in.
+     * Backends without this flow report that it is unavailable.
      */
     private fun openWebLogin(account: Account) {
         // Already waiting for approval: just bring the browser back.
@@ -239,19 +238,10 @@ class AccountFragment : Fragment() {
         val context = requireContext().applicationContext
         io.execute {
             val request = AccountRepository.beginWebLogin(context, account.id)
-            val fallbackUrl = if (request == null && account.kind == Kind.STATUS) {
-                AccountRepository.webLoginUrl(context, account.id)
-            } else {
-                null
-            }
             postToView {
                 setBusy(false)
                 if (request == null) {
-                    if (fallbackUrl != null) {
-                        openBrowser(fallbackUrl)
-                    } else {
-                        showError(R.string.account_error_web_login_unavailable)
-                    }
+                    showError(R.string.account_error_web_login_unavailable)
                     return@postToView
                 }
                 webLogin = request
@@ -805,7 +795,6 @@ class AccountFragment : Fragment() {
     /** Maps an account kind to its localized label. */
     private fun kindLabel(kind: Kind): Int = when (kind) {
         Kind.HOME -> R.string.account_kind_home
-        Kind.STATUS -> R.string.account_kind_status
         Kind.FORUM -> R.string.account_kind_forum
     }
 

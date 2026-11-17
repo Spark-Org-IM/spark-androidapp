@@ -8,8 +8,8 @@ import androidx.security.crypto.MasterKey
 /**
  * Encrypted storage for per-account session tokens.
  *
- * A session is either a `spark_admin` cookie, a v2 personal token
- * (`spark_...`) or a Komari session. The pending Device Code login (the
+ * A session is either a `spark_admin` cookie or a v2 personal token
+ * (`spark_...`). The pending Device Code login (the
  * device code is a bearer secret) is stored here as well. Keeping these values
  * in plain `SharedPreferences` would expose them to any app with root or a
  * backup, so the file is backed by [EncryptedSharedPreferences], which derives

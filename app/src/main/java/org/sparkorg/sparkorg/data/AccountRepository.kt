@@ -25,9 +25,6 @@ internal object AccountRepository {
         /** The main site / home account. */
         HOME,
 
-        /** The Komari status service account. */
-        STATUS,
-
         /** The separate Flarum forum account. */
         FORUM
     }
@@ -65,12 +62,6 @@ internal object AccountRepository {
             displayName = "Home",
             kind = Kind.HOME,
             endpoint = HomeUrlRepository.getHomeUrl(context)
-        ),
-        Account(
-            id = "status",
-            displayName = "Status",
-            kind = Kind.STATUS,
-            endpoint = InstanceConfigRepository.effectiveStatus(context)
         ),
         // The forum is a separate Flarum instance with its own token. It gets
         // its own tab so all sign-ins live in one place, but its token is
@@ -205,7 +196,7 @@ internal object AccountRepository {
     }
 
     /**
-     * Clears only the LOCAL session (token, signed-in flag, status cache).
+     * Clears only the LOCAL session (token, signed-in flag).
      *
      * Used after an explicit sign-out and by the address sync when the old
      * credential is rejected by a new server. Callers that want the server
@@ -213,9 +204,6 @@ internal object AccountRepository {
      */
     internal fun clearSession(context: Context, accountId: String) {
         SessionStore.clearToken(context, accountId)
-        // Signed-out callers no longer see the administrator-only ("hidden")
-        // nodes the previous session had returned, so the cached rows must go.
-        KomariRepository.invalidateCache()
         val ids = signedInIds(context).toMutableSet()
         ids.remove(accountId)
         prefs(context).edit().putStringSet(KEY_SIGNED_IN_IDS, ids).apply()
@@ -225,10 +213,6 @@ internal object AccountRepository {
     private fun persistSession(context: Context, accountId: String, token: String) {
         SessionStore.saveToken(context, accountId, token)
         markSignedIn(context, accountId)
-        // The status page caches node rows per identity: an administrator-only
-        // ("hidden") node is absent from the anonymous list, so the cache must
-        // be dropped for the next poll to include it.
-        KomariRepository.invalidateCache()
     }
 
     /** Flips the local signed-in flag for [accountId]. */

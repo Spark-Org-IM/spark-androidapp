@@ -5,20 +5,17 @@ import android.content.SharedPreferences
 import java.net.URI
 
 /**
- * The four configurable instance addresses plus their auto-sync fallbacks.
+ * The configurable instance addresses plus their auto-sync fallbacks.
  *
  * Defaults:
  *  - sync source: the GitHub Pages services.json (required, never blank)
  *  - main business server: blank = auto from the sync source
- *  - status server: blank = auto from the sync source's STATUS, else the
- *    built-in default
  *  - forum server: blank = auto from the sync source's FORUM, else the
  *    built-in default
  *
- * `autoMainUrl` / `autoStatusUrl` / `autoForumUrl` are the last successfully
- * synced values. They are persisted even while the corresponding input is
- * blank, so a broken sync source never leaves the app without a usable
- * address.
+ * `autoMainUrl` / `autoForumUrl` are the last successfully synced values. They
+ * are persisted even while the corresponding input is blank, so a broken sync
+ * source never leaves the app without a usable address.
  */
 internal object InstanceConfigRepository {
 
@@ -27,21 +24,16 @@ internal object InstanceConfigRepository {
     private const val PREFS_NAME = "spark_instance_config"
     private const val KEY_SYNC_URL = "sync_url"
     private const val KEY_MAIN_OVERRIDE = "main_override"
-    private const val KEY_STATUS_OVERRIDE = "status_override"
     private const val KEY_FORUM_OVERRIDE = "forum_override"
     private const val KEY_AUTO_MAIN = "auto_main"
-    private const val KEY_AUTO_STATUS = "auto_status"
     private const val KEY_AUTO_FORUM = "auto_forum"
     private const val KEY_MIGRATED = "migrated_from_home_url"
 
-    /** New static sync source; it carries HOME, FORUM and STATUS. */
+    /** New static sync source; it carries HOME and FORUM. */
     const val DEFAULT_SYNC_URL = "https://spark-org-im.github.io/api/services.json"
 
     /** Built-in main site used when no override and no synced value exist. */
     const val DEFAULT_MAIN_URL = SettingsRepository.DEFAULT_HOME_URL
-
-    /** Built-in status server used when neither the override nor sync has one. */
-    const val DEFAULT_STATUS_URL = "https://status.sparkorg.dpdns.org"
 
     /** Built-in forum server used when neither the override nor sync has one. */
     const val DEFAULT_FORUM_URL = "https://forum.sparkorg.dpdns.org"
@@ -92,12 +84,6 @@ internal object InstanceConfigRepository {
         return normalizeUrl(prefs(context).getString(KEY_MAIN_OVERRIDE, null))
     }
 
-    /** Manual status override, or null when the status server is auto. */
-    fun statusOverride(context: Context): String? {
-        migrateIfNeeded(context)
-        return normalizeUrl(prefs(context).getString(KEY_STATUS_OVERRIDE, null))
-    }
-
     /** Manual forum override, or null when the forum server is auto. */
     fun forumOverride(context: Context): String? {
         migrateIfNeeded(context)
@@ -114,19 +100,6 @@ internal object InstanceConfigRepository {
         }
         val value = normalizeUrl(raw) ?: return false
         editor.putString(KEY_MAIN_OVERRIDE, value).apply()
-        return true
-    }
-
-    /** Stores/clears the status manual override; blank clears it. */
-    fun setStatusOverride(context: Context, raw: String?): Boolean {
-        migrateIfNeeded(context)
-        val editor = prefs(context).edit()
-        if (raw.isNullOrBlank()) {
-            editor.remove(KEY_STATUS_OVERRIDE).apply()
-            return true
-        }
-        val value = normalizeUrl(raw) ?: return false
-        editor.putString(KEY_STATUS_OVERRIDE, value).apply()
         return true
     }
 
@@ -149,12 +122,6 @@ internal object InstanceConfigRepository {
         return normalizeUrl(prefs(context).getString(KEY_AUTO_MAIN, null))
     }
 
-    /** Last successfully synced status address, or null. */
-    fun autoStatus(context: Context): String? {
-        migrateIfNeeded(context)
-        return normalizeUrl(prefs(context).getString(KEY_AUTO_STATUS, null))
-    }
-
     /** Last successfully synced forum address, or null. */
     fun autoForum(context: Context): String? {
         migrateIfNeeded(context)
@@ -169,14 +136,6 @@ internal object InstanceConfigRepository {
         editor.apply()
     }
 
-    fun setAutoStatus(context: Context, raw: String?) {
-        migrateIfNeeded(context)
-        val editor = prefs(context).edit()
-        val value = normalizeUrl(raw)
-        if (value == null) editor.remove(KEY_AUTO_STATUS) else editor.putString(KEY_AUTO_STATUS, value)
-        editor.apply()
-    }
-
     fun setAutoForum(context: Context, raw: String?) {
         migrateIfNeeded(context)
         val editor = prefs(context).edit()
@@ -188,10 +147,6 @@ internal object InstanceConfigRepository {
     /** Effective main business URL: manual override, synced value, default. */
     fun effectiveMain(context: Context): String =
         mainOverride(context) ?: autoMain(context) ?: DEFAULT_MAIN_URL
-
-    /** Effective status URL: manual override, synced value, default. */
-    fun effectiveStatus(context: Context): String =
-        statusOverride(context) ?: autoStatus(context) ?: DEFAULT_STATUS_URL
 
     /** Effective forum URL: manual override, synced value, default. */
     fun effectiveForum(context: Context): String =

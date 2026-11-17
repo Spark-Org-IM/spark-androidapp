@@ -21,10 +21,6 @@
             android:icon="@drawable/ic_forum"
             android:title="@string/menu_forum" />
         <item
-            android:id="@+id/nav_status"
-            android:icon="@drawable/ic_status"
-            android:title="@string/menu_status" />
-        <item
             android:id="@+id/nav_search"
             android:icon="@drawable/ic_search"
             android:title="@string/menu_search" />

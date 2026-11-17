@@ -1,8 +1,8 @@
 # Spark ORG Android — 开发交接（HANDOVER）
 
-> 更新时间：2026-11-14  
+> 更新时间：2026-11-17  
 > 分支：`dev-261106`  
-> 最新提交：本轮管理 Hub + 论坛管理 + 下拉刷新（本文件同批提交）；上一提交 `c72d290`（论坛管理）<br>
+> 最新提交：剥离服务器状态功能（前台页面、状态账号、状态地址、管理入口），代码移至 `~/Projects/spark-manage-aapp`<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -18,9 +18,9 @@
   - 两条路径最终都保存 **v2 个人令牌 `spark_...`**；
   - 令牌名可自定义（Web 端 `/profile` 用于区分设备）。
 - 侧栏底部：用户 + 设置一排置底；登录后显示头像和全名。
-- 实例地址：同步源 / 主业务 / 状态服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
+- 实例地址：同步源 / 主业务 / 论坛服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
 - 设置页地址板块改为单行入口，进入新的实例地址页。
-- 内容管理（MVP）：侧栏「管理」→ 管理菜单（主页 / 论坛 / 状态页）→ 主页管理；`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
+- 内容管理（MVP）：侧栏「管理」→ 管理菜单（主页 / 论坛）→ 主页管理；`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
 - 论坛管理（讨论 MVP）：管理菜单 → 论坛 → 讨论列表；按 Flarum `can*` 标志提供置顶 / 锁定 / 隐藏 / 删除；删除二次确认；未登录论坛时引导到账户页论坛 Tab。帖子 / 标签 / 用户管理仍待后续。
 - 新闻体系（Phase 0-4）：
   - 新闻列表改为 `picks` 置顶 → 最新 → 折叠归档三段；置顶不受 `active` 影响；
@@ -32,7 +32,7 @@
   - 实例地址增加第四项「论坛服务器」（手动 / 自动 / 内置默认）；
   - `services.FORUM` 自动同步；论坛地址变化时清除本机论坛令牌；
   - 独立的 `spark_forum_session` 加密存储，只存 token / userId / 显示名，不存密码；
-  - 账户页新增「论坛」Tab，与主页 / 状态账号并列管理论坛登录；
+  - 账户页新增「论坛」Tab，与主页账号并列管理论坛登录；
   - 侧栏「论坛」入口：讨论列表、搜索、标签筛选、分页、讨论详情、回复；
   - 登录发帖：`POST /api/token` 换取独立论坛 token；新帖 / 回复走 Flarum JSON:API；
   - 主标签单选必选，其它标签多选；未登录浏览，登录后才能发帖。
@@ -99,11 +99,9 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `data/InstanceConfigRepository.kt` | 四地址、手动/自动、迁移、`autoMain`/`autoStatus`/`autoForum` |
-| `data/InstanceSyncService.kt` | 新 `services.json` 同步（HOME/FORUM/STATUS）、凭据测试、自动退出、缓存清理 |
+| `data/InstanceConfigRepository.kt` | 地址配置、手动/自动、迁移、`autoMain`/`autoForum` |
+| `data/InstanceSyncService.kt` | 新 `services.json` 同步（HOME/FORUM）、凭据测试、自动退出、缓存清理 |
 | `data/HomeUrlRepository.kt` | 旧单地址兼容门面（主业务地址） |
-| `data/KomariApi.kt` | 状态 API，全部按 `effectiveStatus` 请求 |
-| `data/KomariRepository.kt` | 节点轮询、状态缓存 |
 | `ui/settings/InstanceAddressFragment.kt` | 实例地址编辑页 |
 | `ui/settings/SettingsFragment.kt` | 设置页：实例地址单行入口 + 其他设置 |
 
@@ -113,7 +111,7 @@
 | --- | --- |
 | `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、管理入口、返回分发 |
 | `res/layout/activity_main.xml` | NavigationView + 固定底部一行 + 管理行 |
-| `res/menu/activity_main_drawer.xml` | 6 个主菜单项（论坛、搜索等；账户/设置已移出） |
+| `res/menu/activity_main_drawer.xml` | 主菜单项（论坛、搜索等；账户/设置已移出） |
 | `ui/widget/FadingTextView.kt` | 超长名字右侧渐隐 |
 
 ### 内容管理
@@ -121,7 +119,7 @@
 | 文件 | 作用 |
 | --- | --- |
 | `data/AdminApi.kt` | v2 管理传输：站点语言、列表、history raw、公开详情合并 fallback、保存/删除、用户管理预留接口 |
-| `ui/admin/AdminHubActivity.kt` | 管理菜单：主页管理 / 论坛管理（已实现讨论 MVP）/ 状态页管理（计划） |
+| `ui/admin/AdminHubActivity.kt` | 管理菜单：主页管理 / 论坛管理（已实现讨论 MVP） |
 | `ui/admin/AdminActivity.kt` | 主页管理列表、权限 Tab、新增/删除、401/403 处理；新闻 Tab 的溢出菜单进入首页 picker |
 | `ui/admin/AdminForumActivity.kt` | 论坛管理：讨论列表、搜索、分页、置顶/锁定/隐藏/删除 |
 | `ui/admin/AdminForumAdapter.kt` | 论坛管理讨论行；按 `can*` 显示「管理」 |
@@ -130,7 +128,7 @@
 | `ui/admin/AdminHomeNewsActivity.kt` | 首页置顶 picker：增/删/上下移动、409 冲突刷新 |
 | `ui/admin/AdminHomeNewsAdapter.kt` | 置顶行（序号、标题、上移/下移/移除） |
 | `res/layout/activity_admin.xml` | 主页管理列表布局 |
-| `res/layout/activity_admin_hub.xml` | 管理菜单布局（主页 / 论坛 / 状态页） |
+| `res/layout/activity_admin_hub.xml` | 管理菜单布局（主页 / 论坛） |
 | `res/layout/activity_admin_forum.xml` | 论坛管理布局（搜索 / 列表 / 登录提示） |
 | `res/layout/item_admin_forum_discussion.xml` | 论坛管理讨论行 |
 | `res/layout/activity_admin_edit.xml` | 编辑页布局 |
@@ -138,7 +136,7 @@
 | `res/layout/activity_admin_home_news.xml` | 首页 picker 布局 |
 | `res/layout/item_admin_home_news.xml` | 首页 picker 行布局 |
 | `res/menu/menu_admin.xml` | 管理页溢出菜单（首页新闻，仅新闻 Tab 可见） |
-| `dev-docs/admin-hub-plan.md` | 管理 Hub、论坛管理、状态页管理的范围与实施计划 |
+| `dev-docs/admin-hub-plan.md` | 管理 Hub、论坛管理的范围与实施计划 |
 
 ### 论坛（Flarum）
 
@@ -350,33 +348,32 @@ https://spark-org-im.github.io/api/services.json
   "home_domain": "sparkorg.dpdns.org",
   "services": {
     "HOME": "sparkorg.dpdns.org",
-    "FORUM": "forum.sparkorg.dpdns.org",
-    "STATUS": "status.sparkorg.dpdns.org"
+    "FORUM": "forum.sparkorg.dpdns.org"
   }
 }
 ```
 
-也兼容纯文本 `home.txt` / `domain.txt`（只提供主业务；状态/论坛保持旧值/默认）。
+也兼容纯文本 `home.txt` / `domain.txt`（只提供主业务；论坛保持旧值/默认）。
+`services.STATUS` 仍可能出现在源里，但本应用已不读取。
 
 **旧的 `api/domain.json` 已 404，不要再用。**
 
 ### 5.3 自动同步规则
 
-- 同步**不会填写用户留空的输入框**；只更新 `autoMainUrl` / `autoStatusUrl` / `autoForumUrl` 和页面上的「当前生效」。
-- 主业务/状态有手动值时：只更新 auto 缓存，不改生效地址、不测试、不退出。
+- 同步**不会填写用户留空的输入框**；只更新 `autoMainUrl` / `autoForumUrl` 和页面上的「当前生效」。
+- 主业务有手动值时：只更新 auto 缓存，不改生效地址、不测试、不退出。
 - 论坛没有对应的主站凭据，自动同步只更新 `autoForumUrl`；论坛地址实际变化时清除本机论坛令牌（`ForumSessionStore.clear`）。
 - 自动地址变化且账户已登录：
-  - 旧凭据在新地址可用（主业务 `GET /api/v2/me.json`；状态 `GET /api/me`）→ 直接更新，保留登录；
+  - 旧凭据在新地址可用（主业务 `GET /api/v2/me.json`）→ 直接更新，保留登录；
   - 被拒绝（401/403 等）→ 旧地址尽力撤销/注销，清本地会话，更新地址；
   - 不可达 / 5xx → 保留旧地址和登录，下次再试。
-- 主业务生效变化 → `ContentCache.clearAll()`；状态变化 → `KomariRepository.invalidateCache()`。
+- 主业务生效变化 → `ContentCache.clearAll()`。
 
 ### 5.4 保存页面规则（手动保存）
 
 - 保存前展示 diff（含论坛地址）。
 - 按**生效地址**判断冲突：
   - 主业务变化 + `home` 已登录 → 拒绝该字段；
-  - 状态变化 + `status` 已登录 → 拒绝该字段；
   - 论坛变化不参与冲突判断，只清本机论坛令牌。
 - 只提供「只保存不冲突项 / 去账号页 / 取消」。
 - **保存绝不自动退出**；自动退出只发生在同步动作。
@@ -406,14 +403,12 @@ https://spark-org-im.github.io/api/services.json
 ```text
 管理
   ├─ 主页     → AdminActivity（已实现）
-  ├─ 论坛     → AdminForumActivity（讨论管理 MVP）
-  └─ 状态页   → 计划中（说明对话框）
+  └─ 论坛     → AdminForumActivity（讨论管理 MVP）
 ```
 
 - 主页入口打开现有 `AdminActivity`；其标题为「主页管理」。
 - 论坛入口打开 `AdminForumActivity`：使用论坛令牌，按 `can*` 提供置顶 / 锁定 / 隐藏 / 删除；未登录时引导到账户页论坛 Tab。
-- 状态页入口带「计划中」标记，点击只展示实施范围，不发请求。
-- 当前 Hub 可见性仍按主页内容权限；论坛 / 状态管理正式实现后改为按服务独立权限。
+- 当前 Hub 可见性：主页权限或论坛已登录；两个管理页各自再校验自己的权限。
 - 详细计划见 `dev-docs/admin-hub-plan.md`。
 
 ### 6.3 AdminActivity（主页管理，MVP）
@@ -747,6 +742,14 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - **注意**：`PATCH` 字段仍需用管理员账号在真实论坛验证；若论坛版本不接受 `isHidden`，需改为对应隐藏端点。
 - 帖子 / 标签 / 用户管理尚未实现。
 
+### 7.10 服务器状态剥离
+
+- 服务器状态（Komari）功能已从本应用移除，准备作为独立软件继续开发。
+- 移除内容：`ui/status/*`、`data/Komari*.kt`、`data/MetricsHistoryStore.kt`、状态相关布局/图标/文案、抽屉 `nav_status`、导航图 `nav_status` / `nav_status_detail`、状态账号（`Kind.STATUS`）、实例地址中的「状态服务器」、设置页「状态刷新间隔」、管理菜单「状态页」入口。
+- 保留：`services.json` 中 `services.STATUS` 仍可被解析器忽略；`InstanceSyncService` 只同步 HOME / FORUM。
+- 代码存放：`~/Projects/spark-manage-aapp`（含源码、资源、中英文案与 `docs/PORTING.md` 接入说明）。
+- 本应用不再需要 `status` 账号；已登录过状态账号的旧安装会在升级后自然忽略该会话。
+
 ---
 
 ## 8. 待办 / 已知限制
@@ -756,7 +759,6 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
 5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
-6. 状态服务器地址由 `KomariApi` 动态读取；所有调用点都已传 `Context`。
 7. 启动同步在内容预取之前执行；同步失败不会阻塞 App。
 8. 自部署实例如果使用 HTTP，Android 的 cleartext 策略可能阻止请求；当前未改 `usesCleartextTraffic`。
 9. Device Code scopes 当前不传 = 全部权限；不要添加收窄 UI（产品决定）。
@@ -768,8 +770,8 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 15. 论坛前台只做只读 + 登录发帖：编辑/点赞/通知/私信/举报未做；管理端只做了讨论置顶/锁定/隐藏/删除，帖子/标签/用户未做。
 16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
-18. 论坛管理的 `PATCH /api/discussions/{id}` 字段（`isSticky` / `isLocked` / `isHidden`）仍需用管理员账号在真实论坛验证；状态页管理仍仅计划。见 `dev-docs/admin-hub-plan.md`。
-19. 管理菜单当前仍按主页内容权限显示；论坛 / 状态管理正式落地后需改为按服务独立权限。
+18. 论坛管理的 `PATCH /api/discussions/{id}` 字段（`isSticky` / `isLocked` / `isHidden`）仍需用管理员账号在真实论坛验证。见 `dev-docs/admin-hub-plan.md`。
+19. 管理菜单当前按「主页内容权限或论坛已登录」显示；论坛管理页会再校验论坛侧的 `can*`。
 20. Flarum 的 Pusher / WebSocket push 未接入；当前用下拉刷新手动获取最新内容。接入 push 需要 Pusher 客户端、频道鉴权和后台/前台生命周期处理，单独立项。
 
 ---
@@ -803,13 +805,13 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 浏览器 Device Code 登录、拒绝、取消、过期、杀进程恢复。
 - Web `/profile` 能看到对应令牌；登出后令牌失效。
 - 自定义令牌名只影响 Web 显示；App 不显示。
-- 「论坛」Tab：论坛用户名/密码登录、退出；不影响主页/状态登录；论坛页登录入口直达该 Tab。
+- 「论坛」Tab：论坛用户名/密码登录、退出；不影响主页登录；论坛页登录入口直达该 Tab。
 
 ### 实例地址
 
 - 设置页单行入口进入。
-- 默认主/状态留空，当前生效来自 `services.json`。
-- 主/状态已登录时手动保存被拒；“去账号页”定位 Tab；退出后保存成功。
+- 默认主/论坛留空，当前生效来自 `services.json`。
+- 主业务已登录时手动保存被拒；“去账号页”定位 Tab；退出后保存成功。
 - “立即更新”不填输入框，只更新生效地址。
 - 同步源改错 → 保留旧地址/登录。
 - 地址变化 → 缓存清理。
@@ -825,7 +827,6 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 管理员侧栏按钮出现；非管理员隐藏。
 - 侧栏「管理」进入管理菜单；主页入口进入主页管理，标题为「主页管理」。
 - 论坛入口进入论坛管理；未登录论坛时显示登录提示，登录返回后自动加载。
-- 状态页显示「计划中」；点击只弹说明，不发请求。
 - 论坛管理：非管理员无「管理」按钮或 403；管理员可置顶 / 锁定 / 隐藏 / 删除（删除需确认）。
 - 论坛列表、讨论详情、论坛管理列表支持下拉刷新；刷新失败不清空已有内容。
 - 新闻/联系人/平台列表、新增、修改、删除。
@@ -932,13 +933,13 @@ Content-Type: application/json
 
 1. 在 CodeOnTheGo 构建本轮提交（管理 Hub + 论坛管理 + 新闻体系 + 论坛），先修编译错误。
 2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情/管理 picker。
-3. 验证管理菜单：主页管理入口、论坛管理入口、状态页计划弹窗。
+3. 验证管理菜单：主页管理入口、论坛管理入口。
 4. 用论坛 **管理员账号** 验证讨论置顶 / 锁定 / 隐藏 / 删除；如果 `isHidden` 不生效，按真实论坛请求修正字段。
 5. 验证论坛前台：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
 6. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
 7. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
 8. 用户管理 Tab 单独排期（接口已就绪）。
-9. 论坛帖子 / 标签 / 用户管理、状态页管理按 `dev-docs/admin-hub-plan.md` 继续。
+9. 论坛帖子 / 标签 / 用户管理按 `dev-docs/admin-hub-plan.md` 继续。
 10. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
 
 ---
@@ -946,7 +947,8 @@ Content-Type: application/json
 ## 12. 重要原则
 
 - **管理编辑器是多语言，不是双语**：语言列表来自 `/api/v2/site.json`，字段 map 动态生成，保存时保留旧/未知语言 key。
-- **管理按服务分层**：主页、论坛、状态页是独立系统，权限互不继承；Hub 每个入口独立判断，不能用一个管理员开关覆盖全部。
+- **管理按服务分层**：主页、论坛是独立系统，权限互不继承；Hub 每个入口独立判断，不能用一个管理员开关覆盖全部。
+- **服务器状态已剥离**：不要再把 Komari / 状态账号 / 状态地址加回本应用；代码在 `~/Projects/spark-manage-aapp`。
 - **首页置顶只看 `picks`**：不要再用新闻自身的 `active` 决定置顶；`picks` 为空时首页隐藏新闻块，不回退全部新闻。
 - **新闻与论坛是两套体系**：新闻只使用站点 v2 API，不抓取论坛、不交叉发布；论坛不可达不影响新闻。
 - **不直接改 Web 仓库**：需要 Web 改动时写进反馈。

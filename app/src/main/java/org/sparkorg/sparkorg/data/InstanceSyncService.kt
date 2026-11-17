@@ -6,16 +6,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Synchronizes the four instance addresses from the static sync source.
+ * Synchronizes the main and forum addresses from the static sync source.
  *
  * The source (default: `spark-org-im.github.io/api/services.json`) returns
- * either JSON with `home_domain` + `services.STATUS` / `services.FORUM`, or a
- * plain-text home domain (the `home.txt` / `domain.txt` endpoints).
+ * either JSON with `home_domain` + `services.FORUM`, or a plain-text home
+ * domain (the `home.txt` / `domain.txt` endpoints).
  *
  * Automatic updates never fill the user's blank input fields; they update the
- * cached `autoMainUrl` / `autoStatusUrl` / `autoForumUrl` only. If an account
- * is signed in and the effective main/status address changes, the old
- * credential is probed against the new address first:
+ * cached `autoMainUrl` / `autoForumUrl` only. If an account is signed in and
+ * the effective main address changes, the old credential is probed against the
+ * new address first:
  *
  *  - accepted  → apply the new address and keep the session;
  *  - rejected  → revoke on the old server, clear the local session, apply;
@@ -41,18 +41,15 @@ internal object InstanceSyncService {
     data class Outcome(
         val success: Boolean,
         val mainUrl: String,
-        val statusUrl: String,
         val forumUrl: String,
         val mainChanged: Boolean,
-        val statusChanged: Boolean,
         val forumChanged: Boolean,
         val mainHeld: Boolean,
-        val statusHeld: Boolean,
         val signedOutAccounts: List<String>,
         val messages: List<String>
     )
 
-    private data class Parsed(val home: String?, val status: String?, val forum: String?)
+    private data class Parsed(val home: String?, val forum: String?)
 
     private enum class CredentialCheck { VALID, INVALID, UNREACHABLE }
 
@@ -61,7 +58,6 @@ internal object InstanceSyncService {
         val messages = ArrayList<String>()
         val signedOut = ArrayList<String>()
         val oldMain = InstanceConfigRepository.effectiveMain(context)
-        val oldStatus = InstanceConfigRepository.effectiveStatus(context)
         val oldForum = InstanceConfigRepository.effectiveForum(context)
 
         val parsed = try {
@@ -75,20 +71,16 @@ internal object InstanceSyncService {
             return Outcome(
                 success = false,
                 mainUrl = oldMain,
-                statusUrl = oldStatus,
                 forumUrl = oldForum,
                 mainChanged = false,
-                statusChanged = false,
                 forumChanged = false,
                 mainHeld = false,
-                statusHeld = false,
                 signedOutAccounts = signedOut,
                 messages = messages
             )
         }
 
         var mainHeld = false
-        var statusHeld = false
 
         // ── Main business server ──────────────────────────────────────────
         parsed.home?.let { home ->
@@ -118,33 +110,6 @@ internal object InstanceSyncService {
             }
         }
 
-        // ── Status server ─────────────────────────────────────────────────
-        parsed.status?.let { status ->
-            if (InstanceConfigRepository.statusOverride(context) != null) {
-                InstanceConfigRepository.setAutoStatus(context, status)
-            } else if (status == oldStatus || !AccountRepository.isSignedIn(context, "status")) {
-                InstanceConfigRepository.setAutoStatus(context, status)
-            } else {
-                when (checkStatusCredential(context, status)) {
-                    CredentialCheck.VALID -> {
-                        InstanceConfigRepository.setAutoStatus(context, status)
-                        messages.add("Status server updated; existing login kept.")
-                    }
-                    CredentialCheck.INVALID -> {
-                        revokeStatusOnOld(context, oldStatus)
-                        AccountRepository.clearSession(context, "status")
-                        InstanceConfigRepository.setAutoStatus(context, status)
-                        signedOut.add("status")
-                        messages.add("Status server updated; old login was signed out.")
-                    }
-                    CredentialCheck.UNREACHABLE -> {
-                        statusHeld = true
-                        messages.add("Status server update held: $status is unreachable.")
-                    }
-                }
-            }
-        }
-
         // ── Forum server ──────────────────────────────────────────────────
         // The forum token is separate from the main-site account, so the
         // automatic sync never probes or revokes it. It is cleared below if
@@ -154,14 +119,10 @@ internal object InstanceSyncService {
         }
 
         val newMain = InstanceConfigRepository.effectiveMain(context)
-        val newStatus = InstanceConfigRepository.effectiveStatus(context)
         val newForum = InstanceConfigRepository.effectiveForum(context)
         if (newMain != oldMain) {
             ContentCache.clearAll(context)
             messages.add("Content cache cleared for the new main server.")
-        }
-        if (newStatus != oldStatus) {
-            KomariRepository.invalidateCache()
         }
         if (newForum != oldForum) {
             ForumSessionStore.clear(context)
@@ -171,13 +132,10 @@ internal object InstanceSyncService {
         return Outcome(
             success = true,
             mainUrl = newMain,
-            statusUrl = newStatus,
             forumUrl = newForum,
             mainChanged = newMain != oldMain,
-            statusChanged = newStatus != oldStatus,
             forumChanged = newForum != oldForum,
             mainHeld = mainHeld,
-            statusHeld = statusHeld,
             signedOutAccounts = signedOut,
             messages = messages
         )
@@ -203,16 +161,6 @@ internal object InstanceSyncService {
         }
     }
 
-    private fun checkStatusCredential(context: Context, newBase: String): CredentialCheck {
-        val token = SessionStore.getToken(context, "status")
-            ?: return CredentialCheck.INVALID
-        return when (KomariApi.checkMeAt(newBase, token)) {
-            true -> CredentialCheck.VALID
-            false -> CredentialCheck.INVALID
-            null -> CredentialCheck.UNREACHABLE
-        }
-    }
-
     // ── old-server revocation ─────────────────────────────────────────────
 
     private fun revokeHomeOnOld(context: Context, oldBase: String) {
@@ -224,11 +172,6 @@ internal object InstanceSyncService {
         } else {
             SiteAuthApi.logout(oldBase, token)
         }
-    }
-
-    private fun revokeStatusOnOld(context: Context, oldBase: String) {
-        val token = SessionStore.getToken(context, "status") ?: return
-        KomariApi.logoutAt(oldBase, token)
     }
 
     // ── source parsing ────────────────────────────────────────────────────
@@ -264,11 +207,11 @@ internal object InstanceSyncService {
 
     private fun parse(body: String): Parsed? {
         if (!body.startsWith("{")) {
-            // home.txt / domain.txt: one bare domain, no status/forum data.
+            // home.txt / domain.txt: one bare domain, no forum data.
             val home = InstanceConfigRepository.normalizeUrl(
                 body.lineSequence().firstOrNull { it.isNotBlank() }
             )
-            return home?.let { Parsed(it, null, null) }
+            return home?.let { Parsed(it, null) }
         }
 
         return try {
@@ -279,16 +222,13 @@ internal object InstanceSyncService {
                     value(services, "HOME")
                 }
             )
-            val status = InstanceConfigRepository.normalizeUrl(
-                value(services, "STATUS")
-            )
             val forum = InstanceConfigRepository.normalizeForumUrl(
                 value(services, "FORUM")
             )
-            if (home == null && status == null && forum == null) {
+            if (home == null && forum == null) {
                 null
             } else {
-                Parsed(home, status, forum)
+                Parsed(home, forum)
             }
         } catch (e: Exception) {
             AppLog.w(TAG, "Malformed sync source", e)

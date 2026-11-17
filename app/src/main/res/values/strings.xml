@@ -22,46 +22,12 @@
     <string name="news_group_inactive_toggle">Expand or collapse archived news</string>
     <string name="contact_empty">No contacts yet.</string>
 
-    <string name="menu_status">Status</string>
-    <string name="status_empty">No server status available.</string>
-    <string name="status_node_specs">%1$s · %2$d cores</string>
-    <string name="status_node_online">Online</string>
-    <string name="status_node_offline">Offline</string>
 
-    <string name="status_detail_unknown_node">Unknown node</string>
-    <string name="status_detail_no_data">Waiting for data…</string>
-    <string name="status_detail_updated_at">Updated %1$s</string>
-    <string name="status_detail_cores">%1$d cores</string>
-    <string name="status_detail_cores_physical">%1$d (%2$d physical)</string>
 
     <!-- Fast refresh: 30s window of 1s polls; the stop label carries the remaining seconds. -->
-    <string name="status_detail_fast_refresh">Fast refresh</string>
-    <string name="status_detail_fast_stop">Stop (%1$ds)</string>
 
-    <string name="status_detail_cpu">CPU</string>
-    <string name="status_detail_memory">Memory</string>
-    <string name="status_detail_swap">Swap</string>
-    <string name="status_detail_load">Load average</string>
-    <string name="status_detail_network">Network</string>
-    <string name="status_detail_connections">Connections</string>
-    <string name="status_detail_disk">Storage</string>
-    <string name="status_detail_specs">Specifications</string>
 
-    <string name="status_detail_value_pair">%1$s / %2$s</string>
-    <string name="status_detail_load_value">1m %1$.2f · 5m %2$.2f · 15m %3$.2f</string>
-    <string name="status_detail_network_value">↑ %1$s · ↓ %2$s</string>
-    <string name="status_detail_connections_value">TCP %1$d · UDP %2$d</string>
 
-    <string name="status_detail_spec_cpu">Processor</string>
-    <string name="status_detail_spec_cores">CPU cores</string>
-    <string name="status_detail_spec_arch">Architecture</string>
-    <string name="status_detail_spec_os">Operating system</string>
-    <string name="status_detail_spec_kernel">Kernel</string>
-    <string name="status_detail_spec_gpu">GPU</string>
-    <string name="status_detail_spec_virtualization">Virtualization</string>
-    <string name="status_detail_spec_region">Region</string>
-    <string name="status_detail_spec_mem">Memory total</string>
-    <string name="status_detail_spec_disk">Disk total</string>
 
     <string name="search_hint">Search news and contacts</string>
     <string name="search_empty_prompt">Enter a keyword to search news and contacts.</string>
@@ -199,10 +165,6 @@
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark (pure black)</string>
 
-    <string name="settings_status_poll_title">Status refresh interval</string>
-    <string name="settings_status_poll_15s">Every 15 seconds</string>
-    <string name="settings_status_poll_30s">Every 30 seconds</string>
-    <string name="settings_status_poll_60s">Every 60 seconds</string>
 
     <string name="settings_logging_title">Diagnostics</string>
     <string name="settings_logging_switch">Record logs</string>
@@ -215,7 +177,6 @@
     <string name="account_tab_default">Account %1$d</string>
     <string name="account_name_unknown">Not signed in</string>
     <string name="account_kind_home">Home</string>
-    <string name="account_kind_status">Status</string>
     <string name="account_kind_forum">Forum</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_sign_out">Sign out</string>
@@ -302,16 +263,14 @@
 
     <!-- Instance address page -->
     <string name="settings_instance_title">Instance addresses</string>
-    <string name="settings_instance_summary">Main: %1$s\nStatus: %2$s\nForum: %3$s</string>
+    <string name="settings_instance_summary">Main: %1$s\nForum: %2$s</string>
     <string name="instance_address_title">Instance addresses</string>
-    <string name="instance_address_desc">Blank main/status/forum fields use the sync source or built-in default. Automatic sync never fills these fields in.</string>
+    <string name="instance_address_desc">Blank main/forum fields use the sync source or built-in default. Automatic sync never fills these fields in.</string>
     <string name="instance_sync_label">Sync server (required)</string>
     <string name="instance_sync_hint">https://…/api/services.json</string>
     <string name="instance_sync_source">Sync source: %1$s</string>
     <string name="instance_main_label">Main business server</string>
     <string name="instance_main_hint">Blank = automatic</string>
-    <string name="instance_status_label">Status server</string>
-    <string name="instance_status_hint">Blank = automatic</string>
     <string name="instance_forum_label">Forum server</string>
     <string name="instance_forum_hint">Blank = automatic (https://forum.example.com)</string>
     <string name="instance_effective">Effective: %1$s</string>
@@ -321,10 +280,8 @@
     <string name="instance_sync_failed">Sync failed; the old addresses were kept.</string>
     <string name="instance_sync_done">Sync finished.</string>
     <string name="instance_sync_main_changed">Main server updated: %1$s</string>
-    <string name="instance_sync_status_changed">Status server updated: %1$s</string>
     <string name="instance_sync_forum_changed">Forum server updated: %1$s (forum sign-in cleared)</string>
     <string name="instance_sync_main_held">Main server update held (unreachable); old address kept.</string>
-    <string name="instance_sync_status_held">Status server update held (unreachable); old address kept.</string>
     <string name="instance_sync_signed_out">Old login signed out: %1$s</string>
     <string name="instance_no_changes">No changes.</string>
     <string name="instance_saved">Saved.</string>
@@ -341,11 +298,9 @@
     <string name="instance_conflict_title">Some changes need sign-out</string>
     <string name="instance_diff_sync">Sync server: %1$s → %2$s</string>
     <string name="instance_diff_main">Main server: %1$s → %2$s</string>
-    <string name="instance_diff_status">Status server: %1$s → %2$s</string>
     <string name="instance_diff_forum">Forum server: %1$s → %2$s</string>
     <string name="instance_forum_login_cleared">The local forum sign-in will be cleared.</string>
     <string name="instance_conflict_home">Main server is still signed in. Sign out on the Account page first.</string>
-    <string name="instance_conflict_status">Status server is still signed in. Sign out on the Account page first.</string>
     <string name="instance_save_non_conflicting">Save other changes</string>
     <string name="instance_go_account">Go to Account</string>
 
@@ -357,8 +312,6 @@
     <string name="admin_hub_desc">Choose which service to manage.</string>
     <string name="admin_hub_home_summary">News, contacts and open platform</string>
     <string name="admin_hub_forum_summary">Discussions: pin, lock, hide and delete</string>
-    <string name="admin_hub_status_summary">Nodes, announcements and maintenance</string>
-    <string name="admin_hub_planned">Planned</string>
     <string name="admin_forum_title">Forum management</string>
     <string name="admin_forum_search_hint">Search discussions</string>
     <string name="admin_forum_search">Search</string>
@@ -385,8 +338,6 @@
     <string name="admin_forum_session_expired">Forum sign-in expired. Sign in again.</string>
     <string name="admin_forum_forbidden">This forum account has no permission for that action.</string>
     <string name="admin_forum_failed">Could not complete the action.</string>
-    <string name="admin_hub_status_plan_title">Status management (planned)</string>
-    <string name="admin_hub_status_plan_message">Planned scope: manage nodes, announcements and maintenance windows. It needs a Komari administrator account. The admin endpoints must be verified against the deployed Komari version before implementation.</string>
     <string name="admin_kind_news">News</string>
     <string name="admin_kind_contact">Contacts</string>
     <string name="admin_kind_platform">Open platform</string>
