@@ -1,8 +1,8 @@
 # Spark ORG Android — 开发交接（HANDOVER）
 
-> 更新时间：2026-11-17  
+> 更新时间：2026-11-18  
 > 分支：`dev-261106`  
-> 最新提交：剥离服务器状态功能（前台页面、状态账号、状态地址、管理入口），代码移至 `~/Projects/spark-manage-aapp`<br>
+> 最新提交：剥离管理功能（管理菜单、主页内容管理、论坛管理），代码移至 `~/Projects/spark-manage-aapp`<br>
 > `main` 未改动；`~/Projects/Service-Newsite` 不做任何修改，Web 侧问题只反馈给用户。
 
 ---
@@ -20,13 +20,12 @@
 - 侧栏底部：用户 + 设置一排置底；登录后显示头像和全名。
 - 实例地址：同步源 / 主业务 / 论坛服务器 三项配置；新 `services.json` 同步源；自动同步、凭据测试、保存冲突。
 - 设置页地址板块改为单行入口，进入新的实例地址页。
-- 内容管理（MVP）：侧栏「管理」→ 管理菜单（主页 / 论坛）→ 主页管理；`AdminActivity`（新闻 / 联系人 / 开放平台 Tab）、`AdminEditActivity`（按 `site.json` 语言列表动态生成的编辑表单）；新增 / 编辑 / 删除均走 v2 管理 API；原始 payload 优先取 `history.json`，保留未展示字段与旧语言 key。
-- 论坛管理（讨论 MVP）：管理菜单 → 论坛 → 讨论列表；按 Flarum `can*` 标志提供置顶 / 锁定 / 隐藏 / 删除；删除二次确认；未登录论坛时引导到账户页论坛 Tab。帖子 / 标签 / 用户管理仍待后续。
+- 管理功能已全部迁出：侧栏「管理」入口、管理菜单、主页内容管理（新闻 / 联系人 / 开放平台）、首页新闻 picker、论坛管理（置顶 / 锁定 / 隐藏 / 删除）均不再属于本应用，代码位于 `~/Projects/spark-manage-aapp`。本应用只保留浏览、论坛发帖/回复与账户。
 - 新闻体系（Phase 0-4）：
   - 新闻列表改为 `picks` 置顶 → 最新 → 折叠归档三段；置顶不受 `active` 影响；
   - 首页「最新动态」改为读取 `/api/v2/home-news.json` 的 `picks`，为空时隐藏整块；
   - 详情支持 `date.end`、`place.geo` 地图、图片 `alt`/点击原图、原站链接、归档标签；
-  - 管理端新增首页新闻 picker（增 / 删 / 上下移动，409 冲突刷新后重试）；
+  - 首页新闻 picker 随管理功能迁出（见 `~/Projects/spark-manage-aapp`）；
   - 语言解析统一走 `SiteConfigRepository`（`site.json.languages` + 内存/磁盘缓存 + 失败退避）。
 - 论坛（Flarum）：
   - 实例地址增加第四项「论坛服务器」（手动 / 自动 / 内置默认）；
@@ -39,9 +38,8 @@
 
 ### 尚未完成
 
-- 用户管理 Tab（API 传输层已预留 `AdminApi.listUsers/createUser/...`，UI 未接）。
-- 本环境无 JDK/Android SDK，新闻体系、管理与论坛改动尚未编译，需在 CodeOnTheGo 验证。
-- 论坛只做只读 + 登录发帖：编辑/删除/点赞/通知/私信/管理均未做；无离线缓存。
+- 本环境无 JDK/Android SDK，新闻体系与论坛改动尚未编译，需在 CodeOnTheGo 验证。
+- 论坛只做只读 + 登录发帖：编辑/删除/点赞/通知/私信未做；管理操作已迁出；无离线缓存。
 - 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404；按决定暂不改默认值，等新网站 1.0.0 成为主站后统一切换。
 - 新闻体系 Phase 5 打磨（本地“新新闻”标记、服务端搜索兜底、最后更新时间）本轮不做。
 - Web 侧个人令牌 label 仍写死 `Spark ORG Android`；App 通过 `/api/v2/me/tokens` 二次铸造实现自定义名称（见 7.3）。
@@ -50,7 +48,7 @@
 
 - 本开发环境没有 JDK/Android SDK，**不能编译**。
 - 用户使用 CodeOnTheGo 构建；`b2513b5` 曾构建成功，只有一条 `extractCookie` 警告（已在 `85496b6` 修掉）。
-- **本轮新闻体系 + 管理 + 论坛改动尚未在目标机构建**，请先执行 `assembleDebug`，把编译错误反馈回来再修。
+- **本轮新闻体系 + 论坛改动尚未在目标机构建**，请先执行 `assembleDebug`，把编译错误反馈回来再修。
 - 构建命令：`./gradlew :app:assembleDebug`（或 CodeOnTheGo 的 `assembleDebug`）。
 - release 构建已关闭 R8 混淆与资源压缩（开源项目，保留类名/行号，崩溃堆栈可直接读）；`proguard-rules.pro` 保留备用。
 
@@ -109,34 +107,15 @@
 
 | 文件 | 作用 |
 | --- | --- |
-| `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、管理入口、返回分发 |
-| `res/layout/activity_main.xml` | NavigationView + 固定底部一行 + 管理行 |
+| `MainActivity.kt` | 抽屉、底部用户/设置行、头像/姓名、返回分发 |
+| `res/layout/activity_main.xml` | NavigationView + 固定底部一行 |
 | `res/menu/activity_main_drawer.xml` | 主菜单项（论坛、搜索等；账户/设置已移出） |
 | `ui/widget/FadingTextView.kt` | 超长名字右侧渐隐 |
 
-### 内容管理
+### 管理（已迁出）
 
-| 文件 | 作用 |
-| --- | --- |
-| `data/AdminApi.kt` | v2 管理传输：站点语言、列表、history raw、公开详情合并 fallback、保存/删除、用户管理预留接口 |
-| `ui/admin/AdminHubActivity.kt` | 管理菜单：主页管理 / 论坛管理（已实现讨论 MVP） |
-| `ui/admin/AdminActivity.kt` | 主页管理列表、权限 Tab、新增/删除、401/403 处理；新闻 Tab 的溢出菜单进入首页 picker |
-| `ui/admin/AdminForumActivity.kt` | 论坛管理：讨论列表、搜索、分页、置顶/锁定/隐藏/删除 |
-| `ui/admin/AdminForumAdapter.kt` | 论坛管理讨论行；按 `can*` 显示「管理」 |
-| `ui/admin/AdminEntryAdapter.kt` | 管理列表行 |
-| `ui/admin/AdminEditActivity.kt` | 动态多语言编辑表单（raw payload 为唯一数据源） |
-| `ui/admin/AdminHomeNewsActivity.kt` | 首页置顶 picker：增/删/上下移动、409 冲突刷新 |
-| `ui/admin/AdminHomeNewsAdapter.kt` | 置顶行（序号、标题、上移/下移/移除） |
-| `res/layout/activity_admin.xml` | 主页管理列表布局 |
-| `res/layout/activity_admin_hub.xml` | 管理菜单布局（主页 / 论坛） |
-| `res/layout/activity_admin_forum.xml` | 论坛管理布局（搜索 / 列表 / 登录提示） |
-| `res/layout/item_admin_forum_discussion.xml` | 论坛管理讨论行 |
-| `res/layout/activity_admin_edit.xml` | 编辑页布局 |
-| `res/layout/item_admin_entry.xml` | 管理列表行布局 |
-| `res/layout/activity_admin_home_news.xml` | 首页 picker 布局 |
-| `res/layout/item_admin_home_news.xml` | 首页 picker 行布局 |
-| `res/menu/menu_admin.xml` | 管理页溢出菜单（首页新闻，仅新闻 Tab 可见） |
-| `dev-docs/admin-hub-plan.md` | 管理 Hub、论坛管理的范围与实施计划 |
+主页内容管理与论坛管理已整体迁移到 `~/Projects/spark-manage-aapp`；本应用不再包含
+`data/AdminApi.kt`、`ui/admin/*`、管理布局 / 菜单 / 文案、侧栏管理入口与 Manifest 注册。
 
 ### 论坛（Flarum）
 
@@ -188,7 +167,7 @@ App 当前 UI 语言只有 en / zh，但 **管理编辑器必须按 `languages` 
 语言解析统一由 `SiteConfigRepository` 负责：
 
 - 内容请求走 `SiteApi.contentLanguage(context)`：优先 App 语言，其次站点 `defaultLanguage`，再其次 `languages.first()`；
-- 管理端 `AdminApi.loadSite()` 强制刷新，失败时回退缓存；
+- `site.json` 在需要时会强制刷新，失败时回退缓存；
 - `site.json` 在磁盘缓存 24 小时；失败后 10 分钟内不再重试，避免默认主站 404 时每次请求都等超时；
 - 缓存目录仍按 App 语言分目录（`ContentCache`），不影响切换后的一致性。
 
@@ -279,7 +258,7 @@ POST /api/v2/home-news/reorder  {picks:[slug…]}
 ```
 
 App 只展示非隐私字段：用户名、显示名、角色、注册/最近登录、PGP 指纹；**不展示 email / permissions / preferences / PGP 私密材料**。  
-管理功能需要在内部使用 `role` 和 `permissions`（不显示）。
+`role` 和 `permissions` 仍会解析到资料对象中，供管理应用等外部需要时使用（本应用不展示）。
 
 ### 4.3 令牌 label
 
@@ -382,232 +361,22 @@ https://spark-org-im.github.io/api/services.json
 
 ---
 
-## 6. 管理功能（MVP 已实现）
+## 6. 管理功能（已迁出）
 
-> 已按本节实现。**不要硬编码双语**：语言列表始终来自 `/api/v2/site.json` 的 `languages`。
+管理功能已整体迁移到独立应用 `~/Projects/spark-manage-aapp`（包名
+`org.sparkorg.sparkmanage`）。迁移范围：
 
-### 6.1 入口
+- 侧栏「管理」入口与管理菜单；
+- 主页内容管理：新闻 / 联系人 / 开放平台、动态多语言编辑表单、原始 payload 编辑；
+- 首页新闻 picker；
+- 论坛管理：讨论置顶 / 锁定 / 隐藏 / 删除；
+- 服务器状态（Komari）页面与账号。
 
-- 侧栏增加一个全宽「管理」行，放在底部用户/设置一排的**上方**。
-- 仅在以下条件显示：
-  - `home` 账户已登录；
-  - `/api/v2/me.json` 的 `role == "admin"`，或 `permissions` 含 `news.edit` / `contact.edit` / `platform.edit` 中至少一项。
-- 点击关闭抽屉并启动 `AdminHubActivity`（管理菜单），不再直接进入内容列表。
-- 不满足条件/退出登录时隐藏。
-- 侧栏只决定是否显示；Hub 与 `AdminActivity` 启动后会重新读取资料/权限，并在无权限时退出。
+本应用对应的传输层（`AdminApi`）、页面（`ui/admin/*`）、布局、菜单、文案、
+Manifest 注册与论坛管理写操作均已删除。主页、论坛、状态三个管理入口现在位于
+管理应用的首页；详细设计见该仓库 `docs/ADMIN.md` 与 `docs/PORTING.md`。
 
-### 6.2 管理 Hub
-
-`AdminHubActivity` 是管理入口的分层菜单：
-
-```text
-管理
-  ├─ 主页     → AdminActivity（已实现）
-  └─ 论坛     → AdminForumActivity（讨论管理 MVP）
-```
-
-- 主页入口打开现有 `AdminActivity`；其标题为「主页管理」。
-- 论坛入口打开 `AdminForumActivity`：使用论坛令牌，按 `can*` 提供置顶 / 锁定 / 隐藏 / 删除；未登录时引导到账户页论坛 Tab。
-- 当前 Hub 可见性：主页权限或论坛已登录；两个管理页各自再校验自己的权限。
-- 详细计划见 `dev-docs/admin-hub-plan.md`。
-
-### 6.3 AdminActivity（主页管理，MVP）
-
-已实现：
-
-- 顶部 Tab：`新闻` / `联系人` / `开放平台`（按权限动态显示）。
-- 每个 Tab：
-  - 列表：slug + 当前语言标题/姓名 + active/priority；
-  - 新闻列表分为「已置顶 / 启用 / 禁用」三组：置顶顺序跟 `home-news.json` 的 picks，置顶项不再重复出现在启用/禁用组；
-  - 点击进入编辑；
-  - 「新增」按钮；
-  - 删除前确认。
-- 编辑界面是独立 `AdminEditActivity`（字段多，避免列表页过于复杂）。
-- 新闻 Tab 右上角溢出菜单「首页新闻」进入 `AdminHomeNewsActivity`：
-  - 列表按服务端 picks 顺序显示序号、标题；
-  - 上移 / 下移提交完整 picks 数组；移除前确认；
-  - add 打开候选列表（仅未置顶项）；
-  - 成功后清缓存并重新加载；409 提示“已在别处变化”并刷新。
-- 全部使用 v2 管理 API，不操作 Web 仓库。
-
-### 6.4 多语言（**硬性要求**）
-
-**不要编码成双语！** 站点语言由 `/api/v2/site.json` 的 `languages` 决定，未来可能增加语言。
-
-设计：
-
-1. 进入 AdminActivity 时调用 `GET /api/v2/site.json`，读取：
-   - `languages`（如 `["en-us","zh-cn"]`）
-   - `defaultLanguage`
-2. 编辑页为**每个语言**动态生成一组输入：
-   - 语言选择器（Tab / Dropdown / 横向滚动）；
-   - 字段名与顺序由 kind 决定，但语言列表是数据驱动的；
-   - 不要出现 if (lang == "zh-cn") … else if (lang == "en-us") 这类硬编码。
-3. 原始内容数据中的语言字段本来就是 map：
-
-```json
-{
-  "title": { "zh-cn": "标题", "en-us": "Title" },
-  "desc":  { "zh-cn": "正文", "en-us": "Body" }
-}
-```
-
-4. 保存时必须：
-   - 更新当前语言列表里的 key；
-   - **保留 raw payload 里存在、但当前 `languages` 没有的旧语言 key**（例如站点删过语言、历史数据残留）；
-   - 不要用“当前两种语言”重建整个对象。
-5. 新建内容：
-   - 为当前每个配置语言创建空 map；
-   - 允许空字符串；
-   - 至少默认语言应有内容（具体校验可由服务端或 App 决定）。
-6. 列表/详情展示：
-   - 优先使用 App 当前语言；
-   - 缺失时回退 `defaultLanguage`；
-   - 再缺失时取 map 里第一个非空值。
-
-实现说明：
-
-- `AdminSiteConfig` 保存 `languages` + `defaultLanguage`；`displayLanguage()` 只在 App 语言确实存在于站点列表时使用它，否则回退站点默认语言。
-- `AdminEditActivity` 用语言 Spinner 切换；切换前先把当前可见输入写回 `raw`，切回时再从 `raw` 读取，因此任一语言的编辑都不会丢。
-- `writeLangValue()` / `ensureLanguageMap()` 支持点号路径（`place.desc`），不会造出字面量 `"place.desc"` key，也不会删除 raw 里已有的其它语言 key。
-- 至少默认语言的标题/名称必填（新闻 `title`、平台 `name`）；其它语言允许留空。
-
-### 6.5 每种 kind 的字段
-
-> 语言 map 字段：每个语言一份；标量字段：不随语言变化。
-
-#### 新闻
-
-```json
-{
-  "title":   { "<lang>": "标题" },
-  "desc":    { "<lang>": "正文" },
-  "priority": 999,
-  "active": true,
-  "date": { "accuracy": "day", "start": "YYYY-MM-DD HH:MM:SS", "end": "…" },
-  "place": {
-    "desc": { "<lang>": "地点" },
-    "geo": "lat,long"
-  },
-  "images": [ { "url": "…", "alt": "…" } ]
-}
-```
-
-- `date.end`、`place.geo` 可空。
-- 编辑时必须保留 raw 里未展示的字段。
-
-#### 联系人
-
-```json
-{
-  "name": "姓名（不随语言）",
-  "title": { "<lang>": "职务" },
-  "priority": 999,
-  "tel": ["…"],
-  "email": ["…"],
-  "homepage": [ { "name": "…", "url": "…" } ],
-  "telExtra": ["…"],
-  "emailExtra": ["…"],
-  "social": [ { "name": "…", "url": "…" } ],
-  "homepageExtra": [ { "name": "…", "url": "…" } ],
-  "pgpFingerprint": "…",
-  "pgpKey": "-----BEGIN PGP PUBLIC KEY BLOCK-----…",
-  "userId": 123
-}
-```
-
-- `userId` 是联系人与站内账号的可选关联，v2 公开详情**不返回**它；
-- 编辑时从 raw payload 原样保留；
-- 如需要修改，增加用户选择器（`GET /api/v2/users.json`，`users.manage`）。
-
-#### 开放平台
-
-```json
-{
-  "name":   { "<lang>": "名称" },
-  "desc":   { "<lang>": "简介" },
-  "button": { "<lang>": "按钮文案" },
-  "url": "https://…",
-  "priority": 999
-}
-```
-
-### 6.6 获取原始 raw data（关键）
-
-v2 详情是按语言扁平化的，**不能直接拿来编辑再保存**，否则会丢：
-
-- 联系人的 `userId`；
-- 新闻的 `date.end`；
-- raw 里其他未暴露字段；
-- 不在当前语言列表里的旧语言 key。
-
-正确做法：
-
-```text
-GET /api/v2/history.json?entity={kind}&slug={slug}
-Authorization: Bearer spark_...
-```
-
-响应里的每个 op 都有 `payload`（原始 raw data）。取该 slug 最新一条 `payload != null` 的 op，作为编辑基础。  
-该接口需要 `history.revert` 权限；管理员具备。  
-如果没有历史或没有 payload，退回用 v2 两种/多种语言详情合并，但要在 UI 说明可能丢失未展示字段。
-
-实现：`AdminApi.loadRaw()` 先请求 history；401 → 登录失效；其它失败（含只有编辑权限时的 403）→ 逐语言拉公开详情合并，返回 `complete = false`，`AdminEditActivity` 顶部显示警告。合并只重建公开 API 有的字段：`contact.userId`、未知扩展字段、以及不在站点 `languages` 里的旧语言 key 会丢；`date` 对象是整体复制的，`date.end` 不受影响。
-
-### 6.7 保存 / 删除
-
-保存：
-
-```http
-POST /api/v2/{kind}/save
-Authorization: Bearer spark_...
-Content-Type: application/json
-
-{"slug": "post-slug", "data": { …raw data + 编辑后的字段… }}
-```
-
-删除：
-
-```http
-POST /api/v2/{kind}/{slug}/delete
-Authorization: Bearer spark_...
-```
-
-- 新建 slug 必须匹配 `^[a-z0-9]+(?:-[a-z0-9]+)*$`。
-- 编辑时 slug 只读。
-- 成功后：
-  - `ContentCache.clearAll(context)`；
-  - 刷新列表；
-  - 提示 op（create/update/delete）。服务端对“内容未变化”的保存也返回 200（`changed:false`），App 同样按成功处理。
-- 错误：
-  - 401 → 登录失效，结束管理界面；
-  - 403 → 无权限；
-  - 400/409 → 显示服务端 `error.message`。
-
-### 6.8 用户管理（本轮不做，接口已预留）
-
-API 已支持：
-
-```text
-GET  /api/v2/users.json
-POST /api/v2/users/create {username,password,role?,display_name?}
-POST /api/v2/users/{username}/password {password}
-POST /api/v2/users/{username}/role {role,permissions?}
-POST /api/v2/users/{username}/delete
-```
-
-`AdminApi` 已实现对应方法（`listUsers` / `createUser` / `changeUserPassword` / `changeUserRole` / `deleteUser`），但 UI 尚未接入。后续建议单独 Tab，复用 `users.manage` 权限与二次确认。
-
-### 6.9 管理按钮的权限来源
-
-- `AccountProfile.permissions: List<String>`（内部使用，不展示）。
-- `SiteBackend.loadProfile` 从 `/me.json` 解析 `permissions`。
-- `AccountProfile.hasPermission()`：`role == "admin"` 隐含全部权限，其他人按显式授权判断。
-- 侧栏在 `MainActivity.showDrawerProfile` 里用 `ContentKind.values().any { profile.hasPermission(it.permission) }` 控制管理行可见性。
-- `AdminActivity` 启动时再次校验（避免旧资料/越权），并按权限动态建 Tab。
-- `AdminEditActivity` 只做表单；真正的授权仍由服务端每个请求的 `requireApi()` 裁决。
-
----
+论坛前台写操作（发帖 / 回复）仍保留在本应用，且只依赖论坛令牌。
 
 ## 7. 已实现功能的细节
 
@@ -660,7 +429,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 首页：`HomeFragment` 按 picks 渲染标题 + 日期；`picks` 为空时标题和列表一起隐藏；picks 接口不可达且无缓存时，回退最新 3 条 active 新闻。
 - 详情：`date.end` 显示为范围；`place.geo` 点击打开 `geo:`（无地图应用回退 OpenStreetMap）；图片用 `alt` 作 contentDescription 并点击打开原图；`detail.url` 提供“在网站打开”；`active=false` 显示“已归档”。
 - 缓存 TTL：新闻列表 20 分钟、home-news 5 分钟、site.json 24 小时；详情按 `date.accuracy`。
-- 管理端任何保存/删除/置顶成功后调用 `ContentCache.clearAll()` 并刷新列表。
+- 管理应用中的任何保存/删除/置顶成功后同样需要调用 `ContentCache.clearAll()` 并刷新列表。
 
 ### 7.6 新闻相关测试清单
 
@@ -689,7 +458,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 帖子正文：`attributes.contentHtml`，用 `HtmlCompat` 在原生 TextView 渲染，不启用 WebView。
 - 系统事件帖：`contentHtml` 为 null，`content` 是对象；`discussionLocked` /
   `discussionStickied` / `discussionRenamed` 等显示为事件行。
-- 登录：**账户页新增「论坛」Tab**（与主页 / 状态并列），调用
+- 登录：**账户页新增「论坛」Tab**（与主页并列），调用
   `POST /api/token {identification,password,remember:true}`，成功后保存
   `token` / `userId` / 显示名；认证头 `Authorization: Token <token>`。
   - 只存 token，不存密码；账户页表单提交后立即清空密码。
@@ -711,7 +480,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
   - 论坛 token 与主站 `spark_...` 完全隔离，主站登出不影响论坛；
   - 切换论坛地址清除本机论坛 token；
   - 本地加密存储不可用 → `ForumException.LOCAL_FAILURE`，提示无法安全保存令牌。
-- 无离线缓存：每次进入重新请求；论坛不可达只影响论坛页，不影响新闻/联系人/状态。
+- 无离线缓存：每次进入重新请求；论坛不可达只影响论坛页，不影响新闻/联系人。
 - 列表与详情都支持下拉刷新；刷新失败时保留已有内容并提示。
 - 列表的搜索词和标签在 `onSaveInstanceState` 中保留。
 
@@ -726,21 +495,13 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 异常：过期 token 浏览自动降级游客；发帖提示重新登录；401/400/网络超时均有可读提示。
 - 构建：CodeOnTheGo `./gradlew :app:assembleDebug` 无 Kotlin 编译错误。
 
-### 7.9 论坛管理（讨论 MVP）
+### 7.9 论坛管理（已迁出）
 
-- 入口：管理菜单 → 论坛 → `AdminForumActivity`。
-- 认证：只使用论坛令牌；未登录时显示登录提示，按钮跳账户页论坛 Tab，返回后自动加载。
-- 列表：`ForumRepository.discussions`，支持搜索与 `links.next` 分页；状态徽标显示置顶 / 锁定 / 已隐藏。
-- 支持下拉刷新；刷新失败保留当前列表，仅提示错误。
-- 操作按 Flarum 返回的 `canSticky` / `canLock` / `canHide` / `canDelete` 显示：
-  - 置顶 / 取消置顶：`PATCH /api/discussions/{id}` + `isSticky`；
-  - 锁定 / 解锁：`PATCH /api/discussions/{id}` + `isLocked`；
-  - 隐藏 / 恢复：`PATCH /api/discussions/{id}` + `isHidden`；
-  - 删除：`DELETE /api/discussions/{id}`，二次确认。
-- 401 → 清论坛 token 并回到登录提示；403 → 无权限；其它错误展示 Flarum detail。
-- Android `HttpURLConnection` 不支持 PATCH，`ForumApi` 用 `POST` + `X-HTTP-Method-Override: PATCH`；已用匿名请求确认论坛按 PATCH 路由。
-- **注意**：`PATCH` 字段仍需用管理员账号在真实论坛验证；若论坛版本不接受 `isHidden`，需改为对应隐藏端点。
-- 帖子 / 标签 / 用户管理尚未实现。
+讨论的置顶 / 锁定 / 隐藏 / 删除已随管理功能迁出，本应用的 `ForumApi` /
+`ForumRepository` / `ForumModels` 不再包含 `updateDiscussion`、`setSticky`、
+`setLocked`、`setHidden`、`deleteDiscussion` 与 `canSticky` / `canLock` /
+`canHide` / `canDelete` / `isHidden` 字段；PATCH 方法覆盖逻辑也一并删除。
+讨论列表仍展示 `isSticky` / `isLocked` 徽标。
 
 ### 7.10 服务器状态剥离
 
@@ -754,24 +515,19 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 ## 8. 待办 / 已知限制
 
-1. 管理功能 MVP 已实现；用户管理 UI 仍未做（`AdminApi` 接口已预留）。
-2. 本轮新闻体系 + 管理 + 论坛改动尚未在目标机构建；先构建再继续。
+1. 本轮新闻体系 + 论坛改动尚未在目标机构建；先构建再继续。
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
 5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
 7. 启动同步在内容预取之前执行；同步失败不会阻塞 App。
 8. 自部署实例如果使用 HTTP，Android 的 cleartext 策略可能阻止请求；当前未改 `usesCleartextTraffic`。
 9. Device Code scopes 当前不传 = 全部权限；不要添加收窄 UI（产品决定）。
-10. 管理编辑必须用 `history.json` 的 raw payload；不要用 v2 扁平详情直接重建。
-11. 只有编辑权限（无 `history.revert`）的账号走公开详情合并时，`contact.userId` 等未暴露字段会丢；UI 已警告。
 12. 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404。按已确认决定，暂不改默认值、不做探测回退；等新网站 1.0.0 成为主站后统一切换。当前代码在不可达时优雅降级。
 13. 首页 `picks` 是置顶唯一依据，**不要再用 `active` 过滤置顶**；`picks` 为空也不回退全部新闻。
 14. 新闻 Phase 5 未做：本地“新新闻”标记、服务端 search 兜底、最后更新时间。
-15. 论坛前台只做只读 + 登录发帖：编辑/点赞/通知/私信/举报未做；管理端只做了讨论置顶/锁定/隐藏/删除，帖子/标签/用户未做。
+15. 论坛前台只做只读 + 登录发帖：编辑/点赞/通知/私信/举报未做；管理操作位于管理应用。
 16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
-18. 论坛管理的 `PATCH /api/discussions/{id}` 字段（`isSticky` / `isLocked` / `isHidden`）仍需用管理员账号在真实论坛验证。见 `dev-docs/admin-hub-plan.md`。
-19. 管理菜单当前按「主页内容权限或论坛已登录」显示；论坛管理页会再校验论坛侧的 `can*`。
 20. Flarum 的 Pusher / WebSocket push 未接入；当前用下拉刷新手动获取最新内容。接入 push 需要 Pusher 客户端、频道鉴权和后台/前台生命周期处理，单独立项。
 
 ---
@@ -797,7 +553,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - picks 含 inactive 新闻仍置顶。
 - 详情：日期范围、geo 地图、图片 alt/点击原图、原站链接、归档标签。
 - 断网 + 缓存：列表/首页/详情可读；断网 + 无缓存：新闻页错误 + 重试。
-- 管理端置顶 picker：增/删/上移/下移；第 6 条禁用；409 后刷新；401/403 提示正确。
+- 管理应用首页置顶 picker：增/删/上移/下移；第 6 条禁用；409 后刷新；401/403 提示正确。
 
 ### 账户
 
@@ -822,19 +578,11 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 长名字（有空格 / 无空格）。
 - 用户/设置点击行为。
 
-### 管理
+### 管理（已迁出）
 
-- 管理员侧栏按钮出现；非管理员隐藏。
-- 侧栏「管理」进入管理菜单；主页入口进入主页管理，标题为「主页管理」。
-- 论坛入口进入论坛管理；未登录论坛时显示登录提示，登录返回后自动加载。
-- 论坛管理：非管理员无「管理」按钮或 403；管理员可置顶 / 锁定 / 隐藏 / 删除（删除需确认）。
-- 论坛列表、讨论详情、论坛管理列表支持下拉刷新；刷新失败不清空已有内容。
-- 新闻/联系人/平台列表、新增、修改、删除。
-- 新闻列表分组：已置顶（picks 顺序）→ 启用 → 禁用；置顶项不重复；空组不显示。
-- 多语言：站点 `languages` 增加/减少时，编辑页动态变化，不硬编码。
-- 保存后保留 raw 里未展示字段（contact.userId、news.date.end、旧语言 key）。
-- 401/403/400/409 提示。
-- 新闻 Tab 溢出菜单仅在新闻 Tab 可见；首页新闻 picker 增删排序正常。
+管理入口、管理菜单与所有管理页面已从本应用移除，测试请转到
+`~/Projects/spark-manage-aapp`。本应用只需确认侧栏不再出现「管理」入口、
+论坛页不再出现管理按钮、Manifest 中不再注册管理 Activity。
 
 ### 论坛
 
@@ -845,7 +593,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 发帖：主标签单选必选，其它标签多选；成功后列表/详情刷新。
 - 锁定主题 / 无回复权限在打开编辑器前提示；403 显示服务端 detail。
 - 过期 token：浏览自动降级游客；发帖提示重新登录。
-- 论坛不可达只影响论坛页，新闻/联系人/状态正常。
+- 论坛不可达只影响论坛页，新闻/联系人正常。
 
 ---
 
@@ -918,7 +666,7 @@ Authorization: Token <flarum-token>
 
 **不要**用论坛令牌访问主站 v2，也不要把 `spark_...` 发给论坛。
 
-管理端点全部接受：
+管理应用调用的管理端点接受：
 
 ```http
 Authorization: Bearer spark_...
@@ -931,23 +679,20 @@ Content-Type: application/json
 
 ## 11. 下一步建议顺序
 
-1. 在 CodeOnTheGo 构建本轮提交（管理 Hub + 论坛管理 + 新闻体系 + 论坛），先修编译错误。
-2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情/管理 picker。
-3. 验证管理菜单：主页管理入口、论坛管理入口。
-4. 用论坛 **管理员账号** 验证讨论置顶 / 锁定 / 隐藏 / 删除；如果 `isHidden` 不生效，按真实论坛请求修正字段。
-5. 验证论坛前台：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
-6. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
-7. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
-8. 用户管理 Tab 单独排期（接口已就绪）。
-9. 论坛帖子 / 标签 / 用户管理按 `dev-docs/admin-hub-plan.md` 继续。
-10. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
+1. 在 CodeOnTheGo 分别构建本应用与管理应用，先修编译错误。
+2. 用新站地址（`new.sparkorg.dpdns.org`）手动设置主业务地址，验证新闻列表/首页/详情。
+3. 验证论坛前台：默认地址、列表/搜索/标签、详情、登录、发新帖、回复、退出登录、旧 token 失效。
+4. 确认默认主站不可达时的降级行为（错误 + 重试、不崩溃、不写坏缓存）。
+5. 视结果决定是否做新闻 Phase 5（本地“新新闻”标记、服务端 search 兜底、最后更新时间）。
+6. 管理相关功能（主页内容、论坛管理、状态、用户管理）在管理应用继续。
+7. 等新网站 1.0.0 成为主站后，统一切换默认 `HOME` 与 `services.json`。
 
 ---
 
 ## 12. 重要原则
 
 - **管理编辑器是多语言，不是双语**：语言列表来自 `/api/v2/site.json`，字段 map 动态生成，保存时保留旧/未知语言 key。
-- **管理按服务分层**：主页、论坛是独立系统，权限互不继承；Hub 每个入口独立判断，不能用一个管理员开关覆盖全部。
+- **管理按服务分层**：主页、论坛是独立系统，权限互不继承；相关实现见管理应用 `~/Projects/spark-manage-aapp`。
 - **服务器状态已剥离**：不要再把 Komari / 状态账号 / 状态地址加回本应用；代码在 `~/Projects/spark-manage-aapp`。
 - **首页置顶只看 `picks`**：不要再用新闻自身的 `active` 决定置顶；`picks` 为空时首页隐藏新闻块，不回退全部新闻。
 - **新闻与论坛是两套体系**：新闻只使用站点 v2 API，不抓取论坛、不交叉发布；论坛不可达不影响新闻。

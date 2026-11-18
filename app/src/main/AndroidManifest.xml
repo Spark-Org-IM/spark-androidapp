@@ -32,30 +32,6 @@
             android:name="org.sparkorg.sparkorg.AccountActivity"
             android:exported="false" />
 
-        <!-- Management hub: choose home site, forum or status management.
-             Opened from the drawer only when the home account has an edit grant. -->
-        <activity
-            android:name="org.sparkorg.sparkorg.ui.admin.AdminHubActivity"
-            android:exported="false" />
-
-        <!-- Home-site content management (news / contact / platform). -->
-        <activity
-            android:name="org.sparkorg.sparkorg.ui.admin.AdminActivity"
-            android:exported="false" />
-
-        <!-- Forum moderation (discussions: pin / lock / hide / delete). -->
-        <activity
-            android:name="org.sparkorg.sparkorg.ui.admin.AdminForumActivity"
-            android:exported="false" />
-        <activity
-            android:name="org.sparkorg.sparkorg.ui.admin.AdminEditActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-        <!-- Home-page pinned news picker (news.edit only). -->
-        <activity
-            android:name="org.sparkorg.sparkorg.ui.admin.AdminHomeNewsActivity"
-            android:exported="false" />
-
         <!-- Digital Asset Links declaration for the Autofill service (Bitwarden).
              Tells the system which website this app is associated with, so that
              the login form declared with autofillHints can be matched against

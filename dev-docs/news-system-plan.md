@@ -6,6 +6,10 @@
 > 范围：Android 新闻子系统  
 > 数据源：站点 v2 新闻 API  
 > 明确边界：**新闻和论坛是两套体系。论坛（Flarum）不参与新闻数据、排序、缓存和管理。**
+>
+> 2026-11-18 更新：本文档中的管理端（`AdminActivity` / `AdminEditActivity` /
+> 首页新闻 picker）已迁出到 `~/Projects/spark-manage-aapp`。本应用只剩新闻浏览；
+> 下文的管理端章节仅作为历史设计记录。
 
 ---
 

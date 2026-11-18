@@ -3,6 +3,17 @@ package org.sparkorg.sparkorg.data
 import android.content.Context
 
 /**
+ * Languages advertised by `/api/v2/site.json`.
+ *
+ * [defaultLanguage] is the site's declared default, already validated against
+ * [languages]; consumers never have to guess.
+ */
+internal data class SiteConfig(
+    val languages: List<String>,
+    val defaultLanguage: String
+)
+
+/**
  * Resolves the language used for content requests.
  *
  * The authoritative list comes from `/api/v2/site.json`; nothing here assumes
@@ -23,7 +34,7 @@ internal object SiteConfigRepository {
     private const val FAILURE_BACKOFF_MS = 10L * 60L * 1000L
 
     @Volatile
-    private var memory: AdminSiteConfig? = null
+    private var memory: SiteConfig? = null
 
     @Volatile
     private var lastFailureAt: Long = 0L
@@ -35,7 +46,7 @@ internal object SiteConfigRepository {
      * [force] bypasses both caches; a failed forced request still falls back to
      * the cached copy so the UI keeps working with known languages.
      */
-    fun load(context: Context, force: Boolean = false): AdminSiteConfig? {
+    fun load(context: Context, force: Boolean = false): SiteConfig? {
         val app = context.applicationContext
 
         if (!force) {
@@ -85,7 +96,7 @@ internal object SiteConfigRepository {
     }
 
     /** Parses the language fields of a site.json payload. */
-    private fun parse(json: org.json.JSONObject): AdminSiteConfig? {
+    private fun parse(json: org.json.JSONObject): SiteConfig? {
         val array = json.optJSONArray("languages") ?: return null
         val languages = ArrayList<String>(array.length())
         for (i in 0 until array.length()) {
@@ -95,7 +106,7 @@ internal object SiteConfigRepository {
         if (languages.isEmpty()) return null
         val declared = json.optString("defaultLanguage")
         val default = if (languages.contains(declared)) declared else languages.first()
-        return AdminSiteConfig(languages, default)
+        return SiteConfig(languages, default)
     }
 
     private fun isInFailureBackoff(): Boolean {

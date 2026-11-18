@@ -201,58 +201,6 @@ internal object ForumApi {
         return id
     }
 
-    // ── moderation ────────────────────────────────────────────────────────
-
-    /**
-     * Updates discussion attributes the signed-in user may change.
-     *
-     * Flarum evaluates `canSticky` / `canLock` / `canHide` server-side; the App
-     * only offers the actions those flags advertise. Returns the updated row
-     * when the response includes it, otherwise null.
-     */
-    fun updateDiscussion(
-        base: String,
-        token: String,
-        id: String,
-        attributes: JSONObject
-    ): ForumDiscussion? {
-        val data = JSONObject()
-            .put("type", "discussions")
-            .put("id", id)
-            .put("attributes", attributes)
-        val body = JSONObject().put("data", data).toString()
-        val json = requestJson(
-            "PATCH",
-            apiUrl(base, "/discussions/${Uri.encode(id)}"),
-            token,
-            body
-        )
-        val obj = json.optJSONObject("data") ?: return null
-        return parseDiscussion(obj, ResourceIndex(json.optJSONArray("included")))
-    }
-
-    fun setSticky(base: String, token: String, id: String, value: Boolean) {
-        updateDiscussion(base, token, id, JSONObject().put("isSticky", value))
-    }
-
-    fun setLocked(base: String, token: String, id: String, value: Boolean) {
-        updateDiscussion(base, token, id, JSONObject().put("isLocked", value))
-    }
-
-    fun setHidden(base: String, token: String, id: String, value: Boolean) {
-        updateDiscussion(base, token, id, JSONObject().put("isHidden", value))
-    }
-
-    /** Deletes a discussion. Flarum may answer 204 with an empty body. */
-    fun deleteDiscussion(base: String, token: String, id: String) {
-        requestJson(
-            "DELETE",
-            apiUrl(base, "/discussions/${Uri.encode(id)}"),
-            token,
-            null
-        )
-    }
-
     // ── page parsing ──────────────────────────────────────────────────────
 
     private fun parseDiscussionPage(
@@ -312,12 +260,7 @@ internal object ForumApi {
             excerpt = forumPlainText(str(firstPostAttrs, "contentHtml")),
             canReply = attrs.optBoolean("canReply", false),
             isSticky = attrs.optBoolean("isSticky", false),
-            isLocked = attrs.optBoolean("isLocked", false),
-            canSticky = attrs.optBoolean("canSticky", false),
-            canLock = attrs.optBoolean("canLock", false),
-            canHide = attrs.optBoolean("canHide", false),
-            canDelete = attrs.optBoolean("canDelete", false),
-            isHidden = attrs.optBoolean("isHidden", false)
+            isLocked = attrs.optBoolean("isLocked", false)
         )
     }
 
@@ -467,13 +410,8 @@ internal object ForumApi {
     ): String {
         var connection: HttpURLConnection? = null
         return try {
-            // Android's HttpURLConnection rejects the PATCH method. Flarum
-            // (Symfony Request) honours X-HTTP-Method-Override, so send PATCH
-            // as POST with the override header instead.
-            val isPatch = method.equals("PATCH", ignoreCase = true)
             val http = (URL(url).openConnection() as HttpURLConnection).apply {
-                requestMethod = if (isPatch) "POST" else method
-                if (isPatch) setRequestProperty("X-HTTP-Method-Override", method)
+                requestMethod = method
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 setRequestProperty("Accept", "application/vnd.api+json, application/json")

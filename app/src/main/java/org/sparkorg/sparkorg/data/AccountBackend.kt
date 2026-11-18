@@ -162,10 +162,9 @@ internal data class AccountProfile(
     /** Absolute avatar URL, or null when the account has no avatar. */
     val avatarUrl: String? = null,
     /**
-     * Grants held by this account. Internal only: the account screen never
-     * displays them, but the drawer/admin screens use them to decide which
-     * content kinds are manageable. Administrators implicitly hold every
-     * grant, so this list may be empty for an admin.
+     * Grants held by this account as returned by `/api/v2/me.json`.
+     * Administrators implicitly hold every grant, so this list may be empty
+     * for an admin.
      */
     val permissions: List<String> = emptyList()
 ) {
