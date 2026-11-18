@@ -8,6 +8,7 @@ import android.content.Context
  * The following options are supported:
  *  - app language (follow system / English / Simplified Chinese);
  *  - theme mode (follow system / light / dark);
+ *  - theme color (default palette / colors derived from the wallpaper);
  *  - debug logging on/off;
  *  - the home target URL, which lives in [HomeUrlRepository].
  */
@@ -16,6 +17,7 @@ object SettingsRepository {
     private const val PREFS_NAME = "spark_settings"
     private const val KEY_APP_LANGUAGE = "app_language"
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_THEME_COLOR = "theme_color"
     private const val KEY_LOGGING_ENABLED = "logging_enabled"
 
     /** Default home URL shipped with this app version. */
@@ -30,6 +32,10 @@ object SettingsRepository {
     const val THEME_SYSTEM = "system"
     const val THEME_LIGHT = "light"
     const val THEME_DARK = "dark"
+
+    /** Theme color values; [THEME_COLOR_DEFAULT] uses the built-in palette. */
+    const val THEME_COLOR_DEFAULT = "default"
+    const val THEME_COLOR_WALLPAPER = "wallpaper"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -59,5 +65,14 @@ object SettingsRepository {
     /** Persists the theme preference (one of the THEME_* constants). */
     fun setThemeMode(context: Context, mode: String) {
         prefs(context).edit().putString(KEY_THEME_MODE, mode).apply()
+    }
+
+    /** Returns the stored theme color; defaults to [THEME_COLOR_DEFAULT]. */
+    fun getThemeColor(context: Context): String =
+        prefs(context).getString(KEY_THEME_COLOR, THEME_COLOR_DEFAULT) ?: THEME_COLOR_DEFAULT
+
+    /** Persists the theme color (one of the THEME_COLOR_* constants). */
+    fun setThemeColor(context: Context, value: String) {
+        prefs(context).edit().putString(KEY_THEME_COLOR, value).apply()
     }
 }

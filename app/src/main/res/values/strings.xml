@@ -163,7 +163,13 @@
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_follow_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_dark">Dark (pure black)</string>
+    <string name="settings_theme_dark">Dark</string>
+
+    <string name="settings_theme_color_title">Theme color</string>
+    <string name="settings_theme_color_default">Default</string>
+    <string name="settings_theme_color_wallpaper">Follow wallpaper</string>
+    <string name="settings_theme_color_hint">Uses the palette the system derives from the wallpaper.</string>
+    <string name="settings_theme_color_unsupported">Wallpaper colors require Android 12 or newer; this device uses the default palette.</string>
 
 
     <string name="settings_logging_title">Diagnostics</string>

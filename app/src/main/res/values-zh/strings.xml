@@ -162,7 +162,13 @@
     <string name="settings_theme_title">主题</string>
     <string name="settings_theme_follow_system">跟随系统</string>
     <string name="settings_theme_light">浅色</string>
-    <string name="settings_theme_dark">深色（纯黑）</string>
+    <string name="settings_theme_dark">深色</string>
+
+    <string name="settings_theme_color_title">主题色</string>
+    <string name="settings_theme_color_default">默认</string>
+    <string name="settings_theme_color_wallpaper">跟随壁纸</string>
+    <string name="settings_theme_color_hint">使用系统从桌面壁纸提取的配色。</string>
+    <string name="settings_theme_color_unsupported">从壁纸取色需要 Android 12 及以上；当前设备使用默认配色。</string>
 
 
     <string name="settings_logging_title">诊断</string>

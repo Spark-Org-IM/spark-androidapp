@@ -5,6 +5,7 @@ import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.ContactRepository
 import org.sparkorg.sparkorg.data.InstanceSyncService
 import org.sparkorg.sparkorg.data.NewsRepository
+import org.sparkorg.sparkorg.data.ThemeColorManager
 import java.util.concurrent.Executors
 
 /**
@@ -25,6 +26,9 @@ class SparkApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+
+        // No-op below Android 12; below that the built-in theme is used.
+        ThemeColorManager.install(this)
 
         // Never blocks startup: the lists are only needed once a screen opens.
         prefetchExecutor.execute {
