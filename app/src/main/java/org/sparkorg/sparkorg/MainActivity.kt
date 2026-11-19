@@ -30,6 +30,7 @@ import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
+import org.sparkorg.sparkorg.util.applyEdgeToEdge
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdge(binding.root)
 
         setSupportActionBar(binding.appBarMain.toolbar)
 
