@@ -62,7 +62,10 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        applyEdgeToEdge(binding.root)
+        // DrawerLayout does not offset its children by its own padding, so the
+        // content and the drawer are inset individually. The drawer layout
+        // itself only paints the app surface behind the system bars.
+        applyEdgeToEdge(binding.appBarMain.root, binding.drawerContent)
 
         setSupportActionBar(binding.appBarMain.toolbar)
 
