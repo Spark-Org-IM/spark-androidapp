@@ -69,8 +69,11 @@ jobs:
 
       - name: Rename APKs
         run: |
-          mv dist/app-release-unsigned.apk "dist/sparkorg-${GITHUB_REF_NAME}-unsigned.apk"
-          mv dist/app-debug.apk "dist/sparkorg-${GITHUB_REF_NAME}-debug.apk"
+          find dist -name '*.apk' -print
+          release_apk="$(find dist -name 'app-release-unsigned.apk' -print -quit)"
+          debug_apk="$(find dist -name 'app-debug.apk' -print -quit)"
+          mv "$release_apk" "dist/sparkorg-${GITHUB_REF_NAME}-unsigned.apk"
+          mv "$debug_apk" "dist/sparkorg-${GITHUB_REF_NAME}-debug.apk"
 
       - name: Create release
         env:
