@@ -1,11 +1,10 @@
 name: Android CI
 
-# 每次推送 / PR 都跑一次完整构建做验证；推送 v* 标签时额外发布 GitHub Release。
+# 任何推送（任意分支、任意标签）和 PR 都跑一次完整构建做验证；
+# 推送 v* 标签时额外发布 GitHub Release。
 # 发布产物为未签名的 release APK（仓库不保存签名密钥），安装前需要重新签名。
 on:
   push:
-    branches: ["**"]
-    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
