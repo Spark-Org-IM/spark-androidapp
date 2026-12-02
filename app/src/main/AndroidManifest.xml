@@ -37,6 +37,30 @@
             android:name="org.sparkorg.sparkorg.AccountActivity"
             android:exported="false" />
 
+        <!-- Notice centre opened from the drawer or a push message. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity"
+            android:exported="false" />
+
+        <!-- Self-service account screens reached from the Account page. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.ProfileEditActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.TwoFactorActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.TokenListActivity"
+            android:exported="false" />
+
+        <!-- Forum account screens reached from the drawer. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.forum.ForumNotificationsActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.forum.ForumMessagesActivity"
+            android:exported="false" />
+
         <!-- UnifiedPush: the distributor (ntfy, NextPush, …) calls this
              service with new endpoints, messages and errors. Not exported;
              the connector's action is the only entry point. -->

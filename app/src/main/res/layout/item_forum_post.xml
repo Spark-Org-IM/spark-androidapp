@@ -59,6 +59,16 @@
             android:textColor="?android:attr/textColorSecondary"
             android:textSize="11sp"
             tools:text="#1" />
+
+        <ImageButton
+            android:id="@+id/button_forum_post_more"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/forum_post_more"
+            android:src="@drawable/ic_more_vert"
+            android:visibility="gone" />
     </LinearLayout>
 
     <TextView

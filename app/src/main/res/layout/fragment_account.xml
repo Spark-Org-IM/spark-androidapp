@@ -353,6 +353,35 @@
                 tools:text="Username: jianyin\nRole: Admin" />
 
             <Button
+                android:id="@+id/button_account_edit_profile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/account_manage_edit_profile" />
+
+            <Button
+                android:id="@+id/button_account_two_factor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/account_manage_two_factor" />
+
+            <Button
+                android:id="@+id/button_account_tokens"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/account_manage_tokens" />
+
+            <Button
+                android:id="@+id/button_account_groups"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/account_manage_groups"
+                android:visibility="gone" />
+
+            <Button
                 android:id="@+id/button_account_sign_out"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

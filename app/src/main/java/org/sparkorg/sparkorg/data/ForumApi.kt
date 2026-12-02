@@ -28,6 +28,9 @@ internal object ForumApi {
     private const val READ_TIMEOUT_MS = 15_000
     private const val PAGE_LIMIT = 20
 
+    /** Flarum's flags extension requires a non-empty reason. */
+    private const val DEFAULT_FLAG_REASON = "Reported from the Spark Android app"
+
     data class LoginResult(val token: String, val userId: String?)
 
     // ── public reads ──────────────────────────────────────────────────────
@@ -201,6 +204,163 @@ internal object ForumApi {
         return id
     }
 
+    /** Edits a post's Markdown content via Flarum's PATCH endpoint. */
+    fun editPost(base: String, token: String, postId: String, content: String) {
+        val data = JSONObject()
+            .put("type", "posts")
+            .put("id", postId)
+            .put("attributes", JSONObject().put("content", content))
+        requestUnit(
+            "POST",
+            apiUrl(base, "/posts/${Uri.encode(postId)}"),
+            token,
+            JSONObject().put("data", data).toString(),
+            overrideMethod = "PATCH"
+        )
+    }
+
+    /** Deletes a post. Flarum answers 204 on success. */
+    fun deletePost(base: String, token: String, postId: String) {
+        requestUnit(
+            "POST",
+            apiUrl(base, "/posts/${Uri.encode(postId)}"),
+            token,
+            null,
+            overrideMethod = "DELETE"
+        )
+    }
+
+    /** Likes or unlikes a post through the Flarum likes extension. */
+    fun setLiked(base: String, token: String, postId: String, liked: Boolean) {
+        requestUnit(
+            "POST",
+            apiUrl(base, "/posts/${Uri.encode(postId)}/likes"),
+            token,
+            null,
+            overrideMethod = if (liked) null else "DELETE"
+        )
+    }
+
+    /** Reports a post through the Flarum flags extension. */
+    fun reportPost(base: String, token: String, postId: String, reason: String) {
+        val data = JSONObject()
+            .put("type", "flags")
+            .put(
+                "attributes",
+                JSONObject().put("reason", reason.trim().ifBlank { DEFAULT_FLAG_REASON })
+            )
+        requestUnit(
+            "POST",
+            apiUrl(base, "/posts/${Uri.encode(postId)}/flag"),
+            token,
+            JSONObject().put("data", data).toString()
+        )
+    }
+
+    /** Withdraws the caller's report of a post. */
+    fun unreportPost(base: String, token: String, postId: String) {
+        requestUnit(
+            "POST",
+            apiUrl(base, "/posts/${Uri.encode(postId)}/flag"),
+            token,
+            null,
+            overrideMethod = "DELETE"
+        )
+    }
+
+    /** Searches users for a private-message recipient. */
+    fun users(base: String, token: String, query: String): List<ForumUser> {
+        if (query.isBlank()) return emptyList()
+        val params = ArrayList<Pair<String, String>>()
+        params.add("filter[q]" to query.trim())
+        params.add("page[limit]" to "20")
+        val json = requestJson(
+            "GET",
+            buildUrl(base, "/api/users", params),
+            token,
+            null
+        )
+        val data = json.optJSONArray("data") ?: return emptyList()
+        val result = ArrayList<ForumUser>()
+        for (i in 0 until data.length()) {
+            val obj = data.optJSONObject(i) ?: continue
+            result.add(parseUser(obj))
+        }
+        return result
+    }
+
+    /**
+     * Starts a private discussion (Byōbu) with [recipientIds].
+     *
+     * Byōbu reads the `recipientUsers` relationship on the created discussion;
+     * the title/content payload is the same as a normal discussion.
+     */
+    fun createPrivateDiscussion(
+        base: String,
+        token: String,
+        title: String,
+        content: String,
+        recipientIds: List<String>
+    ): String {
+        val recipients = JSONArray()
+        recipientIds.forEach { id ->
+            recipients.put(JSONObject().put("type", "users").put("id", id))
+        }
+        val data = JSONObject()
+            .put("type", "discussions")
+            .put("attributes", JSONObject().put("title", title).put("content", content))
+            .put(
+                "relationships",
+                JSONObject().put(
+                    "recipientUsers",
+                    JSONObject().put("data", recipients)
+                )
+            )
+        val json = requestJson(
+            "POST",
+            apiUrl(base, "/discussions"),
+            token,
+            JSONObject().put("data", data).toString()
+        )
+        val id = str(json.optJSONObject("data"), "id")
+        if (id.isBlank()) throw ForumException(0, null)
+        return id
+    }
+
+    // ── notifications ─────────────────────────────────────────────────────
+
+    fun notifications(base: String, token: String): ForumPage<ForumNotification> {
+        val params = ArrayList<Pair<String, String>>()
+        params.add("page[limit]" to PAGE_LIMIT.toString())
+        params.add("page[offset]" to "0")
+        val json = requestJson(
+            "GET",
+            buildUrl(base, "/api/notifications", params),
+            token,
+            null
+        )
+        return parseNotificationPage(base, json)
+    }
+
+    fun notificationsPage(
+        base: String,
+        token: String,
+        url: String
+    ): ForumPage<ForumNotification> {
+        val json = requestJson("GET", url, token, null)
+        return parseNotificationPage(base, json)
+    }
+
+    /** Marks every notification of the signed-in user as read. */
+    fun markNotificationsRead(base: String, token: String) {
+        requestUnit(
+            "POST",
+            apiUrl(base, "/notifications/read"),
+            token,
+            JSONObject().put("data", JSONObject().put("type", "notifications")).toString()
+        )
+    }
+
     // ── page parsing ──────────────────────────────────────────────────────
 
     private fun parseDiscussionPage(
@@ -260,7 +420,9 @@ internal object ForumApi {
             excerpt = forumPlainText(str(firstPostAttrs, "contentHtml")),
             canReply = attrs.optBoolean("canReply", false),
             isSticky = attrs.optBoolean("isSticky", false),
-            isLocked = attrs.optBoolean("isLocked", false)
+            isLocked = attrs.optBoolean("isLocked", false),
+            isPrivateDiscussion = attrs.optBoolean("isPrivateDiscussion", false),
+            recipientUserIds = relationshipIds(obj, "recipientUsers")
         )
     }
 
@@ -279,7 +441,52 @@ internal object ForumApi {
             editedAt = editedAt.takeIf { it.isNotBlank() },
             contentType = str(attrs, "contentType").ifBlank { "comment" },
             contentHtml = str(attrs, "contentHtml"),
-            eventTitle = str(event, "title").takeIf { it.isNotBlank() }
+            eventTitle = str(event, "title").takeIf { it.isNotBlank() },
+            isLiked = attrs.optBoolean("isLiked", false),
+            canEdit = attrs.optBoolean("canEdit", false),
+            canDelete = attrs.optBoolean("canDelete", false),
+            canFlag = attrs.optBoolean("canFlag", false)
+        )
+    }
+
+    private fun parseNotificationPage(
+        base: String,
+        json: JSONObject
+    ): ForumPage<ForumNotification> {
+        val index = ResourceIndex(json.optJSONArray("included"))
+        val data = json.optJSONArray("data")
+        val items = ArrayList<ForumNotification>()
+        if (data != null) {
+            for (i in 0 until data.length()) {
+                val obj = data.optJSONObject(i) ?: continue
+                items.add(parseNotification(obj, index))
+            }
+        }
+        val next = str(json.optJSONObject("links"), "next")
+        return ForumPage(items, safeNext(base, next))
+    }
+
+    private fun parseNotification(obj: JSONObject, index: ResourceIndex): ForumNotification {
+        val attrs = obj.optJSONObject("attributes") ?: JSONObject()
+        val subjectType = relationshipType(obj, "subject")
+        val subjectId = relationshipId(obj, "subject")
+        val discussionId = when (subjectType) {
+            "discussions" -> subjectId
+            "posts" -> index.get("posts", subjectId)
+                ?.let { relationshipId(it, "discussion") }
+            else -> null
+        }
+        val from = index.get("users", relationshipId(obj, "fromUser"))
+        val fromAttrs = from?.optJSONObject("attributes")
+        return ForumNotification(
+            id = str(obj, "id"),
+            contentType = str(attrs, "contentType"),
+            content = str(attrs, "content"),
+            createdAt = str(attrs, "createdAt"),
+            isRead = attrs.optBoolean("isRead", false),
+            discussionId = discussionId,
+            fromName = userName(fromAttrs),
+            fromAvatar = str(fromAttrs, "avatarUrl").takeIf { it.isNotBlank() }
         )
     }
 
@@ -340,6 +547,14 @@ internal object ForumApi {
         return str(data, "id").takeIf { it.isNotBlank() }
     }
 
+    private fun relationshipType(obj: JSONObject, name: String): String {
+        val relationship = obj.optJSONObject("relationships")
+            ?.optJSONObject(name)
+            ?: return ""
+        val data = relationship.optJSONObject("data") ?: return ""
+        return str(data, "type")
+    }
+
     private fun relationshipIds(obj: JSONObject, name: String): List<String> {
         val relationship = obj.optJSONObject("relationships")
             ?.optJSONObject(name)
@@ -390,9 +605,10 @@ internal object ForumApi {
         method: String,
         url: String,
         token: String?,
-        body: String?
+        body: String?,
+        overrideMethod: String? = null
     ): JSONObject {
-        val text = request(method, url, token, body)
+        val text = request(method, url, token, body, overrideMethod)
         if (text.isBlank()) return JSONObject()
         return try {
             JSONObject(text)
@@ -402,11 +618,23 @@ internal object ForumApi {
         }
     }
 
+    /** Runs a write whose response body is irrelevant (204 and similar). */
+    private fun requestUnit(
+        method: String,
+        url: String,
+        token: String?,
+        body: String?,
+        overrideMethod: String? = null
+    ) {
+        request(method, url, token, body, overrideMethod)
+    }
+
     private fun request(
         method: String,
         url: String,
         token: String?,
-        body: String?
+        body: String?,
+        overrideMethod: String? = null
     ): String {
         var connection: HttpURLConnection? = null
         return try {
@@ -417,6 +645,11 @@ internal object ForumApi {
                 setRequestProperty("Accept", "application/vnd.api+json, application/json")
                 if (!token.isNullOrBlank()) {
                     setRequestProperty("Authorization", "Token $token")
+                }
+                if (!overrideMethod.isNullOrBlank()) {
+                    // Flarum sits on Symfony's HTTP layer, which honours this
+                    // header for PATCH/DELETE sent as POST.
+                    setRequestProperty("X-HTTP-Method-Override", overrideMethod)
                 }
                 if (body != null) {
                     doOutput = true

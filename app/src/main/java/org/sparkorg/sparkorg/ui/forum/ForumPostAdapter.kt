@@ -22,7 +22,9 @@ import org.sparkorg.sparkorg.databinding.ItemForumPostHeaderBinding
  * `discussionStickied`, …); the latter are rendered as muted event lines.
  */
 internal class ForumPostAdapter(
-    private val onReply: () -> Unit
+    private val onReply: () -> Unit,
+    private val isSignedIn: () -> Boolean,
+    private val onPostMenu: (View, ForumPost) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var discussion: ForumDiscussion? = null
@@ -42,6 +44,14 @@ internal class ForumPostAdapter(
         notifyItemRangeInserted(start, newPosts.size)
     }
 
+    /** Replaces one post in place (used by the optimistic like toggle). */
+    fun updatePost(post: ForumPost) {
+        val index = posts.indexOfFirst { it.id == post.id }
+        if (index < 0) return
+        posts[index] = post
+        notifyItemChanged(index + 1)
+    }
+
     override fun getItemCount(): Int =
         (if (discussion == null) 0 else 1) + posts.size
 
@@ -57,7 +67,9 @@ internal class ForumPostAdapter(
             )
         } else {
             PostHolder(
-                ItemForumPostBinding.inflate(inflater, parent, false)
+                ItemForumPostBinding.inflate(inflater, parent, false),
+                isSignedIn,
+                onPostMenu
             )
         }
     }
@@ -102,7 +114,9 @@ internal class ForumPostAdapter(
     }
 
     private class PostHolder(
-        private val binding: ItemForumPostBinding
+        private val binding: ItemForumPostBinding,
+        private val isSignedIn: () -> Boolean,
+        private val onPostMenu: (View, ForumPost) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(post: ForumPost) {
@@ -144,6 +158,14 @@ internal class ForumPostAdapter(
                     avatar,
                     R.drawable.ic_account
                 )
+            }
+
+            val hasMenu = post.isComment &&
+                (isSignedIn() || post.canEdit || post.canDelete || post.canFlag)
+            binding.buttonForumPostMore.visibility =
+                if (hasMenu) View.VISIBLE else View.GONE
+            binding.buttonForumPostMore.setOnClickListener {
+                onPostMenu(it, post)
             }
 
             bindContent(context, post)

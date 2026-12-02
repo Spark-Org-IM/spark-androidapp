@@ -11,11 +11,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.navigation.fragment.findNavController
 import org.sparkorg.sparkorg.MainActivity
 import org.sparkorg.sparkorg.R
+import org.sparkorg.sparkorg.data.InstanceConfigRepository
 import org.sparkorg.sparkorg.data.NewsRepository
+import org.sparkorg.sparkorg.data.SiteApi
 import org.sparkorg.sparkorg.databinding.FragmentHomeBinding
 import org.sparkorg.sparkorg.databinding.ItemHomeCardBinding
 import org.sparkorg.sparkorg.databinding.ItemHomeNewsBinding
 import org.sparkorg.sparkorg.ui.detail.NewsDetailFragment
+import java.net.URI
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -154,11 +157,14 @@ class HomeFragment : Fragment() {
     private fun bindCards() {
         val container = binding.containerHomeCards
         container.removeAllViews()
+        val context = requireContext().applicationContext
+        val base = InstanceConfigRepository.effectiveMain(context).trimEnd('/')
+        val language = SiteApi.apiLanguage(context)
         HomeContent.cards.forEach { item ->
             val card = ItemHomeCardBinding.inflate(layoutInflater, container, false)
             card.textHomeCardTitle.setText(item.titleRes)
             card.textHomeCardDesc.setText(item.descRes)
-            card.root.setOnClickListener { openUrl(item.url) }
+            card.root.setOnClickListener { openUrl(item.resolve(base, language)) }
             container.addView(card.root)
         }
     }
@@ -188,14 +194,57 @@ class HomeFragment : Fragment() {
 /** Static description of the home screen content. */
 private object HomeContent {
 
-    private const val DOMAIN = "https://sparkorg.dpdns.org"
-
-    data class CardItem(val titleRes: Int, val descRes: Int, val url: String)
+    /**
+     * A quick entry card.
+     *
+     * [path] is relative to the effective instance address and may contain
+     * `{lang}`. [gitService] marks the card that points at the instance's Git
+     * subdomain, so no host name is hard-coded here.
+     */
+    data class CardItem(
+        val titleRes: Int,
+        val descRes: Int,
+        val path: String? = null,
+        val gitService: Boolean = false
+    ) {
+        fun resolve(base: String, language: String): String {
+            if (gitService) return gitServiceUrl(base)
+            return base + path.orEmpty().replace("{lang}", language)
+        }
+    }
 
     val cards: List<CardItem> = listOf(
-        CardItem(R.string.home_card_about_title, R.string.home_card_about_desc, "$DOMAIN/en-us/page/about.html"),
-        CardItem(R.string.home_card_repos_title, R.string.home_card_repos_desc, "https://git.sparkorg.dpdns.org"),
-        CardItem(R.string.home_card_platform_title, R.string.home_card_platform_desc, "$DOMAIN/en-us/page/platform.html"),
-        CardItem(R.string.home_card_contact_title, R.string.home_card_contact_desc, "$DOMAIN/en-us/page/contact.html")
+        CardItem(
+            R.string.home_card_about_title,
+            R.string.home_card_about_desc,
+            path = "/{lang}/page/about.html"
+        ),
+        CardItem(
+            R.string.home_card_repos_title,
+            R.string.home_card_repos_desc,
+            gitService = true
+        ),
+        CardItem(
+            R.string.home_card_platform_title,
+            R.string.home_card_platform_desc,
+            path = "/{lang}/page/platform.html"
+        ),
+        CardItem(
+            R.string.home_card_contact_title,
+            R.string.home_card_contact_desc,
+            path = "/{lang}/page/contact.html"
+        )
     )
+
+    /** `https://example.org` → `https://git.example.org`. */
+    private fun gitServiceUrl(base: String): String {
+        return try {
+            val uri = URI(base)
+            val host = uri.host ?: return base
+            val scheme = uri.scheme ?: "https"
+            "$scheme://git.$host"
+        } catch (e: Exception) {
+            base
+        }
+    }
 }

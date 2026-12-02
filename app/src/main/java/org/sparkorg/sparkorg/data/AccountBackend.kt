@@ -166,7 +166,13 @@ internal data class AccountProfile(
      * Administrators implicitly hold every grant, so this list may be empty
      * for an admin.
      */
-    val permissions: List<String> = emptyList()
+    val permissions: List<String> = emptyList(),
+    /** Site user groups; an empty list means the server did not provide any. */
+    val groups: List<String> = emptyList(),
+    /** `totp_enabled` from me.json, or null when the server omits it. */
+    val totpEnabled: Boolean? = null,
+    /** `twofa_login` from me.json, or null when the server omits it. */
+    val twofaLogin: Boolean? = null
 ) {
 
     /**
@@ -225,7 +231,10 @@ internal sealed class SignInResult {
         UNREACHABLE,
 
         /** The encrypted local store could not persist the new session. */
-        STORAGE_UNAVAILABLE
+        STORAGE_UNAVAILABLE,
+
+        /** Login succeeded but the server refused to mint a personal token. */
+        TOKEN_UNAVAILABLE
     }
 
     /** Credentials rejected; see [kind] for the reason. */

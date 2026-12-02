@@ -25,4 +25,21 @@
             android:icon="@drawable/ic_search"
             android:title="@string/menu_search" />
     </group>
+
+    <!-- Standalone screens. They are not graph destinations, so they must not
+         take part in the single-check group. -->
+    <group android:checkableBehavior="none">
+        <item
+            android:id="@+id/nav_notices"
+            android:icon="@drawable/ic_notification"
+            android:title="@string/menu_notices" />
+        <item
+            android:id="@+id/nav_forum_notifications"
+            android:icon="@drawable/ic_notification"
+            android:title="@string/menu_forum_notifications" />
+        <item
+            android:id="@+id/nav_forum_messages"
+            android:icon="@drawable/ic_forum"
+            android:title="@string/menu_forum_messages" />
+    </group>
 </menu>

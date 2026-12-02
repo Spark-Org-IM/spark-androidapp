@@ -25,6 +25,9 @@ import org.sparkorg.sparkorg.data.TokenLabelRepository
 import org.sparkorg.sparkorg.data.WebLoginPollResult
 import org.sparkorg.sparkorg.data.WebLoginRequest
 import org.sparkorg.sparkorg.databinding.FragmentAccountBinding
+import org.sparkorg.sparkorg.ui.account.ProfileEditActivity
+import org.sparkorg.sparkorg.ui.account.TokenListActivity
+import org.sparkorg.sparkorg.ui.account.TwoFactorActivity
 import java.util.concurrent.Executors
 
 /**
@@ -74,6 +77,9 @@ class AccountFragment : Fragment() {
 
     /** Account currently bound to this fragment instance. */
     private var boundAccount: Account? = null
+
+    /** Last successfully loaded site profile, used by the group entry. */
+    private var loadedProfile: AccountProfile? = null
 
     /** The Device Code request currently waiting for browser approval. */
     private var webLogin: WebLoginRequest? = null
@@ -138,6 +144,16 @@ class AccountFragment : Fragment() {
         binding.buttonAccountTwoFactorSubmit.setOnClickListener { submitTwoFactor(account) }
         binding.buttonAccountTwoFactorCancel.setOnClickListener { cancelTwoFactor() }
         binding.buttonAccountSignOut.setOnClickListener { confirmSignOut(account) }
+        binding.buttonAccountEditProfile.setOnClickListener {
+            startActivity(Intent(requireContext(), ProfileEditActivity::class.java))
+        }
+        binding.buttonAccountTwoFactor.setOnClickListener {
+            startActivity(Intent(requireContext(), TwoFactorActivity::class.java))
+        }
+        binding.buttonAccountTokens.setOnClickListener {
+            startActivity(Intent(requireContext(), TokenListActivity::class.java))
+        }
+        binding.buttonAccountGroups.setOnClickListener { showGroups() }
 
         setupTokenName(account)
         setupForumUi(account)
@@ -154,6 +170,22 @@ class AccountFragment : Fragment() {
         binding.buttonAccountWebLogin.visibility = View.GONE
         binding.textAccountWebLoginHint.visibility = View.GONE
         binding.textAccountWebLoginStatus.visibility = View.GONE
+        // The site's self-service account API does not apply to the forum.
+        binding.buttonAccountEditProfile.visibility = View.GONE
+        binding.buttonAccountTwoFactor.visibility = View.GONE
+        binding.buttonAccountTokens.visibility = View.GONE
+        binding.buttonAccountGroups.visibility = View.GONE
+    }
+
+    /** Shows the site user groups returned by me.json, when any exist. */
+    private fun showGroups() {
+        val profile = loadedProfile ?: return
+        if (profile.groups.isEmpty()) return
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.account_groups_title)
+            .setMessage(profile.groups.joinToString("\n"))
+            .setPositiveButton(R.string.account_groups_close, null)
+            .show()
     }
 
     /**
@@ -596,6 +628,7 @@ class AccountFragment : Fragment() {
             }
             postToView {
                 setBusy(false)
+                loadedProfile = null
                 binding.textAccountProfile.text = ""
                 renderState(account)
             }
@@ -682,6 +715,8 @@ class AccountFragment : Fragment() {
             SignInResult.FailureKind.UNREACHABLE -> R.string.account_error_unreachable
             SignInResult.FailureKind.STORAGE_UNAVAILABLE ->
                 R.string.forum_login_storage_failed
+            SignInResult.FailureKind.TOKEN_UNAVAILABLE ->
+                R.string.account_error_token_unavailable
         }
         // Success / pending never reach the error row; keep the mapping total.
         is SignInResult.Success -> R.string.account_error_unreachable
@@ -700,8 +735,12 @@ class AccountFragment : Fragment() {
         } else {
             AccountRepository.isSignedIn(context, account.id)
         }
+        // Signed in: the real user name replaces this placeholder as soon as
+        // the profile (or the forum session) is read. Avoid showing a generic
+        // "Profile"/"Signed in" label in the meantime.
+        loadedProfile = null
         binding.textAccountState.text = if (signedIn) {
-            getString(R.string.account_profile_title)
+            getString(R.string.account_profile_loading)
         } else {
             getString(R.string.account_name_unknown)
         }
@@ -731,6 +770,7 @@ class AccountFragment : Fragment() {
             // token itself is never shown.
             val name = ForumRepository.displayName(context)
                 .ifBlank { getString(R.string.forum_account_unnamed) }
+            binding.textAccountState.text = name
             binding.textAccountProfile.text =
                 getString(R.string.account_profile_username, name)
             return
@@ -760,8 +800,11 @@ class AccountFragment : Fragment() {
 
     /** Renders only non-private fields: no e-mail, tokens or preferences. */
     private fun bindProfile(profile: AccountProfile) {
+        loadedProfile = profile
         binding.textAccountState.text =
             profile.displayName.ifBlank { profile.username }
+        binding.buttonAccountGroups.visibility =
+            if (profile.groups.isEmpty()) View.GONE else View.VISIBLE
         val lines = ArrayList<String>()
         lines.add(getString(R.string.account_profile_username, profile.username))
         if (profile.displayName.isNotBlank() && profile.displayName != profile.username) {

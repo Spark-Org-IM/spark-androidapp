@@ -17,7 +17,11 @@ internal data class ForumDiscussion(
     val excerpt: String,
     val canReply: Boolean,
     val isSticky: Boolean,
-    val isLocked: Boolean
+    val isLocked: Boolean,
+    /** Byōbu marks private (direct-message) discussions with this flag. */
+    val isPrivateDiscussion: Boolean = false,
+    /** User ids of a private discussion's recipients. */
+    val recipientUserIds: List<String> = emptyList()
 ) {
     /** Flarum's commentCount includes the first post. */
     val replyCount: Int get() = (commentCount - 1).coerceAtLeast(0)
@@ -33,10 +37,29 @@ internal data class ForumPost(
     val editedAt: String?,
     val contentType: String,
     val contentHtml: String,
-    val eventTitle: String?
+    val eventTitle: String?,
+    /** Whether the signed-in user has liked this post (Flarum likes). */
+    val isLiked: Boolean = false,
+    val canEdit: Boolean = false,
+    val canDelete: Boolean = false,
+    /** Permission to report this post (Flarum flags). */
+    val canFlag: Boolean = false
 ) {
     val isComment: Boolean get() = contentType == "comment"
 }
+
+/** One row of the signed-in user's Flarum notification list. */
+internal data class ForumNotification(
+    val id: String,
+    val contentType: String,
+    val content: String,
+    val createdAt: String,
+    val isRead: Boolean,
+    /** Discussion to open on tap, when the subject could be resolved. */
+    val discussionId: String?,
+    val fromName: String,
+    val fromAvatar: String?
+)
 
 /**
  * A Flarum tag.

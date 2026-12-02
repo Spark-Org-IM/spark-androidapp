@@ -1,5 +1,6 @@
 package org.sparkorg.sparkorg.data
 
+import android.content.Context
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,8 +33,29 @@ internal object SiteAuthApi {
     data class Response(
         val status: Int,
         val body: JSONObject?,
-        val cookie: String?
+        val cookie: String?,
+        /** Raw response text, kept for endpoints that may answer an array. */
+        val raw: String? = null
     )
+
+    /**
+     * How a request authenticates: an old `spark_admin` cookie session or a
+     * v2 personal token (Bearer). Exactly one field is set.
+     */
+    data class Credential(val cookie: String? = null, val bearer: String? = null)
+
+    /** Resolves the stored credential of [accountId] for an authorized call. */
+    fun credential(context: Context, accountId: String = "home"): Credential? {
+        val stored = SessionStore.getToken(context, accountId)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val personal = SiteWebLogin.PersonalToken.decode(stored)
+        return if (personal != null) {
+            Credential(bearer = personal.token)
+        } else {
+            Credential(cookie = stored)
+        }
+    }
 
     fun login(baseUrl: String, username: String, password: String): Response =
         postJson(
@@ -124,6 +146,97 @@ internal object SiteAuthApi {
             bearer = token
         )
 
+    /* ── self-service account API ─────────────────────────────────────── */
+
+    /** Generic authenticated GET; [path] starts with `/api/v2`. */
+    fun getAuthorized(baseUrl: String, path: String, credential: Credential): Response =
+        getJson(baseUrl.trimEnd('/') + path, credential.cookie, credential.bearer)
+
+    /** Generic authenticated POST; [path] starts with `/api/v2`. */
+    fun postAuthorized(
+        baseUrl: String,
+        path: String,
+        payload: JSONObject,
+        credential: Credential
+    ): Response = postJson(
+        baseUrl.trimEnd('/') + path,
+        payload,
+        cookie = credential.cookie,
+        bearer = credential.bearer
+    )
+
+    /**
+     * Updates the caller's profile. Only non-null fields are sent, so the
+     * display name can change without resending the password and vice versa.
+     */
+    fun updateMe(
+        baseUrl: String,
+        credential: Credential,
+        displayName: String? = null,
+        currentPassword: String? = null,
+        newPassword: String? = null,
+        visibility: String? = null
+    ): Response {
+        val payload = JSONObject()
+        if (displayName != null) payload.put("display_name", displayName)
+        if (currentPassword != null) payload.put("current_password", currentPassword)
+        if (newPassword != null) payload.put("password", newPassword)
+        if (visibility != null) payload.put("visibility", visibility)
+        return postAuthorized(baseUrl, "/api/v2/me", payload, credential)
+    }
+
+    /** Lists the caller's personal tokens. */
+    fun myTokens(baseUrl: String, credential: Credential): Response =
+        getAuthorized(baseUrl, "/api/v2/me/tokens.json", credential)
+
+    /** Revokes a personal token by id. */
+    fun revokeToken(baseUrl: String, credential: Credential, tokenId: Long): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/tokens/$tokenId/revoke",
+            JSONObject(),
+            credential
+        )
+
+    /** Starts TOTP enrolment; answers `{secret, otpauthUrl}`. */
+    fun totpStart(baseUrl: String, credential: Credential): Response =
+        postAuthorized(baseUrl, "/api/v2/me/totp/start", JSONObject(), credential)
+
+    /** Confirms TOTP enrolment with a code from the authenticator. */
+    fun totpEnable(baseUrl: String, credential: Credential, code: String): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/totp/enable",
+            JSONObject().put("code", code),
+            credential
+        )
+
+    /** Disables TOTP; the server accepts a password and/or a code. */
+    fun totpDisable(
+        baseUrl: String,
+        credential: Credential,
+        password: String?,
+        code: String?
+    ): Response {
+        val payload = JSONObject()
+        if (!password.isNullOrBlank()) payload.put("password", password)
+        if (!code.isNullOrBlank()) payload.put("code", code)
+        return postAuthorized(baseUrl, "/api/v2/me/totp/disable", payload, credential)
+    }
+
+    /** Regenerates recovery codes; the server requires a recent sudo step. */
+    fun recoveryRegenerate(baseUrl: String, credential: Credential): Response =
+        postAuthorized(baseUrl, "/api/v2/me/recovery/regenerate", JSONObject(), credential)
+
+    /** Confirms the account password to unlock sudo-protected actions. */
+    fun sudoVerify(baseUrl: String, credential: Credential, password: String): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/sudo/verify",
+            JSONObject().put("password", password),
+            credential
+        )
+
     private fun postJson(
         url: String,
         payload: JSONObject,
@@ -193,7 +306,7 @@ internal object SiteAuthApi {
             // Logout / revoke answer an empty body: success without an object.
             null
         }
-        return Response(status, body, extractCookie(connection.headerFields))
+        return Response(status, body, extractCookie(connection.headerFields), text)
     }
 
     /**

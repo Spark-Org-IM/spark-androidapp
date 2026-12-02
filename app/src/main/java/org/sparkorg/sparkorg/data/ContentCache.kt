@@ -7,7 +7,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 /**
- * Persistent JSON cache for API responses, keyed by language and a logical name.
+ * Persistent JSON cache for API responses, keyed by instance URL, language and
+ * a logical name.
  *
  * Every entry is stored as `{"payload": "...", "expireAt": <epoch millis>}`.
  * The expiry follows the news date accuracy so a `day`-precise item lives for a
@@ -120,14 +121,19 @@ internal object ContentCache {
         }
     }
 
-    /** Resolves the backing file of [key] inside the per-language cache dir. */
+    /**
+     * Resolves the backing file of [key].
+     *
+     * The name is `baseUrl|lang|name`, so switching the instance address can
+     * never surface another server's cached news or contacts.
+     */
     private fun fileFor(context: Context, key: String): File {
         val dir = File(context.applicationContext.cacheDir, CACHE_DIR)
         if (!dir.exists()) dir.mkdirs()
         val lang = SiteApi.apiLanguage(context)
-        return File(File(dir, lang), "$key.json").apply {
-            parentFile?.mkdirs()
-        }
+        val base = InstanceConfigRepository.effectiveMain(context).trimEnd('/')
+        val safeBase = base.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return File(dir, "$safeBase|$lang|$key.json")
     }
 
     /**

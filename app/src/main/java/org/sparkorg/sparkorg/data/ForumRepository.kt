@@ -116,6 +116,86 @@ internal object ForumRepository {
             )
         }
 
+    fun editPost(context: Context, postId: String, content: String) {
+        write(context) { token ->
+            ForumApi.editPost(base(context), token, postId, content.trim())
+        }
+    }
+
+    fun deletePost(context: Context, postId: String) {
+        write(context) { token ->
+            ForumApi.deletePost(base(context), token, postId)
+        }
+    }
+
+    fun setLiked(context: Context, postId: String, liked: Boolean) {
+        write(context) { token ->
+            ForumApi.setLiked(base(context), token, postId, liked)
+        }
+    }
+
+    fun reportPost(context: Context, postId: String, reason: String) {
+        write(context) { token ->
+            ForumApi.reportPost(base(context), token, postId, reason)
+        }
+    }
+
+    fun unreportPost(context: Context, postId: String) {
+        write(context) { token ->
+            ForumApi.unreportPost(base(context), token, postId)
+        }
+    }
+
+    fun notifications(context: Context): ForumPage<ForumNotification> =
+        write(context) { token ->
+            ForumApi.notifications(base(context), token)
+        }
+
+    fun notificationsPage(context: Context, url: String): ForumPage<ForumNotification> =
+        write(context) { token ->
+            ForumApi.notificationsPage(base(context), token, url)
+        }
+
+    fun markNotificationsRead(context: Context) {
+        write(context) { token ->
+            ForumApi.markNotificationsRead(base(context), token)
+        }
+    }
+
+    fun searchUsers(context: Context, query: String): List<ForumUser> =
+        write(context) { token ->
+            ForumApi.users(base(context), token, query)
+        }
+
+    fun createPrivateDiscussion(
+        context: Context,
+        title: String,
+        content: String,
+        recipientIds: List<String>
+    ): String = write(context) { token ->
+        ForumApi.createPrivateDiscussion(
+            base(context),
+            token,
+            title.trim(),
+            content.trim(),
+            recipientIds
+        )
+    }
+
+    /**
+     * Loads private (direct-message) discussions.
+     *
+     * Byōbu exposes `is:private` as a search gambit. When the server does not
+     * understand it, fall back to filtering the public list so the entry is
+     * never a dead end.
+     */
+    fun privateDiscussions(context: Context): ForumPage<ForumDiscussion> {
+        val direct = discussions(context, "is:private", null)
+        if (direct.items.isNotEmpty()) return direct
+        val page = discussions(context, "", null)
+        return ForumPage(page.items.filter { it.isPrivateDiscussion }, page.nextUrl)
+    }
+
     /** Runs a read; a stale token is dropped and the request retried anonymously. */
     private fun <T> read(context: Context, block: (String?) -> T): T {
         val token = ForumSessionStore.token(context)

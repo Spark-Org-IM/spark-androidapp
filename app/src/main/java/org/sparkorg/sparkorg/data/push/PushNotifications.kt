@@ -13,8 +13,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import org.sparkorg.sparkorg.MainActivity
 import org.sparkorg.sparkorg.R
+import org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity
 
 /**
  * Local notification for a received push message.
@@ -59,10 +59,11 @@ internal object PushNotifications {
         if (!canPost(context)) return
         ensureChannel(context)
 
+        // A notice tap lands on the notice centre rather than an empty home.
         val openApp = PendingIntent.getActivity(
             context,
             0,
-            Intent(context, MainActivity::class.java).apply {
+            Intent(context, NoticeCenterActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE

@@ -61,7 +61,10 @@ internal object SiteBackend : AccountBackend {
             return SignInResult.TwoFactorRequired(cookie, methods)
         }
 
-        if (!body.optBoolean("ok", false) || cookie.isNullOrBlank()) {
+        // Current servers answer {user, redirect} and no longer send `ok`.
+        // Accept either shape; both require a session cookie to continue.
+        val signedIn = body.optJSONObject("user") != null || body.optBoolean("ok", false)
+        if (!signedIn || cookie.isNullOrBlank()) {
             return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         }
 
@@ -79,12 +82,13 @@ internal object SiteBackend : AccountBackend {
         val response = SiteAuthApi.loginTwoFactor(baseUrl(context), pendingToken, code)
         val body = response.body
 
-        if (response.status == HttpURLConnection.HTTP_OK && body?.optBoolean("ok") == true) {
+        val signedIn = body?.optJSONObject("user") != null || body?.optBoolean("ok") == true
+        if (response.status == HttpURLConnection.HTTP_OK && signedIn) {
             // finishLogin() regenerates the session id, so the cookie in THIS
             // response replaces the pending one. Keeping the pending value
             // would persist a session the server already invalidated.
             val cookie = response.cookie ?: pendingToken
-            val signedInName = body.optJSONObject("user")?.optString("username").orEmpty()
+            val signedInName = body?.optJSONObject("user")?.optString("username").orEmpty()
             AppLog.d(TAG, "2FA sign-in succeeded for account=$accountId")
             return mintPersonalToken(context, cookie, signedInName)
         }
@@ -224,8 +228,9 @@ internal object SiteBackend : AccountBackend {
      *
      * Used by both password/2FA sign-in paths. On success the cookie session is
      * dropped (best effort) because the app stores the token, not the cookie.
-     * If token creation fails (old server, token limit, ...), the cookie is
-     * returned instead so sign-in still works.
+     * If token creation fails (old server, token limit, ...) the sign-in is
+     * reported as failed: a session cookie is not a durable credential and must
+     * never be stored as one.
      */
     private fun mintPersonalToken(
         context: Context,
@@ -245,8 +250,11 @@ internal object SiteBackend : AccountBackend {
             SiteAuthApi.logout(baseUrl(context), cookie)
             return SignInResult.Success(token.encode(), username)
         }
-        AppLog.w(TAG, "Token creation failed with HTTP ${response.status}; keeping cookie")
-        return SignInResult.Success(cookie, username)
+        AppLog.w(TAG, "Token creation failed with HTTP ${response.status}")
+        // Do not fall back to the session cookie: it is short-lived, cannot be
+        // revoked through the token list and would silently break later calls.
+        SiteAuthApi.logout(baseUrl(context), cookie)
+        return SignInResult.Failure(SignInResult.FailureKind.TOKEN_UNAVAILABLE)
     }
 
     /**
@@ -345,6 +353,13 @@ internal object SiteBackend : AccountBackend {
                 if (permission.isNotBlank()) permissions.add(permission)
             }
         }
+        val groups = ArrayList<String>()
+        user.optJSONArray("groups")?.let { array ->
+            for (i in 0 until array.length()) {
+                val group = array.optString(i)
+                if (group.isNotBlank()) groups.add(group)
+            }
+        }
         val avatarPath = user.optString("avatar").takeIf { it.isNotBlank() }
         return AccountProfile(
             username = user.optString("username"),
@@ -356,7 +371,18 @@ internal object SiteBackend : AccountBackend {
             lastLoginAt = user.optString("last_login_at").takeIf { it.isNotBlank() },
             pgpFingerprint = user.optString("pgp_fingerprint").takeIf { it.isNotBlank() },
             avatarUrl = avatarPath?.let { SiteApi.toAbsoluteUrl(context, it) },
-            permissions = permissions
+            permissions = permissions,
+            groups = groups,
+            totpEnabled = if (user.has("totp_enabled")) {
+                user.optBoolean("totp_enabled", false)
+            } else {
+                null
+            },
+            twofaLogin = if (user.has("twofa_login")) {
+                user.optBoolean("twofa_login", false)
+            } else {
+                null
+            }
         )
     }
 

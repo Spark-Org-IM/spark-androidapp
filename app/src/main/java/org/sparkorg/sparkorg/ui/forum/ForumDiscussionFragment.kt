@@ -7,14 +7,19 @@ import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.PopupMenu
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.AccountActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ForumDiscussion
+import org.sparkorg.sparkorg.data.ForumPost
 import org.sparkorg.sparkorg.data.ForumRepository
+import org.sparkorg.sparkorg.data.forumPlainText
 import org.sparkorg.sparkorg.databinding.FragmentForumDiscussionBinding
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -34,7 +39,11 @@ class ForumDiscussionFragment : Fragment() {
     private var networkExecutor: ExecutorService? = null
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val adapter = ForumPostAdapter { onReplyClicked() }
+    private val adapter = ForumPostAdapter(
+        onReply = { onReplyClicked() },
+        isSignedIn = { ForumRepository.isSignedIn(requireContext().applicationContext) },
+        onPostMenu = { anchor, post -> showPostMenu(anchor, post) }
+    )
 
     private var discussion: ForumDiscussion? = null
     private var nextUrl: String? = null
@@ -84,11 +93,12 @@ class ForumDiscussionFragment : Fragment() {
             if (!result.getBoolean(ForumComposeDialogFragment.RESULT_SUCCESS)) {
                 return@setFragmentResultListener
             }
-            Toast.makeText(
-                requireContext(),
-                R.string.forum_reply_success,
-                Toast.LENGTH_SHORT
-            ).show()
+            val message = if (result.getBoolean(ForumComposeDialogFragment.RESULT_EDITED)) {
+                R.string.forum_post_edit_success
+            } else {
+                R.string.forum_reply_success
+            }
+            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
             reload()
         }
 
@@ -237,6 +247,153 @@ class ForumDiscussionFragment : Fragment() {
         }
     }
 
+    /** Builds the per-post overflow menu from Flarum's permission flags. */
+    private fun showPostMenu(anchor: View, post: ForumPost) {
+        if (_binding == null) return
+        val popup = PopupMenu(requireContext(), anchor)
+        val signedIn = ForumRepository.isSignedIn(requireContext().applicationContext)
+        if (post.canEdit) popup.menu.add(0, MENU_EDIT, 0, R.string.forum_post_edit)
+        if (post.canDelete) popup.menu.add(0, MENU_DELETE, 1, R.string.forum_post_delete)
+        if (signedIn) {
+            popup.menu.add(
+                0,
+                MENU_LIKE,
+                2,
+                if (post.isLiked) R.string.forum_post_unlike else R.string.forum_post_like
+            )
+        }
+        if (post.canFlag) popup.menu.add(0, MENU_REPORT, 3, R.string.forum_post_report)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_EDIT -> {
+                    editPost(post)
+                    true
+                }
+                MENU_DELETE -> {
+                    confirmDeletePost(post)
+                    true
+                }
+                MENU_LIKE -> {
+                    toggleLike(post)
+                    true
+                }
+                MENU_REPORT -> {
+                    reportPost(post)
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
+    private fun editPost(post: ForumPost) {
+        if (_binding == null) return
+        if (childFragmentManager.findFragmentByTag(ForumComposeDialogFragment.TAG) != null) return
+        ForumComposeDialogFragment.editPost(
+            postId = post.id,
+            initialContent = forumPlainText(post.contentHtml)
+        ).show(childFragmentManager, ForumComposeDialogFragment.TAG)
+    }
+
+    private fun confirmDeletePost(post: ForumPost) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.forum_post_delete_title)
+            .setMessage(R.string.forum_post_delete_message)
+            .setPositiveButton(R.string.forum_post_delete_confirm) { _, _ ->
+                deletePost(post)
+            }
+            .setNegativeButton(R.string.forum_cancel, null)
+            .show()
+    }
+
+    private fun deletePost(post: ForumPost) {
+        val executor = networkExecutor ?: return
+        val context = requireContext().applicationContext
+        executor.execute {
+            val ok = try {
+                ForumRepository.deletePost(context, post.id)
+                true
+            } catch (e: Exception) {
+                false
+            }
+            mainHandler.post {
+                if (_binding == null) return@post
+                Toast.makeText(
+                    requireContext(),
+                    if (ok) R.string.forum_post_delete_success else R.string.forum_post_delete_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+                if (ok) reload()
+            }
+        }
+    }
+
+    /** Likes immediately and rolls the row back when the request fails. */
+    private fun toggleLike(post: ForumPost) {
+        val executor = networkExecutor ?: return
+        val context = requireContext().applicationContext
+        val target = !post.isLiked
+        adapter.updatePost(post.copy(isLiked = target))
+        executor.execute {
+            val ok = try {
+                ForumRepository.setLiked(context, post.id, target)
+                true
+            } catch (e: Exception) {
+                false
+            }
+            if (!ok) {
+                mainHandler.post {
+                    if (_binding == null) return@post
+                    adapter.updatePost(post)
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.forum_post_like_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+    }
+
+    private fun reportPost(post: ForumPost) {
+        val input = EditText(requireContext()).apply {
+            hint = getString(R.string.forum_post_report_reason_hint)
+            setSingleLine(false)
+            minLines = 2
+        }
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.forum_post_report_title)
+            .setMessage(R.string.forum_post_report_message)
+            .setView(input)
+            .setPositiveButton(R.string.forum_post_report_confirm) { _, _ ->
+                sendReport(post, input.text?.toString().orEmpty())
+            }
+            .setNegativeButton(R.string.forum_cancel, null)
+            .show()
+    }
+
+    private fun sendReport(post: ForumPost, reason: String) {
+        val executor = networkExecutor ?: return
+        val context = requireContext().applicationContext
+        executor.execute {
+            val ok = try {
+                ForumRepository.reportPost(context, post.id, reason)
+                true
+            } catch (e: Exception) {
+                false
+            }
+            mainHandler.post {
+                if (_binding == null) return@post
+                Toast.makeText(
+                    requireContext(),
+                    if (ok) R.string.forum_post_report_success else R.string.forum_post_report_failed,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
     private fun showLogin() {
         awaitingLogin = true
         startActivity(
@@ -286,5 +443,10 @@ class ForumDiscussionFragment : Fragment() {
 
         /** Account id used by the Account screen's Forum tab. */
         private const val FORUM_ACCOUNT_ID = "forum"
+
+        private const val MENU_EDIT = 1
+        private const val MENU_DELETE = 2
+        private const val MENU_LIKE = 3
+        private const val MENU_REPORT = 4
     }
 }

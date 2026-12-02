@@ -46,8 +46,21 @@ class ForumComposeDialogFragment : DialogFragment() {
     private val isReply: Boolean
         get() = requireArguments().getString(ARG_MODE) == MODE_REPLY
 
+    private val isEdit: Boolean
+        get() = requireArguments().getString(ARG_MODE) == MODE_EDIT
+
+    /** True for a brand-new discussion (the only mode that needs tags). */
+    private val isDiscussion: Boolean
+        get() = !isReply && !isEdit
+
     private val discussionId: String
         get() = requireArguments().getString(ARG_DISCUSSION_ID).orEmpty()
+
+    private val postId: String
+        get() = requireArguments().getString(ARG_POST_ID).orEmpty()
+
+    private val initialContent: String
+        get() = requireArguments().getString(ARG_INITIAL_CONTENT).orEmpty()
 
     private val discussionTitle: String
         get() = requireArguments().getString(ARG_DISCUSSION_TITLE).orEmpty()
@@ -74,7 +87,20 @@ class ForumComposeDialogFragment : DialogFragment() {
         binding.buttonForumComposeSend.setOnClickListener { send() }
         binding.buttonForumComposeRetryTags.setOnClickListener { loadTags() }
 
-        if (isReply) {
+        if (isEdit) {
+            binding.textForumComposeTitle.setText(R.string.forum_post_edit_title)
+            binding.textForumComposeContext.visibility = View.GONE
+            binding.inputForumComposeTitle.visibility = View.GONE
+            binding.inputForumComposeContent.setText(initialContent)
+            binding.inputForumComposeContent.setSelection(
+                binding.inputForumComposeContent.text?.length ?: 0
+            )
+            binding.buttonForumComposeSend.setText(R.string.forum_compose_save)
+            showTagSection(primary = false, secondary = false)
+            binding.buttonForumComposeRetryTags.visibility = View.GONE
+            tagsLoaded = true
+            updateSendEnabled()
+        } else if (isReply) {
             binding.textForumComposeTitle.setText(R.string.forum_compose_reply_title)
             binding.textForumComposeContext.text = getString(
                 R.string.forum_compose_reply_to,
@@ -200,7 +226,7 @@ class ForumComposeDialogFragment : DialogFragment() {
         val title = binding.inputForumComposeTitle.text?.toString().orEmpty().trim()
         val content = binding.inputForumComposeContent.text?.toString().orEmpty().trim()
 
-        if (!isReply && title.isBlank()) {
+        if (isDiscussion && title.isBlank()) {
             showError(getString(R.string.forum_compose_missing_title))
             return
         }
@@ -208,25 +234,25 @@ class ForumComposeDialogFragment : DialogFragment() {
             showError(getString(R.string.forum_compose_missing_content))
             return
         }
-        if (!isReply && !tagsLoaded) {
+        if (isDiscussion && !tagsLoaded) {
             showError(getString(R.string.forum_compose_load_tags_failed))
             return
         }
-        val primaryIds = if (isReply) {
-            emptyList()
-        } else {
+        val primaryIds = if (isDiscussion) {
             checkedTagIds(binding.groupForumComposePrimaryTags)
+        } else {
+            emptyList()
         }
         // Flarum's primary tags are usually limited to exactly one; only
         // require a choice when the forum actually defines primary tags.
-        if (!isReply && primaryTags.isNotEmpty() && primaryIds.size != 1) {
+        if (isDiscussion && primaryTags.isNotEmpty() && primaryIds.size != 1) {
             showError(getString(R.string.forum_compose_missing_primary_tag))
             return
         }
-        val tagIds = if (isReply) {
-            emptyList()
-        } else {
+        val tagIds = if (isDiscussion) {
             primaryIds + checkedTagIds(binding.groupForumComposeSecondaryTags)
+        } else {
+            emptyList()
         }
 
         val context = requireContext().applicationContext
@@ -234,11 +260,16 @@ class ForumComposeDialogFragment : DialogFragment() {
         showError(null)
         networkExecutor?.execute {
             try {
-                val newDiscussionId = if (isReply) {
-                    ForumRepository.reply(context, discussionId, content)
-                    ""
-                } else {
-                    ForumRepository.createDiscussion(context, title, content, tagIds)
+                val newDiscussionId = when {
+                    isEdit -> {
+                        ForumRepository.editPost(context, postId, content)
+                        ""
+                    }
+                    isReply -> {
+                        ForumRepository.reply(context, discussionId, content)
+                        ""
+                    }
+                    else -> ForumRepository.createDiscussion(context, title, content, tagIds)
                 }
                 postToView {
                     if (_binding == null || !isAdded) return@postToView
@@ -247,6 +278,7 @@ class ForumComposeDialogFragment : DialogFragment() {
                         REQUEST_KEY,
                         Bundle().apply {
                             putBoolean(RESULT_SUCCESS, true)
+                            putBoolean(RESULT_EDITED, isEdit)
                             if (newDiscussionId.isNotBlank()) {
                                 putString(RESULT_DISCUSSION_ID, newDiscussionId)
                             }
@@ -333,11 +365,15 @@ class ForumComposeDialogFragment : DialogFragment() {
         const val ARG_MODE = "mode"
         const val ARG_DISCUSSION_ID = "discussionId"
         const val ARG_DISCUSSION_TITLE = "discussionTitle"
+        const val ARG_POST_ID = "postId"
+        const val ARG_INITIAL_CONTENT = "initialContent"
         const val MODE_DISCUSSION = "discussion"
         const val MODE_REPLY = "reply"
+        const val MODE_EDIT = "edit"
 
         const val REQUEST_KEY = "forum_compose_request"
         const val RESULT_SUCCESS = "forum_compose_success"
+        const val RESULT_EDITED = "forum_compose_edited"
         const val RESULT_DISCUSSION_ID = "forum_compose_discussion_id"
         const val TAG = "ForumComposeDialog"
 
@@ -354,6 +390,22 @@ class ForumComposeDialogFragment : DialogFragment() {
                     putString(ARG_MODE, MODE_REPLY)
                     putString(ARG_DISCUSSION_ID, discussionId)
                     putString(ARG_DISCUSSION_TITLE, title)
+                }
+            }
+
+        /**
+         * Edits an existing post.
+         *
+         * Flarum's API only exposes rendered HTML, so [initialContent] is the
+         * plain-text version of the post; Markdown formatting has to be re-added
+         * by the author.
+         */
+        fun editPost(postId: String, initialContent: String): ForumComposeDialogFragment =
+            ForumComposeDialogFragment().apply {
+                arguments = Bundle().apply {
+                    putString(ARG_MODE, MODE_EDIT)
+                    putString(ARG_POST_ID, postId)
+                    putString(ARG_INITIAL_CONTENT, initialContent)
                 }
             }
     }
