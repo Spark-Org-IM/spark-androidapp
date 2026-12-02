@@ -3,29 +3,49 @@ package org.sparkorg.sparkorg
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextUtils
 import android.view.Menu
+import android.view.View
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.GravityCompat
+import androidx.drawerlayout.widget.DrawerLayout
 import androidx.navigation.NavController
+import androidx.navigation.NavOptions
 import androidx.navigation.findNavController
 import androidx.navigation.ui.AppBarConfiguration
 import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupActionBarWithNavController
 import androidx.navigation.ui.setupWithNavController
-
+import org.sparkorg.sparkorg.data.AccountProfile
+import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.HomeUrlRepository
+import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
+import org.sparkorg.sparkorg.util.applyEdgeToEdge
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var appBarConfiguration: AppBarConfiguration
     private lateinit var binding: ActivityMainBinding
     private lateinit var navController: NavController
+
+    /** Background loader for the drawer's profile/avatar. */
+    private val profileExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    /** Drops stale profile results when a newer refresh starts. */
+    private var profileGeneration = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +62,10 @@ class MainActivity : AppCompatActivity() {
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        // DrawerLayout does not offset its children by its own padding, so the
+        // content and the drawer are inset individually. The drawer layout
+        // itself only paints the app surface behind the system bars.
+        applyEdgeToEdge(binding.appBarMain.root, binding.drawerContent)
 
         setSupportActionBar(binding.appBarMain.toolbar)
 
@@ -59,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 R.id.nav_home,
                 R.id.nav_news,
                 R.id.nav_contact,
-                R.id.nav_status,
+                R.id.nav_forum,
                 R.id.nav_search,
                 R.id.nav_settings
             ),
@@ -69,26 +93,34 @@ class MainActivity : AppCompatActivity() {
         setupActionBarWithNavController(navController, appBarConfiguration)
         binding.navView.setupWithNavController(navController)
 
-        // The account entry has no destination in the navigation graph: it
-        // opens a standalone multi-tab activity instead. Handle it here and
-        // leave every other item to the default NavigationUI behaviour.
+        // The drawer menu carries the graph destinations. The user and
+        // settings entries live in the custom bottom row so they stay pinned
+        // to the bottom of the drawer.
         binding.navView.setNavigationItemSelectedListener { item ->
-            if (item.itemId == R.id.nav_account) {
-                binding.drawerLayout.closeDrawer(GravityCompat.START)
-                startActivity(Intent(this, AccountActivity::class.java))
+            val handled = if (item.itemId == R.id.nav_forum) {
+                // Open a fresh forum list instead of restoring the state saved
+                // when the user left it (for example after posting a topic and
+                // backgrounding the app).
+                navigateForumFromDrawer()
                 true
             } else {
-                // Delegate to the navigation component for the graph-backed
-                // entries. It navigates but does NOT close the drawer: the
-                // default auto-close is installed by setupWithNavController,
-                // and setting a custom listener replaces it. Close the drawer
-                // explicitly after a successful navigation.
-                val handled = NavigationUI.onNavDestinationSelected(item, navController) ||
+                NavigationUI.onNavDestinationSelected(item, navController) ||
                     super.onOptionsItemSelected(item)
-                if (handled) {
-                    binding.drawerLayout.closeDrawer(GravityCompat.START)
-                }
-                handled
+            }
+            if (handled) {
+                binding.drawerLayout.closeDrawer(GravityCompat.START)
+            }
+            handled
+        }
+
+        binding.drawerUser.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            startActivity(Intent(this, AccountActivity::class.java))
+        }
+        binding.drawerSettings.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            if (navController.currentDestination?.id != R.id.nav_settings) {
+                navController.navigate(R.id.nav_settings)
             }
         }
 
@@ -106,6 +138,14 @@ class MainActivity : AppCompatActivity() {
         binding.drawerLayout.addDrawerListener(drawerToggle)
         drawerToggle.syncState()
 
+        // The drawer is the second place that shows the signed-in identity;
+        // refresh it whenever it becomes visible.
+        binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(drawerView: View) {
+                refreshDrawerUser()
+            }
+        })
+
         // On non top-level screens the hamburger must turn back into an up
         // arrow, otherwise a detail screen would still offer the drawer icon
         // and open the drawer instead of going back. Toggle updates the icon
@@ -119,6 +159,11 @@ class MainActivity : AppCompatActivity() {
         navController.addOnDestinationChangedListener { _, destination, _ ->
             drawerToggle.isDrawerIndicatorEnabled =
                 appBarConfiguration.topLevelDestinations.contains(destination.id)
+            // The browser shortcut opens the site home; it is only relevant on
+            // the Home screen and would otherwise overlap other screens' own
+            // floating buttons (for example the forum composer).
+            binding.appBarMain.fab.visibility =
+                if (destination.id == R.id.nav_home) View.VISIBLE else View.GONE
         }
 
         // The physical back button must walk the back stack instead of closing
@@ -150,6 +195,18 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Coming back from AccountActivity must update the drawer identity.
+        refreshDrawerUser()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        mainHandler.removeCallbacksAndMessages(null)
+        profileExecutor.shutdownNow()
+    }
+
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         // Overlay menu temporarily disabled.
         // menuInflater.inflate(R.menu.main, menu)
@@ -157,20 +214,148 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onSupportNavigateUp(): Boolean {
-        // The toolbar up arrow must behave exactly like the physical back
-        // button. navigateUp(appBarConfiguration) reports false for detail
-        // screens, which made the arrow close the app. popBackStack() has the
-        // right semantics: it returns true whenever a previous destination
-        // exists, so both entry points now share the same rule.
-        if (navController.popBackStack()) {
-            return true
-        }
-        return super.onSupportNavigateUp()
+        // Route the toolbar up arrow through the same dispatcher as the
+        // physical back button. This lets a detail screen (the instance
+        // address editor) intercept it and ask before discarding edits; the
+        // activity's own callback then pops the back stack.
+        onBackPressedDispatcher.onBackPressed()
+        return true
+    }
+
+    /**
+     * Opens the forum list from the drawer without restoring the previously
+     * saved forum back stack.
+     *
+     * Posting a topic pushes `nav_forum_detail`; `NavigationUI`'s default
+     * restore-state path can then try to restore a stale fragment state when
+     * the user returns to the app and picks Forum. A clean navigate to the list
+     * is both predictable and avoids that restore path.
+     */
+    private fun navigateForumFromDrawer() {
+        navController.navigate(
+            R.id.nav_forum,
+            null,
+            NavOptions.Builder()
+                .setLaunchSingleTop(true)
+                .setPopUpTo(navController.graph.startDestinationId, false)
+                .build()
+        )
     }
 
     /** Opens [url] in the system browser. Shared with the home screen cards. */
     internal fun openUrl(url: String) {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
         startActivity(intent)
+    }
+
+    /**
+     * Refreshes the drawer's user row.
+     *
+     * Not signed in to the main site: default icon + "用户". Signed in: the
+     * avatar from /api/v2/me.json and the full display name. Only the main
+     * (`home`) account controls this row; the status account does not.
+     */
+    private fun refreshDrawerUser() {
+        val context = applicationContext
+        if (!AccountRepository.isSignedIn(context, "home")) {
+            // Invalidate any in-flight profile request from before logout.
+            profileGeneration++
+            showDrawerSignedOut()
+            return
+        }
+
+        val generation = ++profileGeneration
+        profileExecutor.execute {
+            val profile = AccountRepository.loadProfile(context, "home")
+            mainHandler.post {
+                if (isFinishing || generation != profileGeneration) return@post
+                if (profile == null) {
+                    showDrawerSignedOut()
+                } else {
+                    showDrawerProfile(profile)
+                }
+            }
+        }
+    }
+
+    /** Resets the user row to its logged-out state. */
+    private fun showDrawerSignedOut() {
+        binding.textDrawerUserName.text = getString(R.string.drawer_user_default)
+        binding.textDrawerUserName.maxLines = 1
+        binding.textDrawerUserName.ellipsize = TextUtils.TruncateAt.END
+        binding.textDrawerUserName.setFadeEnabled(false)
+        binding.imageDrawerAvatar.setImageResource(R.drawable.ic_account)
+    }
+
+    /** Shows the signed-in avatar and display name. */
+    private fun showDrawerProfile(profile: AccountProfile) {
+        val fullName = profile.displayName
+            .ifBlank { profile.username }
+            .ifBlank { getString(R.string.drawer_user_default) }
+        bindDrawerName(fullName)
+
+        val avatar = profile.avatarUrl
+        if (avatar.isNullOrBlank()) {
+            binding.imageDrawerAvatar.setImageResource(R.drawable.ic_account)
+        } else {
+            ImageLoader.load(
+                binding.imageDrawerAvatar,
+                avatar,
+                R.drawable.ic_account
+            )
+        }
+    }
+
+    /**
+     * Lays out the drawer name.
+     *
+     * Names wider than 10 half-width units:
+     *  - with whitespace and at most 3 wrapped lines → up to 3 lines;
+     *  - without whitespace, or more than 3 lines → one line with the
+     *    truncated right edge faded out.
+     */
+    private fun bindDrawerName(fullName: String) {
+        val view = binding.textDrawerUserName
+        view.text = fullName
+        view.post {
+            if (isFinishing || view.text?.toString() != fullName) return@post
+            val available = view.width - view.compoundPaddingLeft - view.compoundPaddingRight
+            if (available <= 0) return@post
+
+            if (visualWidth(fullName) <= DRAWER_NAME_MAX_UNITS) {
+                view.maxLines = 1
+                view.ellipsize = TextUtils.TruncateAt.END
+                view.setFadeEnabled(false)
+                return@post
+            }
+
+            val layout = StaticLayout.Builder
+                .obtain(fullName, 0, fullName.length, view.paint, available)
+                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
+                .build()
+            val hasWhitespace = fullName.any { it.isWhitespace() }
+
+            if (hasWhitespace && layout.lineCount <= 3) {
+                view.maxLines = 3
+                view.ellipsize = null
+                view.setFadeEnabled(false)
+            } else {
+                view.maxLines = 1
+                view.ellipsize = TextUtils.TruncateAt.END
+                val truncated =
+                    Layout.getDesiredWidth(fullName, view.paint) > available
+                view.setFadeEnabled(truncated)
+            }
+        }
+    }
+
+    /** Approximate display width: CJK/full-width counts as 2, otherwise 1. */
+    private fun visualWidth(text: String): Int =
+        text.sumOf { if (it.code >= 0x1100) 2 else 1 }
+
+    private companion object {
+        /** "10 half-width characters" from the design note. */
+        const val DRAWER_NAME_MAX_UNITS = 10
     }
 }

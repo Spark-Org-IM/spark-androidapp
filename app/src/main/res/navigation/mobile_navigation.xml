@@ -51,6 +51,27 @@
     </fragment>
 
     <fragment
+        android:id="@+id/nav_forum"
+        android:name="org.sparkorg.sparkorg.ui.forum.ForumFragment"
+        android:label="@string/menu_forum"
+        tools:layout="@layout/fragment_forum">
+        <!-- The discussion detail must be stacked, not replace the list. -->
+        <action
+            android:id="@+id/action_nav_forum_to_nav_forum_detail"
+            app:destination="@id/nav_forum_detail" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_forum_detail"
+        android:name="org.sparkorg.sparkorg.ui.forum.ForumDiscussionFragment"
+        android:label="@string/forum_detail_title"
+        tools:layout="@layout/fragment_forum_discussion">
+        <argument
+            android:name="discussionId"
+            app:argType="string" />
+    </fragment>
+
+    <fragment
         android:id="@+id/nav_search"
         android:name="org.sparkorg.sparkorg.ui.search.SearchFragment"
         android:label="@string/menu_search"
@@ -75,29 +96,18 @@
     </fragment>
 
     <fragment
-        android:id="@+id/nav_status"
-        android:name="org.sparkorg.sparkorg.ui.status.StatusFragment"
-        android:label="@string/menu_status"
-        tools:layout="@layout/fragment_status">
-        <!-- Same as nav_news: the node detail must be stacked, not replaced. -->
-        <action
-            android:id="@+id/action_nav_status_to_nav_status_detail"
-            app:destination="@id/nav_status_detail" />
-    </fragment>
-
-    <fragment
-        android:id="@+id/nav_status_detail"
-        android:name="org.sparkorg.sparkorg.ui.status.StatusDetailFragment"
-        android:label="@string/menu_status"
-        tools:layout="@layout/fragment_status_detail">
-        <argument
-            android:name="uuid"
-            app:argType="string" />
-    </fragment>
-
-    <fragment
         android:id="@+id/nav_settings"
         android:name="org.sparkorg.sparkorg.ui.settings.SettingsFragment"
         android:label="@string/menu_settings"
-        tools:layout="@layout/fragment_settings" />
+        tools:layout="@layout/fragment_settings">
+        <action
+            android:id="@+id/action_nav_settings_to_nav_instance_address"
+            app:destination="@id/nav_instance_address" />
+    </fragment>
+
+    <fragment
+        android:id="@+id/nav_instance_address"
+        android:name="org.sparkorg.sparkorg.ui.settings.InstanceAddressFragment"
+        android:label="@string/instance_address_title"
+        tools:layout="@layout/fragment_instance_address" />
 </navigation>

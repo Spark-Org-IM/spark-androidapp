@@ -5,10 +5,13 @@ import android.content.Context
 /**
  * Full-text search over locally aggregated site content.
  *
- * The site API exposes no search endpoint, so the index is built on the client:
- * the news list is fetched first, then every news detail and contact detail is
- * pulled and flattened into [SearchDocument]s. The corpus is tiny (a few dozen
- * documents), so a linear scan per query is enough and keeps the code simple.
+ * The v2 API does expose `/api/v2/{lang}/search.json`, but this app keeps a
+ * local index so cached content stays searchable offline and every news body
+ * is searched without a network round trip per keystroke. The index is built
+ * from the v2 news/contact endpoints: the news list is fetched first, then
+ * every news detail and contact detail is pulled and flattened into
+ * [SearchDocument]s. The corpus is tiny (a few dozen documents), so a linear
+ * scan per query is enough and keeps the code simple.
  *
  * [buildCachedIndex] serves a title-only index straight from the on-disk list
  * cache, so the search screen can render results without waiting on the

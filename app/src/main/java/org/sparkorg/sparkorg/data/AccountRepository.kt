@@ -25,8 +25,8 @@ internal object AccountRepository {
         /** The main site / home account. */
         HOME,
 
-        /** The Komari status service account. */
-        STATUS
+        /** The separate Flarum forum account. */
+        FORUM
     }
 
     /**
@@ -48,28 +48,34 @@ internal object AccountRepository {
      * Accounts available on this build.
      *
      * The list is intentionally hard-coded for now: it is the placeholder until
-     * accounts can be added at runtime. Every entry gets its own tab.
+     * accounts can be added at runtime. Every entry gets its own tab. The home
+     * endpoint follows the configured home address, so the same custom address
+     * used by the home button also drives site sign-in.
+     *
+     * The forum entry is special: [AccountFragment] signs it in through
+     * ForumRepository so the Flarum token stays in its own encrypted store
+     * instead of the main-site session.
      */
-    private val ACCOUNTS: List<Account> = listOf(
+    fun getAccounts(context: Context): List<Account> = listOf(
         Account(
             id = "home",
             displayName = "Home",
             kind = Kind.HOME,
-            endpoint = SettingsRepository.DEFAULT_HOME_URL
+            endpoint = HomeUrlRepository.getHomeUrl(context)
         ),
+        // The forum is a separate Flarum instance with its own token. It gets
+        // its own tab so all sign-ins live in one place, but its token is
+        // stored by ForumSessionStore, never in the main-site session.
         Account(
-            id = "status",
-            displayName = "Status",
-            kind = Kind.STATUS,
-            endpoint = KomariApi.BASE_URL
+            id = "forum",
+            displayName = "Forum",
+            kind = Kind.FORUM,
+            endpoint = InstanceConfigRepository.effectiveForum(context)
         )
     )
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    /** Returns every configured account, in tab order. */
-    fun getAccounts(): List<Account> = ACCOUNTS
 
     /** Returns whether the given account is currently signed in. */
     fun isSignedIn(context: Context, accountId: String): Boolean =
@@ -94,16 +100,84 @@ internal object AccountRepository {
             return SignInResult.Success(sessionToken = "", username = username)
         }
 
-        val result = backend.signIn(username, password)
+        val result = backend.signIn(context, username, password)
         if (result is SignInResult.Success) {
-            SessionStore.saveToken(context, accountId, result.sessionToken)
-            markSignedIn(context, accountId)
-            // The status page caches node rows per identity: an administrator-only
-            // ("hidden") node is absent from the anonymous list, so the cache must
-            // be dropped for the next poll to include it.
-            KomariRepository.invalidateCache()
+            persistSession(context, accountId, result.sessionToken)
         }
         return result
+    }
+
+    /**
+     * Completes a two-factor sign-in started by [signIn].
+     *
+     * Blocking: must be called off the main thread.
+     */
+    fun signInTwoFactor(
+        context: Context,
+        accountId: String,
+        pendingToken: String,
+        code: String
+    ): SignInResult {
+        val backend = AccountBackends.byAccountId(accountId)
+            ?: return SignInResult.Failure(SignInResult.FailureKind.TWO_FACTOR_UNAVAILABLE)
+        val result = backend.signInTwoFactor(context, pendingToken, code)
+        if (result is SignInResult.Success) {
+            persistSession(context, accountId, result.sessionToken)
+        }
+        return result
+    }
+
+    /**
+     * Loads the non-private profile for a signed-in account.
+     *
+     * Blocking: must be called off the main thread. Returns null when the
+     * account is signed out or the profile cannot be fetched.
+     */
+    fun loadProfile(context: Context, accountId: String): AccountProfile? {
+        val token = SessionStore.getToken(context, accountId) ?: return null
+        if (token.isBlank()) return null
+        return AccountBackends.byAccountId(accountId)?.loadProfile(context, token)
+    }
+
+    /** Returns the backend's web sign-in URL, or null when it has none. */
+    fun webLoginUrl(context: Context, accountId: String): String? =
+        AccountBackends.byAccountId(accountId)?.webLoginUrl(context)
+
+    /**
+     * Starts the Device Code sign-in flow in the system browser.
+     *
+     * Returns null when the backend has no browser flow (the UI then falls
+     * back to [webLoginUrl]) or when the request could not be started.
+     * Blocking: must be called off the main thread.
+     */
+    fun beginWebLogin(context: Context, accountId: String): WebLoginRequest? =
+        AccountBackends.byAccountId(accountId)?.beginWebLogin(context)
+
+    /** Returns a still-valid pending Device Code request, if any. */
+    fun pendingWebLogin(context: Context, accountId: String): WebLoginRequest? =
+        AccountBackends.byAccountId(accountId)?.pendingWebLogin(context)
+
+    /**
+     * Polls the device-code endpoint once and stores the token on approval.
+     *
+     * Blocking: must be called off the main thread.
+     */
+    fun pollWebLogin(context: Context, accountId: String): WebLoginPollResult {
+        val backend = AccountBackends.byAccountId(accountId)
+            ?: return WebLoginPollResult.NoPending
+        val result = backend.pollWebLogin(context)
+        if (result is WebLoginPollResult.Approved) {
+            // Save the token BEFORE dropping the device code: if the process
+            // dies in between, the pending state is still there for recovery.
+            persistSession(context, accountId, result.sessionToken)
+            SessionStore.clearWebLoginPending(context, accountId)
+        }
+        return result
+    }
+
+    /** Drops the pending browser sign-in so a late poll is ignored. */
+    fun cancelWebLogin(context: Context, accountId: String) {
+        SessionStore.clearWebLoginPending(context, accountId)
     }
 
     /**
@@ -116,15 +190,29 @@ internal object AccountRepository {
         AppLog.d(TAG, "Sign-out for account=$accountId")
         val token = SessionStore.getToken(context, accountId)
         if (!token.isNullOrBlank()) {
-            AccountBackends.byAccountId(accountId)?.signOut(token)
+            AccountBackends.byAccountId(accountId)?.signOut(context, token)
         }
+        clearSession(context, accountId)
+    }
+
+    /**
+     * Clears only the LOCAL session (token, signed-in flag).
+     *
+     * Used after an explicit sign-out and by the address sync when the old
+     * credential is rejected by a new server. Callers that want the server
+     * session revoked must do that first.
+     */
+    internal fun clearSession(context: Context, accountId: String) {
         SessionStore.clearToken(context, accountId)
-        // Signed-out callers no longer see the administrator-only ("hidden")
-        // nodes the previous session had returned, so the cached rows must go.
-        KomariRepository.invalidateCache()
         val ids = signedInIds(context).toMutableSet()
         ids.remove(accountId)
         prefs(context).edit().putStringSet(KEY_SIGNED_IN_IDS, ids).apply()
+    }
+
+    /** Stores the encrypted token and flips the signed-in flag. */
+    private fun persistSession(context: Context, accountId: String, token: String) {
+        SessionStore.saveToken(context, accountId, token)
+        markSignedIn(context, accountId)
     }
 
     /** Flips the local signed-in flag for [accountId]. */

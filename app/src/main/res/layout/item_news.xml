@@ -10,6 +10,17 @@
     android:paddingBottom="12dp">
 
     <TextView
+        android:id="@+id/text_news_pinned"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="2dp"
+        android:text="@string/news_pinned_badge"
+        android:textColor="?attr/colorPrimary"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
         android:id="@+id/text_news_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"

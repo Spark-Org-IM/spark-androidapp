@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One account card. The activity creates one instance per account tab. -->
+<!-- One account card. The activity creates one instance per account tab.
+
+     Signed out: a web sign-in button (system browser) plus an in-app
+     username/password form, with a second step for TOTP / recovery codes.
+     Signed in: only non-private profile fields and a confirmed sign-out. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -49,48 +53,131 @@
             android:textSize="13sp"
             tools:text="https://sparkorg.dpdns.org" />
 
-        <!--
-            Sign-in form, revealed by tapping the sign-in button.
-
-            The two fields carry explicit autofill hints so the system
-            autofill service (e.g. Bitwarden) recognizes the pair as a login
-            form and offers the credentials saved for the domain declared by
-            the app's asset_statements entry.
-
-            Submit and cancel are separate buttons so the form has an explicit
-            commit action (which autofill services use to decide when to save)
-            and an explicit way out without submitting.
-        -->
+        <!-- Signed-out actions -->
         <LinearLayout
-            android:id="@+id/group_account_form"
+            android:id="@+id/group_account_signed_out"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:orientation="vertical"
-            android:visibility="gone">
+            android:orientation="vertical">
 
-            <EditText
-                android:id="@+id/input_account_username"
+            <!--
+                Hands off to the system browser: passkeys and the browser's
+                password manager keep working even when the app's WebView
+                engine is old. The app never embeds a WebView here.
+            -->
+            <Button
+                android:id="@+id/button_account_web_login"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:autofillHints="username"
-                android:hint="@string/account_username_hint"
-                android:importantForAutofill="yes"
-                android:inputType="text"
-                android:maxLines="1" />
+                android:text="@string/account_web_login" />
 
-            <EditText
-                android:id="@+id/input_account_password"
+            <TextView
+                android:id="@+id/text_account_web_login_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="@string/account_web_login_hint"
+                android:textSize="12sp" />
+
+            <!-- Token label: only the site account has personal tokens, and the
+                 label can only be chosen before sign-in (tokens are not
+                 renameable; sign out and in again to change it). -->
+            <CheckBox
+                android:id="@+id/check_account_token_name_custom"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/account_token_name_custom" />
+
+            <LinearLayout
+                android:id="@+id/group_account_token_name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_token_name_prefix"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/input_account_token_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/account_token_name_hint"
+                    android:inputType="text"
+                    android:maxLength="40"
+                    android:maxLines="1" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/text_account_token_name_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textSize="12sp"
+                tools:text="Will appear as: Spark Android Client - Pixel 9" />
+
+            <!-- Shown while the user finishes the Device Code approval in the browser. -->
+            <TextView
+                android:id="@+id/text_account_web_login_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:autofillHints="password"
-                android:hint="@string/account_password_hint"
-                android:importantForAutofill="yes"
-                android:inputType="textPassword"
-                android:maxLines="1" />
+                android:text="@string/account_web_login_waiting"
+                android:textSize="13sp"
+                android:visibility="gone" />
 
-            <!-- Error line, hidden until a sign-in attempt fails -->
+            <TextView
+                android:id="@+id/text_account_device_code_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/account_device_code_label"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/text_account_device_code"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:fontFamily="monospace"
+                android:textIsSelectable="true"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:visibility="gone"
+                tools:text="ABCD-EFGH" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical">
+
+                <Button
+                    android:id="@+id/button_account_web_login_open"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_web_login_open"
+                    android:visibility="gone" />
+
+                <Button
+                    android:id="@+id/button_account_web_login_cancel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/account_web_login_cancel"
+                    android:visibility="gone" />
+
+            </LinearLayout>
+
+            <!-- Error line, hidden until a sign-in attempt fails. Kept outside
+                 the credential form so browser-flow errors are visible too. -->
             <TextView
                 android:id="@+id/text_account_error"
                 android:layout_width="match_parent"
@@ -102,53 +189,177 @@
                 tools:text="Invalid username or password"
                 tools:visibility="visible" />
 
+            <Button
+                android:id="@+id/button_account_action"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/account_use_password" />
+
+            <!--
+                Username/password form. The two fields carry explicit autofill
+                hints so the system autofill service recognizes the pair as a
+                login form and offers credentials saved for the domain declared
+                by the app's asset_statements entry.
+
+                Submit and cancel are separate buttons so the form has an
+                explicit commit action (which autofill services use to decide
+                when to save) and an explicit way out without submitting.
+            -->
             <LinearLayout
+                android:id="@+id/group_account_form"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:orientation="horizontal">
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:visibility="gone">
 
-                <Button
-                    android:id="@+id/button_account_submit"
-                    android:layout_width="wrap_content"
+                <EditText
+                    android:id="@+id/input_account_username"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="@string/account_submit" />
+                    android:autofillHints="username"
+                    android:hint="@string/account_username_hint"
+                    android:importantForAutofill="yes"
+                    android:inputType="text"
+                    android:maxLines="1" />
 
-                <Button
-                    android:id="@+id/button_account_cancel"
-                    android:layout_width="wrap_content"
+                <EditText
+                    android:id="@+id/input_account_password"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:text="@string/account_cancel" />
+                    android:layout_marginTop="8dp"
+                    android:autofillHints="password"
+                    android:hint="@string/account_password_hint"
+                    android:importantForAutofill="yes"
+                    android:inputType="textPassword"
+                    android:maxLines="1" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/button_account_submit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/account_submit" />
+
+                    <Button
+                        android:id="@+id/button_account_cancel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/account_cancel" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <!--
+                Second step for password sign-in. A TOTP / recovery code is
+                verified entirely in the app, so a non-passkey 2FA account
+                never has to finish in the web UI.
+            -->
+            <LinearLayout
+                android:id="@+id/group_account_two_factor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/account_two_factor_hint"
+                    android:textSize="13sp" />
+
+                <EditText
+                    android:id="@+id/input_account_two_factor_code"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:autofillHints="one-time-code"
+                    android:hint="@string/account_two_factor_code_hint"
+                    android:importantForAutofill="yes"
+                    android:inputType="textNoSuggestions"
+                    android:maxLines="1" />
+
+                <TextView
+                    android:id="@+id/text_account_two_factor_error"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    tools:text="Invalid code"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/button_account_two_factor_submit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/account_two_factor_verify" />
+
+                    <Button
+                        android:id="@+id/button_account_two_factor_cancel"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="@string/account_cancel" />
+
+                </LinearLayout>
 
             </LinearLayout>
 
         </LinearLayout>
 
-        <!-- Sign in / sign out; label depends on the current state -->
-        <Button
-            android:id="@+id/button_account_action"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="@string/account_sign_in" />
-
-        <!-- Shows that the accounts server is not wired up yet -->
-        <TextView
-            android:id="@+id/text_account_hint"
+        <!-- Signed-in profile -->
+        <LinearLayout
+            android:id="@+id/group_account_profile"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/account_sign_in_hint"
-            android:textSize="12sp" />
+            android:layout_marginTop="16dp"
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <!-- Placeholder entry point for future account management -->
-        <Button
-            android:id="@+id/button_account_add"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:text="@string/account_add" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/account_profile_title"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <!-- Non-private fields only: username, display name, role, dates,
+                 PGP fingerprint. Never the account e-mail or tokens. -->
+            <TextView
+                android:id="@+id/text_account_profile"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:textIsSelectable="true"
+                android:textSize="14sp"
+                tools:text="Username: jianyin\nRole: Admin" />
+
+            <Button
+                android:id="@+id/button_account_sign_out"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:text="@string/account_sign_out" />
+
+        </LinearLayout>
 
     </LinearLayout>
 

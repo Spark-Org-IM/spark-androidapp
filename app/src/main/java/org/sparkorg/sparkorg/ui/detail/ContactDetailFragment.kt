@@ -27,7 +27,7 @@ import org.sparkorg.sparkorg.databinding.FragmentContactDetailBinding
 /**
  * Shows a single contact rendered natively from the JSON API payload.
  *
- * The payload is fetched from /api/v1/{lang}/contact/{slug}.json; no WebView is
+ * The payload is fetched from /api/v2/{lang}/contact/{slug}.json; no WebView is
  * involved. Phone numbers, e-mail addresses and links are laid out as tappable
  * rows that hand off to the matching system app.
  */

@@ -63,8 +63,8 @@ android {
         // SessionStore (encrypted credential storage for account sign-in).
         minSdk = 23 
         targetSdk = 36  
-        versionCode = 11
-        versionName = "0.0.11"
+        versionCode = 14
+        versionName = "0.1.0"
         
         vectorDrawables { 
             useSupportLibrary = true
@@ -87,8 +87,11 @@ android {
             if (hasValidSigningProps) {
                 signingConfig = signingConfigs.getByName("release")
             }
-            isMinifyEnabled = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // This is an open-source project: readable release stack traces are
+            // worth more than the small size win from R8. Keep names and line
+            // numbers so crash reports can be fixed without a mapping file.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 
@@ -172,5 +175,13 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.navigation.ui)
     implementation(libs.androidx.recyclerview)
+    implementation(libs.androidx.swiperefreshlayout)
     implementation(libs.androidx.security.crypto)
+    // The connector declares the JVM `tink` artifact; Android must use
+    // tink-android instead, or every Tink class is a duplicate of the one
+    // security-crypto already brings in.
+    implementation(libs.unifiedpush.connector) {
+        exclude(group = "com.google.crypto.tink", module = "tink")
+    }
+    implementation(libs.tink.android)
 }

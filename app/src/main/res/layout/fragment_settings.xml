@@ -1,39 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:fillViewport="true">
+
+<LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="20dp">
 
-    <!-- Home URL section -->
-    <TextView
-        android:id="@+id/text_home_url_title"
+    <!-- Single entry to the instance address editor. -->
+    <LinearLayout
+        android:id="@+id/row_instance_address"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/settings_home_url_title"
-        android:textSize="16sp" />
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
 
-    <TextView
-        android:id="@+id/text_home_url_value"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:autoLink="web"
-        android:textSize="13sp" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
-    <Button
-        android:id="@+id/button_update_home_url"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/settings_update_home_url_action" />
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/settings_instance_title"
+                android:textSize="16sp" />
 
-    <TextView
-        android:id="@+id/text_home_url_status"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textSize="13sp" />
+            <TextView
+                android:id="@+id/text_instance_address_summary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:maxLines="3"
+                android:textSize="13sp" />
+
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="›"
+            android:textSize="24sp" />
+
+    </LinearLayout>
 
     <!-- Language selector -->
     <TextView
@@ -76,21 +93,64 @@
         android:layout_marginTop="8dp"
         android:spinnerMode="dropdown" />
 
-    <!-- Status poll interval -->
+    <!-- Theme color: the spinner is available on Android 12+, where the
+         system can hand the app a palette derived from the wallpaper. On
+         older releases the row explains why it is unavailable, so the app
+         keeps its built-in palette and minSdk stays at 23. -->
+    <LinearLayout
+        android:id="@+id/group_theme_color"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/text_theme_color_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:text="@string/settings_theme_color_title"
+            android:textSize="16sp" />
+
+        <Spinner
+            android:id="@+id/dropdown_theme_color"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:spinnerMode="dropdown" />
+
+        <TextView
+            android:id="@+id/text_theme_color_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/settings_theme_color_hint"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+
+    <!-- UnifiedPush -->
     <TextView
-        android:id="@+id/text_status_poll_title"
+        android:id="@+id/text_push_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="28dp"
-        android:text="@string/settings_status_poll_title"
+        android:text="@string/settings_push_title"
         android:textSize="16sp" />
 
-    <Spinner
-        android:id="@+id/dropdown_status_poll"
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/switch_push"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:spinnerMode="dropdown" />
+        android:text="@string/settings_push_switch" />
+
+    <TextView
+        android:id="@+id/text_push_summary"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/settings_push_summary_off"
+        android:textSize="12sp" />
 
     <!-- Debug logging -->
     <TextView
@@ -109,3 +169,5 @@
         android:text="@string/settings_logging_switch" />
 
 </LinearLayout>
+
+</ScrollView>

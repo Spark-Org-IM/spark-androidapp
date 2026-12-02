@@ -1,41 +1,56 @@
 package org.sparkorg.sparkorg.ui.settings
 
-import android.content.Context
+import android.Manifest
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
+import androidx.navigation.fragment.findNavController
 import org.sparkorg.sparkorg.MainActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppThemeManager
-import org.sparkorg.sparkorg.data.HomeUrlRepository
+import org.sparkorg.sparkorg.data.InstanceConfigRepository
 import org.sparkorg.sparkorg.data.SettingsRepository
+import org.sparkorg.sparkorg.data.ThemeColorManager
+import org.sparkorg.sparkorg.data.push.PushManager
+import org.sparkorg.sparkorg.data.push.PushNotifications
+import org.sparkorg.sparkorg.data.push.PushStore
 import org.sparkorg.sparkorg.databinding.FragmentSettingsBinding
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 
 /**
- * Real settings screen. Exposes the home address updater and the app
- * language selector.
+ * Settings screen: instance addresses, language, theme, theme color and
+ * debug logging.
  */
 class SettingsFragment : Fragment() {
 
     private var _binding: FragmentSettingsBinding? = null
     private val binding get() = _binding!!
 
-    /** Single background thread used for the blocking domain request. */
-    private var networkExecutor: ExecutorService? = null
+    /** Guards the push switch while it is being set programmatically. */
+    private var suppressPushCallback = false
 
-    /** Posts refresh results back onto the UI thread. */
-    private val mainHandler = Handler(Looper.getMainLooper())
+    /** Android 13+ runtime permission, requested the first time push is on. */
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            enablePushNow()
+        } else {
+            setPushSwitch(false)
+            PushStore.setEnabled(requireContext(), false)
+            toast(R.string.settings_push_permission_denied)
+            renderPushSummary()
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -49,16 +64,39 @@ class SettingsFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        binding.buttonUpdateHomeUrl.setOnClickListener { startHomeUrlRefresh() }
-        renderCurrentHomeUrl()
+        binding.rowInstanceAddress.setOnClickListener {
+            findNavController().navigate(R.id.action_nav_settings_to_nav_instance_address)
+        }
+        renderInstanceSummary()
 
         setupLanguageDropdown()
         setupThemeDropdown()
-        setupStatusPollDropdown()
+        setupThemeColorDropdown()
         setupLoggingSwitch()
+        setupPushSwitch()
+    }
 
-        // Fresh pool for this view; the previous one was stopped in onDestroyView.
-        networkExecutor = Executors.newSingleThreadExecutor()
+    override fun onResume() {
+        super.onResume()
+        // Returning from the instance page may have changed the addresses.
+        if (_binding == null) return
+        renderInstanceSummary()
+        renderPushSummary()
+        // A sign-in, a distributor change or a network recovery may have left
+        // the hook unsynced; reconciling is cheap and idempotent.
+        if (PushStore.isEnabled(requireContext())) {
+            PushManager.requestSync(requireContext())
+        }
+    }
+
+    /** Shows the effective main and forum addresses on the single row. */
+    private fun renderInstanceSummary() {
+        val context = requireContext()
+        binding.textInstanceAddressSummary.text = getString(
+            R.string.settings_instance_summary,
+            InstanceConfigRepository.effectiveMain(context),
+            InstanceConfigRepository.effectiveForum(context)
+        )
     }
 
     /** Binds the "record logs" switch to the stored preference. */
@@ -69,39 +107,104 @@ class SettingsFragment : Fragment() {
         }
     }
 
-    /** Shows the URL the home button currently resolves to. */
-    private fun renderCurrentHomeUrl() {
-        val url = HomeUrlRepository.getHomeUrl(requireContext())
-        binding.textHomeUrlValue.text =
-            getString(R.string.settings_home_url_current, url)
-    }
+    /* ── UnifiedPush ──────────────────────────────────────────────────── */
 
-    /**
-     * Requests the latest primary domain on a background thread, disabling the
-     * button and showing progress until the result comes back.
-     */
-    private fun startHomeUrlRefresh() {
-        val context = requireContext().applicationContext
-        binding.buttonUpdateHomeUrl.isEnabled = false
-        binding.textHomeUrlStatus.setText(R.string.settings_home_url_updating)
-
-        networkExecutor?.execute {
-            val updatedUrl = HomeUrlRepository.refreshHomeUrl(context)
-            mainHandler.post {
-                // The view may already be gone if the user left the screen.
-                if (_binding == null) return@post
-                binding.buttonUpdateHomeUrl.isEnabled = true
-                if (updatedUrl != null) {
-                    binding.textHomeUrlValue.text =
-                        getString(R.string.settings_home_url_current, updatedUrl)
-                    binding.textHomeUrlStatus.text =
-                        getString(R.string.settings_home_url_update_success, updatedUrl)
-                } else {
-                    renderCurrentHomeUrl()
-                    binding.textHomeUrlStatus.setText(R.string.settings_home_url_update_failed)
-                }
+    /** Binds the push switch to the registration state. */
+    private fun setupPushSwitch() {
+        setPushSwitch(PushStore.isEnabled(requireContext()))
+        renderPushSummary()
+        binding.switchPush.setOnCheckedChangeListener { _, isChecked ->
+            if (suppressPushCallback) return@setOnCheckedChangeListener
+            if (isChecked) {
+                requestEnablePush()
+            } else {
+                PushManager.disable(requireContext())
+                renderPushSummary()
             }
         }
+    }
+
+    /** Sets the switch without re-entering its listener. */
+    private fun setPushSwitch(checked: Boolean) {
+        if (_binding == null) return
+        suppressPushCallback = true
+        binding.switchPush.isChecked = checked
+        suppressPushCallback = false
+    }
+
+    /** Requests the notification permission (Android 13+) before registering. */
+    private fun requestEnablePush() {
+        val context = requireContext()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !PushNotifications.canPost(context)
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+        enablePushNow()
+    }
+
+    /** Starts the UnifiedPush registration and reports the outcome once. */
+    private fun enablePushNow() {
+        val context = requireContext()
+        when (PushManager.enable(context, requireActivity())) {
+            PushManager.EnableOutcome.ENABLED -> toast(R.string.settings_push_enabled)
+
+            PushManager.EnableOutcome.PENDING_PICK -> Unit
+
+            PushManager.EnableOutcome.NOT_SIGNED_IN ->
+                toast(R.string.settings_push_not_signed_in)
+
+            PushManager.EnableOutcome.NO_DISTRIBUTOR -> {
+                PushStore.setEnabled(context, false)
+                setPushSwitch(false)
+                toast(R.string.settings_push_no_distributor)
+            }
+        }
+        renderPushSummary()
+    }
+
+    /** Shows the registration state, distributor and last error. */
+    private fun renderPushSummary() {
+        if (_binding == null) return
+        val context = requireContext()
+        if (!PushStore.isEnabled(context)) {
+            binding.textPushSummary.setText(R.string.settings_push_summary_off)
+            return
+        }
+        val error = PushStore.lastError(context)
+        if (!error.isNullOrBlank()) {
+            binding.textPushSummary.text = getString(
+                R.string.settings_push_summary_error, humanPushError(error)
+            )
+            return
+        }
+        val distributor = PushManager.distributors(context).firstOrNull()
+        binding.textPushSummary.text = getString(
+            R.string.settings_push_summary_on,
+            distributor?.let { labelForDistributor(it) }
+                ?: getString(R.string.settings_push_summary_off)
+        )
+    }
+
+    /** Maps the stored machine codes to something a user can act on. */
+    private fun humanPushError(code: String): String = when {
+        code == "not_signed_in" -> getString(R.string.settings_push_not_signed_in)
+        code == "network_error" -> getString(R.string.settings_push_summary_off)
+        else -> code
+    }
+
+    /** The distributor's app label, falling back to its package name. */
+    private fun labelForDistributor(packageName: String): String = try {
+        val pm = requireContext().packageManager
+        pm.getApplicationLabel(pm.getApplicationInfo(packageName, 0)).toString()
+    } catch (e: Exception) {
+        packageName
+    }
+
+    private fun toast(stringRes: Int) {
+        if (_binding == null) return
+        Toast.makeText(requireContext(), stringRes, Toast.LENGTH_SHORT).show()
     }
 
     /**
@@ -149,6 +252,69 @@ class SettingsFragment : Fragment() {
                     // Takes effect immediately; the activity is recreated with
                     // the new night mode and this fragment is restored after.
                     AppThemeManager.applyTheme(theme)
+                }
+
+                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            }
+    }
+
+    /**
+     * Populates the theme-color dropdown.
+     *
+     * The spinner is only usable on Android 12+, where the platform can hand
+     * the app a palette derived from the wallpaper. On older releases the
+     * row stays visible with an explanation instead of hiding the feature, so
+     * users know why the option is missing and minSdk stays at 23.
+     */
+    private fun setupThemeColorDropdown() {
+        if (!ThemeColorManager.isWallpaperColorSupported()) {
+            // Keep the explanation visible but remove the unusable control.
+            binding.dropdownThemeColor.visibility = View.GONE
+            binding.textThemeColorHint.setText(R.string.settings_theme_color_unsupported)
+            return
+        }
+        binding.dropdownThemeColor.visibility = View.VISIBLE
+        binding.textThemeColorHint.setText(R.string.settings_theme_color_hint)
+
+        val labels = ThemeColorManager.SELECTABLE_THEME_COLORS.map { value ->
+            when (value) {
+                SettingsRepository.THEME_COLOR_WALLPAPER ->
+                    getString(R.string.settings_theme_color_wallpaper)
+                else -> getString(R.string.settings_theme_color_default)
+            }
+        }
+
+        val adapter = ArrayAdapter(
+            requireContext(), R.layout.item_language_dropdown, labels
+        )
+        binding.dropdownThemeColor.adapter = adapter
+
+        val currentIndex = ThemeColorManager.indexForThemeColor(
+            SettingsRepository.getThemeColor(requireContext())
+        )
+        // setSelection fires onItemSelected immediately. Skip that first
+        // callback so opening the screen does not recreate the activity.
+        var isInitializing = true
+        binding.dropdownThemeColor.setSelection(currentIndex)
+        binding.dropdownThemeColor.onItemSelectedListener =
+            object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(
+                    parent: AdapterView<*>?,
+                    view: View?,
+                    position: Int,
+                    id: Long
+                ) {
+                    if (isInitializing) {
+                        isInitializing = false
+                        return
+                    }
+                    val value = ThemeColorManager.themeColorForIndex(position)
+                    if (SettingsRepository.getThemeColor(requireContext()) == value) return
+                    SettingsRepository.setThemeColor(requireContext(), value)
+                    // SparkApplication registers the dynamic-color callback
+                    // with a precondition, so a recreate is enough to apply
+                    // or drop the wallpaper palette right away.
+                    requireActivity().recreate()
                 }
 
                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -204,52 +370,6 @@ class SettingsFragment : Fragment() {
     }
 
     /**
-     * Populates the status refresh interval dropdown and persists the choice.
-     * Both the node list and the detail screen read this value on every poll,
-     * so the change applies as soon as those screens are reopened.
-     */
-    private fun setupStatusPollDropdown() {
-        val labels = STATUS_POLL_OPTIONS.map { seconds ->
-            when (seconds) {
-                SettingsRepository.STATUS_POLL_15S -> getString(R.string.settings_status_poll_15s)
-                SettingsRepository.STATUS_POLL_60S -> getString(R.string.settings_status_poll_60s)
-                else -> getString(R.string.settings_status_poll_30s)
-            }
-        }
-
-        val adapter = ArrayAdapter(
-            requireContext(), R.layout.item_language_dropdown, labels
-        )
-        binding.dropdownStatusPoll.adapter = adapter
-
-        val currentSeconds = SettingsRepository.getStatusPollIntervalSeconds(requireContext())
-        val currentIndex = STATUS_POLL_OPTIONS.indexOf(currentSeconds).coerceAtLeast(0)
-        // setSelection fires onItemSelected immediately, which would overwrite
-        // the stored preference on every screen open. Skip that first callback.
-        var isInitializing = true
-        binding.dropdownStatusPoll.setSelection(currentIndex)
-        binding.dropdownStatusPoll.onItemSelectedListener =
-            object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(
-                    parent: AdapterView<*>?,
-                    view: View?,
-                    position: Int,
-                    id: Long
-                ) {
-                    if (isInitializing) {
-                        isInitializing = false
-                        return
-                    }
-                    SettingsRepository.setStatusPollIntervalSeconds(
-                        requireContext(), STATUS_POLL_OPTIONS[position]
-                    )
-                }
-
-                override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-            }
-    }
-
-    /**
      * Asks the user whether to restart now. The choice is already persisted,
      * so cancelling simply keeps the current screen with the old language
      * until the app is restarted manually.
@@ -278,34 +398,6 @@ class SettingsFragment : Fragment() {
 
     override fun onDestroyView() {
         super.onDestroyView()
-        // Only the view is gone here; the fragment itself may come back (for
-        // example after returning from a detail screen). The pool belongs to
-        // the view, so it stops here and a fresh one is created on the next
-        // onViewCreated. Leaving it alive would leak the thread; keeping the
-        // reference and reusing a shut-down pool is what caused the crash.
-        mainHandler.removeCallbacksAndMessages(null)
-        networkExecutor?.shutdownNow()
-        networkExecutor = null
         _binding = null
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        // View teardown already stopped the pool; this covers the case where
-        // the fragment is destroyed without a prior onDestroyView.
-        networkExecutor?.shutdownNow()
-        networkExecutor = null
-    }
-
-    companion object {
-        /**
-         * Selectable status refresh intervals, in seconds. Order defines the
-         * dropdown order and must stay in sync with [SettingsRepository].
-         */
-        private val STATUS_POLL_OPTIONS = intArrayOf(
-            SettingsRepository.STATUS_POLL_15S,
-            SettingsRepository.STATUS_POLL_30S,
-            SettingsRepository.STATUS_POLL_60S
-        )
     }
 }

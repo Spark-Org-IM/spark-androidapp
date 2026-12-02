@@ -29,6 +29,7 @@ internal object ContentCache {
     private const val DEFAULT_TTL_MS = 60L * 60L * 1000L
 
     private const val TTL_HOUR_MS = 60L * 60L * 1000L
+    private const val TTL_MINUTE_MS = 60L * 1000L
     private const val TTL_DAY_MS = 24L * 60L * 60L * 1000L
     private const val TTL_MONTH_MS = 30L * TTL_DAY_MS
     private const val TTL_YEAR_MS = 365L * TTL_DAY_MS
@@ -41,6 +42,17 @@ internal object ContentCache {
     const val KEY_CONTACT_LIST = "contact_list"
     const val KEY_NEWS_ITEM = "news_item_"
     const val KEY_CONTACT_ITEM = "contact_item_"
+
+    /** Home-page pinned news; changes more often than the list itself. */
+    const val KEY_HOME_NEWS = "home_news"
+
+    /** `/api/v2/site.json` (language list + default). */
+    const val KEY_SITE_CONFIG = "site_config"
+
+    /** List endpoints carry no date, so their TTL is passed explicitly. */
+    const val TTL_NEWS_LIST_MS = 20L * 60L * 1000L
+    const val TTL_HOME_NEWS_MS = 5L * 60L * 1000L
+    const val TTL_SITE_CONFIG_MS = 24L * 60L * 60L * 1000L
 
     /**
      * Returns the cached JSON for [key] when it exists and has not expired,
@@ -70,12 +82,15 @@ internal object ContentCache {
     /**
      * Stores [payload] under [key], computing the lifetime from the payload's
      * own `date` object when present.
+     *
+     * [ttlMs] overrides that derivation for payloads without a date (lists,
+     * home-news picks, site config).
      */
-    fun put(context: Context, key: String, payload: JSONObject) {
+    fun put(context: Context, key: String, payload: JSONObject, ttlMs: Long? = null) {
         try {
             val wrapper = JSONObject().apply {
                 put("payload", payload.toString())
-                put("expireAt", System.currentTimeMillis() + ttlFor(payload))
+                put("expireAt", System.currentTimeMillis() + (ttlMs ?: ttlFor(payload)))
             }
             fileFor(context, key).writeText(wrapper.toString())
             AppLog.d(TAG, "Cache stored for $key")
@@ -89,6 +104,19 @@ internal object ContentCache {
         val file = fileFor(context, key)
         if (file.exists() && !file.delete()) {
             AppLog.w(TAG, "Failed to delete cache for $key")
+        }
+    }
+
+    /**
+     * Deletes the whole content cache.
+     *
+     * Called when the main business server changes: cached rows belong to the
+     * old server and must never be shown for the new one.
+     */
+    fun clearAll(context: Context) {
+        val dir = File(context.applicationContext.cacheDir, CACHE_DIR)
+        if (dir.exists() && !dir.deleteRecursively()) {
+            AppLog.w(TAG, "Failed to delete the content cache directory")
         }
     }
 
@@ -113,6 +141,8 @@ internal object ContentCache {
         val accuracy = date.optString("accuracy").lowercase()
         return when (accuracy) {
             ACCURACY_HOUR -> TTL_HOUR_MS
+            ACCURACY_MINUTE -> TTL_MINUTE_MS
+            ACCURACY_SECOND -> TTL_MINUTE_MS
             ACCURACY_DAY -> TTL_DAY_MS
             ACCURACY_MONTH -> TTL_MONTH_MS
             ACCURACY_YEAR -> TTL_YEAR_MS
@@ -133,6 +163,8 @@ internal object ContentCache {
     }
 
     private const val ACCURACY_HOUR = "hour"
+    private const val ACCURACY_MINUTE = "minute"
+    private const val ACCURACY_SECOND = "second"
     private const val ACCURACY_DAY = "day"
     private const val ACCURACY_MONTH = "month"
     private const val ACCURACY_YEAR = "year"

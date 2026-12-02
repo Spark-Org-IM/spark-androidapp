@@ -9,16 +9,21 @@ import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.databinding.ActivityAccountBinding
+import org.sparkorg.sparkorg.util.applyEdgeToEdge
 
 /**
  * Standalone screen that hosts one tab per account.
  *
  * The tabs are tap-only: there is no swipe gesture and no ViewPager2
  * dependency. Each tab shows an [AccountFragment] bound to a single account.
+ *
+ * Browser sign-in uses Device Code (RFC 8628): the browser approval page is
+ * opened by the fragment, and the fragment polls the server. No intent filter
+ * or exported activity is needed, so this screen stays internal to the app.
  */
 class AccountActivity : AppCompatActivity() {
 
-    private companion object {
+    companion object {
         const val TAG = "AccountActivity"
 
         /** Key of the fragment currently shown in [container_account]. */
@@ -26,11 +31,17 @@ class AccountActivity : AppCompatActivity() {
 
         /** Tag prefix used to find an already-created fragment. */
         const val FRAGMENT_TAG_PREFIX = "account_tab_"
+
+        /**
+         * Optional account id to open directly (used by the instance address
+         * page's "go to Account" action for a conflicting login).
+         */
+        const val EXTRA_ACCOUNT_ID = "extra_account_id"
     }
 
     private lateinit var binding: ActivityAccountBinding
 
-    private val accounts by lazy { AccountRepository.getAccounts() }
+    private val accounts by lazy { AccountRepository.getAccounts(applicationContext) }
 
     /** Index of the tab currently displayed. Restored across recreation. */
     private var selectedIndex = 0
@@ -47,8 +58,14 @@ class AccountActivity : AppCompatActivity() {
 
         binding = ActivityAccountBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        applyEdgeToEdge(binding.root)
 
         selectedIndex = savedInstanceState?.getInt(STATE_SELECTED_INDEX) ?: 0
+        if (savedInstanceState == null) {
+            val requestedId = intent?.getStringExtra(EXTRA_ACCOUNT_ID)
+            val requestedIndex = accounts.indexOfFirst { it.id == requestedId }
+            if (requestedIndex >= 0) selectedIndex = requestedIndex
+        }
 
         binding.toolbarAccount.setNavigationOnClickListener { finish() }
 

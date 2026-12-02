@@ -20,20 +20,24 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Home screen: brand block, latest news and quick entry cards.
+ * Home screen: brand block, pinned news and quick entry cards.
  *
- * The news block reads the three newest headlines from [NewsRepository] just
- * like the news tab does: a cached list renders instantly and a background
- * refresh replaces it. Tapping a headline opens the news detail screen;
- * tapping a card opens the matching page of the website.
+ * The news block mirrors the website's home page: it renders the slugs from
+ * `/api/v2/home-news.json` in pick order. The picks are an explicit editorial
+ * list, so an empty list hides the block instead of falling back to all news.
+ * When the picks endpoint cannot be reached and has no cache, the newest three
+ * active headlines are shown as a degraded fallback.
+ *
+ * Tapping a headline opens the news detail screen; tapping a card opens the
+ * matching page of the website.
  */
 class HomeFragment : Fragment() {
 
     private var _binding: FragmentHomeBinding? = null
     private val binding get() = _binding!!
 
-    /** Number of headlines shown on the home screen. */
-    private val headlineCount = 3
+    /** Fallback headline count when the picks endpoint is unavailable. */
+    private val fallbackHeadlineCount = 3
 
     /** Worker thread for the cached read and the network refresh. */
     private var networkExecutor: ExecutorService? = null
@@ -59,40 +63,87 @@ class HomeFragment : Fragment() {
 
     /**
      * Renders the cached headlines first, then refreshes them from the API.
-     * A failed refresh keeps whatever is already on screen, and an empty result
-     * hides the news block instead of leaving a blank gap.
+     * A failed refresh keeps whatever is already on screen, and an empty pick
+     * list hides the news block instead of leaving a blank gap.
      */
     private fun loadHeadlines() {
         val context = requireContext().applicationContext
         val executor = networkExecutor ?: return
 
         executor.execute {
-            val cached = NewsRepository.loadNewsCached(context)
-            if (cached != null) {
+            val cachedList = NewsRepository.loadNewsCached(context).orEmpty()
+            val cachedHome = NewsRepository.loadHomeNewsCached(context)
+            if (cachedHome != null || cachedList.isNotEmpty()) {
+                val cached = pickHeadlines(cachedList, cachedHome)
                 mainHandler.post {
-                    if (_binding != null) bindNews(cached.toHeadlines())
+                    if (_binding != null) bindNews(cached)
                 }
             }
-            val refreshed = NewsRepository.refreshNews(context)
+
+            val freshList = NewsRepository.refreshNews(context) ?: cachedList
+            val freshHome = NewsRepository.refreshHomeNews(context) ?: cachedHome
+            val refreshed = pickHeadlines(freshList, freshHome)
             mainHandler.post {
                 if (_binding == null) return@post
-                if (refreshed != null) bindNews(refreshed.toHeadlines())
+                bindNews(refreshed)
             }
         }
     }
 
-    /** Takes the newest [headlineCount] active entries, already date-ordered. */
-    private fun List<NewsRepository.NewsSummary>.toHeadlines(): List<NewsRepository.NewsSummary> =
-        filter { it.active }.take(headlineCount)
+    /**
+     * Turns the home-news picks into headline rows.
+     *
+     * The picks payload only carries slug + title, so the full summary (and
+     * its date) comes from the news list when available. Dangling slugs are
+     * skipped, exactly like the website.
+     *
+     * A null [home] means the endpoint failed and no cache exists: fall back to
+     * the newest active rows so the home screen is not empty. An empty
+     * [NewsRepository.HomeNews.picks] is deliberate and produces no rows.
+     */
+    private fun pickHeadlines(
+        list: List<NewsRepository.NewsSummary>,
+        home: NewsRepository.HomeNews?
+    ): List<NewsRepository.NewsSummary> {
+        if (home == null) {
+            // Endpoint unavailable: show the newest active entries instead of
+            // an empty block. buildFeed applies the same date ordering as the
+            // news tab.
+            return NewsRepository.buildFeed(list, null).latest.take(fallbackHeadlineCount)
+        }
+        val bySlug = list.associateBy { it.slug }
+        val titles = home.items.associate { it.slug to it.title }
+        return home.picks
+            .asSequence()
+            .mapNotNull { slug ->
+                bySlug[slug] ?: titles[slug]?.let { title ->
+                    NewsRepository.NewsSummary(
+                        slug = slug,
+                        title = title,
+                        date = "",
+                        start = "",
+                        active = true,
+                        priority = 999,
+                        url = ""
+                    )
+                }
+            }
+            .distinctBy { it.slug }
+            .take(home.max)
+            .toList()
+    }
 
     /** Inflates the headline rows; tapping one opens its detail screen. */
     private fun bindNews(items: List<NewsRepository.NewsSummary>) {
         val container = binding.containerHomeNews
         container.removeAllViews()
-        container.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        val visible = items.isNotEmpty()
+        container.visibility = if (visible) View.VISIBLE else View.GONE
+        binding.textHomeNewsTitle.visibility = if (visible) View.VISIBLE else View.GONE
         items.forEach { item ->
             val row = ItemHomeNewsBinding.inflate(layoutInflater, container, false)
             row.textHomeNewsDate.text = item.date
+            row.textHomeNewsDate.visibility = if (item.date.isBlank()) View.GONE else View.VISIBLE
             row.textHomeNewsTitle.text = item.title
             row.root.setOnClickListener { openDetail(item.slug) }
             container.addView(row.root)

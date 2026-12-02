@@ -3,19 +3,24 @@ package org.sparkorg.sparkorg
 import android.app.Application
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.ContactRepository
+import org.sparkorg.sparkorg.data.InstanceSyncService
 import org.sparkorg.sparkorg.data.NewsRepository
+import org.sparkorg.sparkorg.data.ThemeColorManager
+import org.sparkorg.sparkorg.data.push.PushManager
+import org.sparkorg.sparkorg.data.push.PushNotifications
 import java.util.concurrent.Executors
 
 /**
  * Application entry point.
  *
- * Launches a one-shot background prefetch of the news and contact lists so the
- * list screens can render from [org.sparkorg.sparkorg.data.ContentCache] on the
- * next visit instead of showing a spinner. A single-thread executor keeps the
- * two requests sequential, which matters because they share the same host and
- * connection pool.
+ * Synchronizes the home address and launches a one-shot background prefetch of
+ * the news and contact lists so the list screens can render from
+ * [org.sparkorg.sparkorg.data.ContentCache] on the next visit instead of
+ * showing a spinner. A single-thread executor keeps the requests sequential,
+ * which matters because they share the same host and connection pool.
  *
- * Prefetch failures are non-fatal: the screens fall back to their own loads.
+ * Failures are non-fatal: the screens fall back to their own loads, and the
+ * home address falls back to the last synced value or the built-in default.
  */
 class SparkApplication : Application() {
 
@@ -24,9 +29,23 @@ class SparkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // No-op below Android 12; below that the built-in theme is used.
+        ThemeColorManager.install(this)
+
+        // The channel must exist before the first notification is posted.
+        PushNotifications.ensureChannel(this)
+
         // Never blocks startup: the lists are only needed once a screen opens.
         prefetchExecutor.execute {
             val context = applicationContext
+
+            // Resolve the instance addresses first: the content prefetch below
+            // must use the effective main server, not yesterday's address.
+            try {
+                InstanceSyncService.sync(context)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Instance address sync failed", e)
+            }
             try {
                 NewsRepository.refreshNews(context)
             } catch (e: Exception) {
@@ -36,6 +55,14 @@ class SparkApplication : Application() {
                 ContactRepository.refreshContacts(context)
             } catch (e: Exception) {
                 AppLog.w(TAG, "Contact prefetch failed", e)
+            }
+            // Recreate a hook that was lost (reinstall, new endpoint, or a
+            // sign-in that happened after push was enabled). No-op when push
+            // is off or an endpoint has not arrived yet.
+            try {
+                PushManager.syncHook(context)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Push hook sync failed", e)
             }
         }
     }

@@ -4,20 +4,22 @@ import android.content.Context
 import org.json.JSONObject
 
 /**
- * Reads the contact list and single contact items from the site JSON API.
+ * Reads the contact list and single contact items from the site's **v2** JSON API.
  *
- * List endpoint:  /api/v1/{lang}/contact.json
- * Item endpoint:  /api/v1/{lang}/contact/{slug}.json
+ * List endpoint:  /api/v2/{lang}/contact.json
+ * Item endpoint:  /api/v2/{lang}/contact/{slug}.json
  *
- * Every read is cached on disk through [ContentCache]: callers can ask for a
- * cached copy first (so the UI renders instantly) and refresh in the background.
+ * The list is paginated by the API; [SiteApi.getCollection] follows `hasMore`
+ * and returns every entry. Every read is cached on disk through [ContentCache]:
+ * callers can ask for a cached copy first (so the UI renders instantly) and
+ * refresh in the background.
  */
 object ContactRepository {
 
     private const val TAG = "ContactRepository"
 
-    private const val PATH_CONTACT = "/api/v1/%s/contact.json"
-    private const val PATH_CONTACT_ITEM = "/api/v1/%s/contact/%s.json"
+    private const val PATH_CONTACT = "/api/v2/%s/contact.json"
+    private const val PATH_CONTACT_ITEM = "/api/v2/%s/contact/%s.json"
 
     /** A single entry in the contact list. */
     data class ContactSummary(
@@ -83,9 +85,9 @@ object ContactRepository {
 
     /** Performs the list request and caches a successful payload. */
     private fun fetchContacts(context: Context): JSONObject? {
-        val lang = SiteApi.apiLanguage(context)
-        val url = SiteApi.buildUrl(String.format(PATH_CONTACT, lang))
-        val json = SiteApi.getJson(url) ?: return null
+        val lang = SiteApi.contentLanguage(context)
+        val json = SiteApi.getCollection(context, String.format(PATH_CONTACT, lang))
+            ?: return null
         ContentCache.put(context, ContentCache.KEY_CONTACT_LIST, json)
         return json
     }
@@ -114,8 +116,8 @@ object ContactRepository {
      * Returns null when the request fails.
      */
     fun loadContactDetail(context: Context, slug: String): ContactDetail? {
-        val lang = SiteApi.apiLanguage(context)
-        val url = SiteApi.buildUrl(String.format(PATH_CONTACT_ITEM, lang, slug))
+        val lang = SiteApi.contentLanguage(context)
+        val url = SiteApi.buildUrl(context, String.format(PATH_CONTACT_ITEM, lang, slug))
         val json = SiteApi.getJson(url) ?: return null
         ContentCache.put(context, ContentCache.KEY_CONTACT_ITEM + slug, json)
         return parseContactDetail(slug, json)

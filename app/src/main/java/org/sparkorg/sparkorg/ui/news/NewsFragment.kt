@@ -53,6 +53,10 @@ class NewsFragment : Fragment() {
 
         binding.listNews.layoutManager = LinearLayoutManager(requireContext())
         binding.listNews.adapter = adapter
+        binding.buttonNewsRetry.setOnClickListener {
+            showLoading()
+            loadNews()
+        }
 
         // Fresh pool for this view; the previous one was stopped in onDestroyView.
         networkExecutor = Executors.newSingleThreadExecutor()
@@ -62,22 +66,25 @@ class NewsFragment : Fragment() {
     /**
      * Shows the cached list right away, then refreshes it from the network.
      *
-     * The spinner only appears when there is nothing to show: a warm cache
-     * renders instantly and the refresh happens silently behind it.
+     * The feed is the news list merged with the home-page picks: pinned entries
+     * keep the pick order and everything else is ordered by date. The spinner
+     * only appears when there is nothing to show; a failed refresh keeps the
+     * cached feed on screen.
      */
     private fun loadNews() {
         val context = requireContext().applicationContext
         val executor = networkExecutor ?: return
 
         executor.execute {
-            val cached = NewsRepository.loadNewsCached(context)
-            if (cached != null) {
-                val items = cached.toItems()
+            val cachedList = NewsRepository.loadNewsCached(context)
+            val cachedHome = NewsRepository.loadHomeNewsCached(context)
+            if (cachedList != null) {
+                val feed = NewsRepository.buildFeed(cachedList, cachedHome)
                 mainHandler.post {
                     if (_binding == null) return@post
                     // Cache hit: render straight away, no spinner at all.
                     binding.progressNews.visibility = View.GONE
-                    applyItems(items)
+                    applyFeed(feed)
                 }
             } else {
                 mainHandler.post {
@@ -89,10 +96,17 @@ class NewsFragment : Fragment() {
 
             // Always refresh: a missing cache fills itself in, a stale one is
             // replaced. A failed refresh keeps whatever is already on screen.
-            val refreshed = NewsRepository.refreshNews(context)
+            val freshList = NewsRepository.refreshNews(context)
+            val freshHome = NewsRepository.refreshHomeNews(context)
+            val list = freshList ?: cachedList
+            val home = freshHome ?: cachedHome
             mainHandler.post {
                 if (_binding == null) return@post
-                if (refreshed != null) applyItems(refreshed.toItems())
+                if (list != null) {
+                    applyFeed(NewsRepository.buildFeed(list, home))
+                } else if (cachedList == null) {
+                    showLoadFailed()
+                }
                 binding.progressNews.visibility = View.GONE
             }
         }
@@ -101,17 +115,32 @@ class NewsFragment : Fragment() {
     /** Shows the spinner; only reached when no cached list exists. */
     private fun showLoading() {
         binding.progressNews.visibility = View.VISIBLE
-        binding.textNewsEmpty.visibility = View.GONE
+        binding.groupNewsStatus.visibility = View.GONE
     }
 
-    /** Pushes [items] into the list and toggles the empty placeholder. */
-    private fun applyItems(items: List<NewsItem>) {
-        binding.textNewsEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
-        adapter.submit(items)
+    /** No cache and the refresh failed: offer a readable message and a retry. */
+    private fun showLoadFailed() {
+        binding.textNewsEmpty.setText(R.string.news_load_failed)
+        binding.buttonNewsRetry.visibility = View.VISIBLE
+        binding.groupNewsStatus.visibility = View.VISIBLE
+        adapter.submit(emptyList(), emptyList(), emptyList())
     }
 
-    private fun List<NewsRepository.NewsSummary>.toItems(): List<NewsItem> =
-        map { NewsItem(it.slug, it.title, it.date, it.active) }
+    /** Pushes the three feed sections into the list and toggles the placeholder. */
+    private fun applyFeed(feed: NewsRepository.NewsFeed) {
+        binding.textNewsEmpty.setText(R.string.news_empty)
+        binding.buttonNewsRetry.visibility = View.GONE
+        binding.groupNewsStatus.visibility =
+            if (feed.isEmpty) View.VISIBLE else View.GONE
+        adapter.submit(
+            pinned = feed.pinned.toItems(pinned = true),
+            latest = feed.latest.toItems(pinned = false),
+            archived = feed.archived.toItems(pinned = false)
+        )
+    }
+
+    private fun List<NewsRepository.NewsSummary>.toItems(pinned: Boolean): List<NewsItem> =
+        map { NewsItem(it.slug, it.title, it.date, pinned) }
 
     /** Navigates to the detail screen for the tapped news item. */
     private fun openDetail(slug: String) {

@@ -22,46 +22,12 @@
     <string name="news_group_inactive_toggle">Expand or collapse archived news</string>
     <string name="contact_empty">No contacts yet.</string>
 
-    <string name="menu_status">Status</string>
-    <string name="status_empty">No server status available.</string>
-    <string name="status_node_specs">%1$s · %2$d cores</string>
-    <string name="status_node_online">Online</string>
-    <string name="status_node_offline">Offline</string>
 
-    <string name="status_detail_unknown_node">Unknown node</string>
-    <string name="status_detail_no_data">Waiting for data…</string>
-    <string name="status_detail_updated_at">Updated %1$s</string>
-    <string name="status_detail_cores">%1$d cores</string>
-    <string name="status_detail_cores_physical">%1$d (%2$d physical)</string>
 
     <!-- Fast refresh: 30s window of 1s polls; the stop label carries the remaining seconds. -->
-    <string name="status_detail_fast_refresh">Fast refresh</string>
-    <string name="status_detail_fast_stop">Stop (%1$ds)</string>
 
-    <string name="status_detail_cpu">CPU</string>
-    <string name="status_detail_memory">Memory</string>
-    <string name="status_detail_swap">Swap</string>
-    <string name="status_detail_load">Load average</string>
-    <string name="status_detail_network">Network</string>
-    <string name="status_detail_connections">Connections</string>
-    <string name="status_detail_disk">Storage</string>
-    <string name="status_detail_specs">Specifications</string>
 
-    <string name="status_detail_value_pair">%1$s / %2$s</string>
-    <string name="status_detail_load_value">1m %1$.2f · 5m %2$.2f · 15m %3$.2f</string>
-    <string name="status_detail_network_value">↑ %1$s · ↓ %2$s</string>
-    <string name="status_detail_connections_value">TCP %1$d · UDP %2$d</string>
 
-    <string name="status_detail_spec_cpu">Processor</string>
-    <string name="status_detail_spec_cores">CPU cores</string>
-    <string name="status_detail_spec_arch">Architecture</string>
-    <string name="status_detail_spec_os">Operating system</string>
-    <string name="status_detail_spec_kernel">Kernel</string>
-    <string name="status_detail_spec_gpu">GPU</string>
-    <string name="status_detail_spec_virtualization">Virtualization</string>
-    <string name="status_detail_spec_region">Region</string>
-    <string name="status_detail_spec_mem">Memory total</string>
-    <string name="status_detail_spec_disk">Disk total</string>
 
     <string name="search_hint">Search news and contacts</string>
     <string name="search_empty_prompt">Enter a keyword to search news and contacts.</string>
@@ -70,6 +36,68 @@
     <string name="search_kind_news">News</string>
     <string name="search_kind_contact">Contact</string>
     <string name="search_index_failed">Failed to load site content. Please check your network and try again.</string>
+
+    <!-- Forum (Flarum). Public browsing works without an account; posting uses
+         a separate forum token that is never shared with the main site. -->
+    <string name="menu_forum">Forum</string>
+    <string name="forum_detail_title">Discussion</string>
+    <string name="forum_search_hint">Search discussions</string>
+    <string name="forum_search">Search</string>
+    <string name="forum_tag_all">All</string>
+    <string name="forum_account_signed_out">Not signed in · browsing only</string>
+    <string name="forum_account_signed_in">Signed in as %1$s</string>
+    <string name="forum_account_unnamed">forum user</string>
+    <string name="forum_login">Sign in</string>
+    <string name="forum_logout">Sign out</string>
+    <string name="forum_logout_title">Sign out of the forum?</string>
+    <string name="forum_logout_message">The forum token is removed from this device. Your main site account is not affected.</string>
+    <string name="forum_logout_confirm">Sign out</string>
+    <string name="forum_cancel">Cancel</string>
+    <string name="forum_retry">Retry</string>
+    <string name="forum_empty">No discussions yet.</string>
+    <string name="forum_no_result">No discussions match “%1$s”.</string>
+    <string name="forum_new_discussion">New discussion</string>
+    <string name="forum_reply">Reply</string>
+    <string name="forum_locked">Locked</string>
+    <string name="forum_sticky">Pinned</string>
+    <string name="forum_replies">%1$d replies</string>
+    <string name="forum_discussion_meta">%1$s · %2$s · %3$s</string>
+    <string name="forum_detail_meta">Started by %1$s · %2$s</string>
+    <string name="forum_detail_load_failed">Could not load this discussion.</string>
+    <string name="forum_load_failed">Could not load the forum. Check your network and try again.</string>
+    <string name="forum_more_failed">Could not load more.</string>
+    <string name="forum_detail_locked">This discussion is locked.</string>
+    <string name="forum_detail_no_reply_permission">You do not have permission to reply.</string>
+    <string name="forum_login_storage_failed">Signed in, but this device cannot store the forum token securely. Check the system security settings and try again.</string>
+    <string name="forum_compose_discussion_title">New discussion</string>
+    <string name="forum_compose_reply_title">Reply</string>
+    <string name="forum_compose_reply_to">Reply to “%1$s”</string>
+    <string name="forum_compose_title_hint">Title</string>
+    <string name="forum_compose_content_label">Post</string>
+    <string name="forum_compose_content_hint">Write your post…</string>
+    <string name="forum_compose_primary_tags">Primary tag</string>
+    <string name="forum_compose_secondary_tags">Other tags (optional)</string>
+    <string name="forum_compose_send">Post</string>
+    <string name="forum_compose_missing_title">Enter a title.</string>
+    <string name="forum_compose_missing_content">Enter some content.</string>
+    <string name="forum_compose_missing_primary_tag">Select one primary tag.</string>
+    <string name="forum_compose_load_tags_failed">Could not load tags. Try again.</string>
+    <string name="forum_compose_retry_tags">Retry tags</string>
+    <string name="forum_compose_failed">Could not post. Check your network and try again.</string>
+    <string name="forum_compose_session_expired">Your forum sign-in has expired. Close this and sign in again.</string>
+    <string name="forum_reply_success">Reply posted.</string>
+    <string name="forum_discussion_created">Discussion created.</string>
+    <string name="forum_event_locked">Locked the discussion</string>
+    <string name="forum_event_unlocked">Unlocked the discussion</string>
+    <string name="forum_event_stickied">Pinned the discussion</string>
+    <string name="forum_event_unstickied">Unpinned the discussion</string>
+    <string name="forum_event_renamed">Renamed the discussion to “%1$s”</string>
+    <string name="forum_event_hidden">Hid a post</string>
+    <string name="forum_event_deleted">Deleted a post</string>
+    <string name="forum_event_unknown">Forum event</string>
+    <string name="forum_post_edited">edited %1$s</string>
+    <string name="forum_post_floor">#%1$d</string>
+    <string name="forum_content_empty">(No content)</string>
 
     <string name="news_detail_title">News</string>
     <string name="contact_detail_title">Contact</string>
@@ -88,6 +116,13 @@
     <string name="news_detail_accuracy_month">%1$s (month)</string>
     <string name="news_detail_accuracy_year">%1$s (year)</string>
     <string name="news_detail_image">Image %1$d</string>
+    <string name="news_detail_archived">Archived</string>
+    <string name="news_detail_date_range">%1$s – %2$s</string>
+    <string name="news_open_on_site">Open on the website</string>
+    <string name="news_pinned_badge">Pinned</string>
+    <string name="news_section_pinned">Pinned</string>
+    <string name="news_section_latest">Latest</string>
+    <string name="news_load_failed">Could not load news. Check your connection and try again.</string>
 
     <string name="contact_section_tel">Phone</string>
     <string name="contact_section_email">E-mail</string>
@@ -106,6 +141,15 @@
     <string name="settings_home_url_updating">Updating…</string>
     <string name="settings_home_url_update_success">Updated: %1$s</string>
     <string name="settings_home_url_update_failed">Update failed. Please check your network and try again.</string>
+    <string name="settings_home_url_long_press_hint">Long-press the button to set a custom address.</string>
+    <string name="settings_home_url_custom_title">Set custom home address</string>
+    <string name="settings_home_url_custom_hint">https://example.com</string>
+    <string name="settings_home_url_custom_save">Save</string>
+    <string name="settings_home_url_custom_cancel">Cancel</string>
+    <string name="settings_home_url_custom_restore">Restore automatic</string>
+    <string name="settings_home_url_custom_invalid">Please enter an address.</string>
+    <string name="settings_home_url_custom_saved">Custom address saved: %1$s</string>
+    <string name="settings_home_url_custom_active">Using a custom address. Long-press the button to change it or restore the automatic address.</string>
 
     <string name="settings_language_title">Language</string>
     <string name="settings_language_restart_hint">The app restarts after switching language.</string>
@@ -119,12 +163,14 @@
     <string name="settings_theme_title">Theme</string>
     <string name="settings_theme_follow_system">Follow system</string>
     <string name="settings_theme_light">Light</string>
-    <string name="settings_theme_dark">Dark (pure black)</string>
+    <string name="settings_theme_dark">Dark</string>
 
-    <string name="settings_status_poll_title">Status refresh interval</string>
-    <string name="settings_status_poll_15s">Every 15 seconds</string>
-    <string name="settings_status_poll_30s">Every 30 seconds</string>
-    <string name="settings_status_poll_60s">Every 60 seconds</string>
+    <string name="settings_theme_color_title">Theme color</string>
+    <string name="settings_theme_color_default">Default</string>
+    <string name="settings_theme_color_wallpaper">Follow wallpaper</string>
+    <string name="settings_theme_color_hint">Uses the palette the system derives from the wallpaper.</string>
+    <string name="settings_theme_color_unsupported">Wallpaper colors require Android 12 or newer; this device uses the default palette.</string>
+
 
     <string name="settings_logging_title">Diagnostics</string>
     <string name="settings_logging_switch">Record logs</string>
@@ -132,11 +178,12 @@
     <!-- Account: a dedicated screen hosting one tab per account, so several
          accounts (home, status, ...) can be inspected and signed in. -->
     <string name="menu_account">Account</string>
+    <string name="drawer_user_default">User</string>
     <string name="account_title">Account</string>
     <string name="account_tab_default">Account %1$d</string>
     <string name="account_name_unknown">Not signed in</string>
     <string name="account_kind_home">Home</string>
-    <string name="account_kind_status">Status</string>
+    <string name="account_kind_forum">Forum</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_sign_out">Sign out</string>
     <string name="account_sign_in_hint">Credentials are sent to the account server.</string>
@@ -151,6 +198,46 @@
     <string name="account_error_password_login_disabled">Password sign-in is disabled on this server.</string>
     <string name="account_error_two_factor_required">This account requires a two-factor code.</string>
     <string name="account_error_unreachable">Cannot reach the server. Check your connection.</string>
+    <string name="account_web_login">Sign in on the web</string>
+    <string name="account_web_login_hint">Opens your system browser to approve this app (passkeys and autofill work there). After approving, return here — sign-in completes automatically.</string>
+    <string name="account_token_name_custom">Custom token name (web only)</string>
+    <string name="account_token_name_prefix">Spark Android Client -\u0020</string>
+    <string name="account_token_name_hint">Device name, e.g. Pixel 9</string>
+    <string name="account_token_name_preview">Will appear as: %1$s</string>
+    <string name="account_web_login_waiting">Waiting for approval in the browser…</string>
+    <string name="account_device_code_label">Device code</string>
+    <string name="account_web_login_open">Open browser again</string>
+    <string name="account_web_login_cancel">Cancel web sign-in</string>
+    <string name="account_error_web_login_unavailable">Could not start browser sign-in. Use username and password, or try again later.</string>
+    <string name="account_error_web_login_denied">Sign-in was denied in the browser.</string>
+    <string name="account_error_web_login_expired">The device code expired. Start again.</string>
+    <string name="account_error_web_login_failed">Could not complete browser sign-in. Try again.</string>
+    <string name="account_use_password">Use username and password</string>
+    <string name="account_two_factor_hint">Enter the 6-digit code from your authenticator, or a one-time recovery code.</string>
+    <string name="account_two_factor_code_hint">Code or recovery code</string>
+    <string name="account_two_factor_verify">Verify</string>
+    <string name="account_profile_title">Signed in</string>
+    <string name="account_profile_loading">Loading account details…</string>
+    <string name="account_profile_unavailable">Could not load account details.</string>
+    <string name="account_profile_username">Username: %1$s</string>
+    <string name="account_profile_display_name">Display name: %1$s</string>
+    <string name="account_profile_role">Role: %1$s</string>
+    <string name="account_profile_created">Created: %1$s</string>
+    <string name="account_profile_last_login">Last sign-in: %1$s</string>
+    <string name="account_profile_pgp_fingerprint">PGP fingerprint: %1$s</string>
+    <string name="account_role_admin">Administrator</string>
+    <string name="account_role_user">User</string>
+    <string name="account_role_guest">Guest</string>
+    <string name="account_sign_out_confirm_title">Sign out?</string>
+    <string name="account_sign_out_confirm_message">You will need to sign in again to access account-only content.</string>
+    <string name="account_sign_out_confirm_yes">Sign out</string>
+    <string name="account_error_no_browser">No browser is available to open the sign-in page.</string>
+    <string name="account_error_empty_two_factor">Enter the code from your authenticator or a recovery code.</string>
+    <string name="account_error_invalid_code">The code is invalid or has already been used.</string>
+    <string name="account_error_two_factor_expired">The two-factor session expired. Enter your password again.</string>
+    <string name="account_error_too_many_attempts">Too many wrong codes. Enter your password again.</string>
+    <string name="account_error_login_locked">Too many failed sign-ins. Try again later.</string>
+    <string name="account_error_two_factor_unavailable">This account only offers a passkey for its second factor. Use the web sign-in button.</string>
 
     <!--
         Digital Asset Links statement.
@@ -179,4 +266,62 @@
     <string name="home_card_contact_title">Contact us</string>
     <string name="home_card_contact_desc">Reach the team behind Spark ORG.</string>
     <string name="asset_statements" translatable="false">[{\"relation\": [\"delegate_permission/common.get_login_creds\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://sparkorg.dpdns.org\"}}]</string>
+
+    <!-- Instance address page -->
+    <string name="settings_instance_title">Instance addresses</string>
+    <string name="settings_instance_summary">Main: %1$s\nForum: %2$s</string>
+    <string name="instance_address_title">Instance addresses</string>
+    <string name="instance_address_desc">Blank main/forum fields use the sync source or built-in default. Automatic sync never fills these fields in.</string>
+    <string name="instance_sync_label">Sync server (required)</string>
+    <string name="instance_sync_hint">https://…/api/services.json</string>
+    <string name="instance_sync_source">Sync source: %1$s</string>
+    <string name="instance_main_label">Main business server</string>
+    <string name="instance_main_hint">Blank = automatic</string>
+    <string name="instance_forum_label">Forum server</string>
+    <string name="instance_forum_hint">Blank = automatic (https://forum.example.com)</string>
+    <string name="instance_effective">Effective: %1$s</string>
+    <string name="instance_sync_now">Sync from server now</string>
+    <string name="instance_save">Save</string>
+    <string name="instance_syncing">Syncing…</string>
+    <string name="instance_sync_failed">Sync failed; the old addresses were kept.</string>
+    <string name="instance_sync_done">Sync finished.</string>
+    <string name="instance_sync_main_changed">Main server updated: %1$s</string>
+    <string name="instance_sync_forum_changed">Forum server updated: %1$s (forum sign-in cleared)</string>
+    <string name="instance_sync_main_held">Main server update held (unreachable); old address kept.</string>
+    <string name="instance_sync_signed_out">Old login signed out: %1$s</string>
+    <string name="instance_no_changes">No changes.</string>
+    <string name="instance_saved">Saved.</string>
+    <string name="instance_saved_partial">Saved the non-conflicting changes. Sign out on the Account page, then save the remaining fields.</string>
+    <string name="instance_save_failed">Could not save the changes.</string>
+    <string name="instance_unsaved_title">Save changes?</string>
+    <string name="instance_unsaved_message">You have unsaved instance address changes.</string>
+    <string name="instance_save_changes">Save</string>
+    <string name="instance_discard">Discard</string>
+    <string name="instance_cancel">Cancel</string>
+    <string name="instance_error_sync_required">Enter a valid sync server URL.</string>
+    <string name="instance_error_invalid_url">Enter a valid http/https URL.</string>
+    <string name="instance_changes_title">Review changes</string>
+    <string name="instance_conflict_title">Some changes need sign-out</string>
+    <string name="instance_diff_sync">Sync server: %1$s → %2$s</string>
+    <string name="instance_diff_main">Main server: %1$s → %2$s</string>
+    <string name="instance_diff_forum">Forum server: %1$s → %2$s</string>
+    <string name="instance_forum_login_cleared">The local forum sign-in will be cleared.</string>
+    <string name="instance_conflict_home">Main server is still signed in. Sign out on the Account page first.</string>
+    <string name="instance_save_non_conflicting">Save other changes</string>
+    <string name="instance_go_account">Go to Account</string>
+
+    <!-- UnifiedPush -->
+    <string name="settings_push_title">Push notifications</string>
+    <string name="settings_push_switch">Receive site notices</string>
+    <string name="settings_push_summary_off">Off</string>
+    <string name="settings_push_summary_on">On · %1$s</string>
+    <string name="settings_push_summary_error">Registration failed: %1$s</string>
+    <string name="settings_push_no_distributor">Install a UnifiedPush distributor (for example ntfy) to receive push messages.</string>
+    <string name="settings_push_not_signed_in">Sign in to the main site to finish the registration.</string>
+    <string name="settings_push_enabled">Push notifications enabled.</string>
+    <string name="settings_push_permission_denied">Notification permission is required.</string>
+    <string name="push_channel_name">Spark push</string>
+    <string name="push_channel_description">Site notices delivered through UnifiedPush.</string>
+    <string name="push_action_open">Open</string>
+
 </resources>

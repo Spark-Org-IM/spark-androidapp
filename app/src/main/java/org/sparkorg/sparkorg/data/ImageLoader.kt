@@ -39,12 +39,18 @@ object ImageLoader {
      * Loads [url] into [view] on the main thread.
      *
      * Any previous request for the same view is cancelled by overwriting its
-     * tag, so fast scrolling never shows the wrong picture.
+     * tag, so fast scrolling never shows the wrong picture. When
+     * [placeholderResId] is supplied it is shown immediately and remains if the
+     * download fails (used by the drawer avatar).
      */
-    fun load(view: ImageView, url: String) {
+    fun load(view: ImageView, url: String, placeholderResId: Int? = null) {
         val token = AtomicInteger()
         view.tag = token
-        view.setImageDrawable(null)
+        if (placeholderResId != null) {
+            view.setImageResource(placeholderResId)
+        } else {
+            view.setImageDrawable(null)
+        }
 
         val cached = synchronized(cache) { cache.get(url) }
         if (cached != null) {

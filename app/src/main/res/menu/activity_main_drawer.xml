@@ -17,24 +17,12 @@
             android:icon="@drawable/ic_contact"
             android:title="@string/menu_contact" />
         <item
-            android:id="@+id/nav_status"
-            android:icon="@drawable/ic_status"
-            android:title="@string/menu_status" />
+            android:id="@+id/nav_forum"
+            android:icon="@drawable/ic_forum"
+            android:title="@string/menu_forum" />
         <item
             android:id="@+id/nav_search"
             android:icon="@drawable/ic_search"
             android:title="@string/menu_search" />
     </group>
-
-    <!-- Bottom group: standalone entries that do not belong to the main
-         navigation graph. Kept outside the single-choice group so they never
-         steal the check mark from the five top-level destinations. -->
-    <item
-        android:id="@+id/nav_account"
-        android:icon="@drawable/ic_account"
-        android:title="@string/menu_account" />
-    <item
-        android:id="@+id/nav_settings"
-        android:icon="@android:drawable/ic_menu_info_details"
-        android:title="@string/menu_settings" />
 </menu>
