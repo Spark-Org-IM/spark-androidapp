@@ -51,6 +51,11 @@ GitHub Actions（`.github/workflows/android.yml`）：
   `sparkorg-<tag>-unsigned.apk`（未签名 release）和 `sparkorg-<tag>-debug.apk`（debug 签名）。
   这些只是构建产物，签名需要自行处理后再分发；正式分发仍以 F-Droid 仓库为准。
 
+## 文档
+
+- [`dev-docs/account-login.md`](dev-docs/account-login.md)：账户登录与 v2 个人令牌流程。
+- [`dev-docs/unifiedpush.md`](dev-docs/unifiedpush.md)：站内通知推送（UnifiedPush + ntfy）。
+
 ## 仓库
 
 - 主仓库（Gitea）：<https://git.sparkorg.dpdns.org/Spark-Org/spark-androidapp>
