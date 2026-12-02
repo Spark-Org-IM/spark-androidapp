@@ -6,6 +6,8 @@ import org.sparkorg.sparkorg.data.ContactRepository
 import org.sparkorg.sparkorg.data.InstanceSyncService
 import org.sparkorg.sparkorg.data.NewsRepository
 import org.sparkorg.sparkorg.data.ThemeColorManager
+import org.sparkorg.sparkorg.data.push.PushManager
+import org.sparkorg.sparkorg.data.push.PushNotifications
 import java.util.concurrent.Executors
 
 /**
@@ -30,6 +32,9 @@ class SparkApplication : Application() {
         // No-op below Android 12; below that the built-in theme is used.
         ThemeColorManager.install(this)
 
+        // The channel must exist before the first notification is posted.
+        PushNotifications.ensureChannel(this)
+
         // Never blocks startup: the lists are only needed once a screen opens.
         prefetchExecutor.execute {
             val context = applicationContext
@@ -50,6 +55,14 @@ class SparkApplication : Application() {
                 ContactRepository.refreshContacts(context)
             } catch (e: Exception) {
                 AppLog.w(TAG, "Contact prefetch failed", e)
+            }
+            // Recreate a hook that was lost (reinstall, new endpoint, or a
+            // sign-in that happened after push was enabled). No-op when push
+            // is off or an endpoint has not arrived yet.
+            try {
+                PushManager.syncHook(context)
+            } catch (e: Exception) {
+                AppLog.w(TAG, "Push hook sync failed", e)
             }
         }
     }

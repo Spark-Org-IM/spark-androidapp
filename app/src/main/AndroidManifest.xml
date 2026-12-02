@@ -7,6 +7,9 @@
     <!-- Required for fetching the latest primary domain from the API. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- UnifiedPush notifications (Android 13+ asks at runtime). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application 
         android:name="org.sparkorg.sparkorg.SparkApplication" 
         android:allowBackup="true" 
@@ -33,6 +36,17 @@
         <activity
             android:name="org.sparkorg.sparkorg.AccountActivity"
             android:exported="false" />
+
+        <!-- UnifiedPush: the distributor (ntfy, NextPush, …) calls this
+             service with new endpoints, messages and errors. Not exported;
+             the connector's action is the only entry point. -->
+        <service
+            android:name="org.sparkorg.sparkorg.push.SparkPushService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
 
         <!-- AppCompat persists the per-app locale on API 32 and below through
              this metadata holder; Android 13+ uses localeConfig instead. -->
