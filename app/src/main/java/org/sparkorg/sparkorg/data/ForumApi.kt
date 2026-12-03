@@ -79,11 +79,15 @@ internal object ForumApi {
     fun posts(
         base: String,
         token: String?,
-        discussionId: String
+        discussionId: String,
+        viewerId: String? = null
     ): ForumPage<ForumPost> {
         val params = ArrayList<Pair<String, String>>()
         params.add("filter[discussion]" to discussionId)
         params.add("sort" to "number")
+        // Flarum 1.x only exposes likes as a relationship, so both the id of
+        // the signed-in user and this include are needed to resolve "isLiked".
+        params.add("include" to "likes")
         params.add("page[limit]" to PAGE_LIMIT.toString())
         params.add("page[offset]" to "0")
         val json = requestJson(
@@ -92,12 +96,19 @@ internal object ForumApi {
             token,
             null
         )
-        return parsePostPage(base, json)
+        return parsePostPage(base, json, viewerId)
     }
 
-    fun postsPage(base: String, token: String?, url: String): ForumPage<ForumPost> {
+    fun postsPage(
+        base: String,
+        token: String?,
+        url: String,
+        viewerId: String? = null
+    ): ForumPage<ForumPost> {
+        // Flarum keeps `include=likes` in links.next, so the viewer id is the
+        // only context the next page needs.
         val json = requestJson("GET", url, token, null)
-        return parsePostPage(base, json)
+        return parsePostPage(base, json, viewerId)
     }
 
     fun tags(base: String, token: String?): List<ForumTag> {
@@ -230,14 +241,24 @@ internal object ForumApi {
         )
     }
 
-    /** Likes or unlikes a post through the Flarum likes extension. */
+    /**
+     * Likes or unlikes a post.
+     *
+     * Flarum 1.x has no `/posts/{id}/likes` endpoint: the likes extension
+     * writes through a normal post update. The `isLiked` attribute is only
+     * returned by 2.x, but the write shape is the same on both lines.
+     */
     fun setLiked(base: String, token: String, postId: String, liked: Boolean) {
+        val data = JSONObject()
+            .put("type", "posts")
+            .put("id", postId)
+            .put("attributes", JSONObject().put("isLiked", liked))
         requestUnit(
             "POST",
-            apiUrl(base, "/posts/${Uri.encode(postId)}/likes"),
+            apiUrl(base, "/posts/${Uri.encode(postId)}"),
             token,
-            null,
-            overrideMethod = if (liked) null else "DELETE"
+            JSONObject().put("data", data).toString(),
+            overrideMethod = "PATCH"
         )
     }
 
@@ -380,14 +401,18 @@ internal object ForumApi {
         return ForumPage(items, safeNext(base, str(links, "next")))
     }
 
-    private fun parsePostPage(base: String, json: JSONObject): ForumPage<ForumPost> {
+    private fun parsePostPage(
+        base: String,
+        json: JSONObject,
+        viewerId: String?
+    ): ForumPage<ForumPost> {
         val index = ResourceIndex(json.optJSONArray("included"))
         val data = json.optJSONArray("data")
         val items = ArrayList<ForumPost>()
         if (data != null) {
             for (i in 0 until data.length()) {
                 val obj = data.optJSONObject(i) ?: continue
-                items.add(parsePost(obj, index))
+                items.add(parsePost(obj, index, viewerId))
             }
         }
         val links = json.optJSONObject("links")
@@ -426,12 +451,25 @@ internal object ForumApi {
         )
     }
 
-    private fun parsePost(obj: JSONObject, index: ResourceIndex): ForumPost {
+    private fun parsePost(
+        obj: JSONObject,
+        index: ResourceIndex,
+        viewerId: String?
+    ): ForumPost {
         val attrs = obj.optJSONObject("attributes") ?: JSONObject()
         val author = index.get("users", relationshipId(obj, "user"))
         val authorAttrs = author?.optJSONObject("attributes")
         val event = attrs.optJSONObject("content")
         val editedAt = str(attrs, "editedAt")
+        // Flarum 2.x returns `isLiked`; 1.x only lists the users who liked the
+        // post under relationships.likes, so compare those ids with the
+        // signed-in user instead.
+        val isLiked = if (attrs.has("isLiked")) {
+            attrs.optBoolean("isLiked", false)
+        } else {
+            !viewerId.isNullOrBlank() &&
+                relationshipIds(obj, "likes").contains(viewerId)
+        }
         return ForumPost(
             id = str(obj, "id"),
             number = attrs.optInt("number", 0),
@@ -442,7 +480,7 @@ internal object ForumApi {
             contentType = str(attrs, "contentType").ifBlank { "comment" },
             contentHtml = str(attrs, "contentHtml"),
             eventTitle = str(event, "title").takeIf { it.isNotBlank() },
-            isLiked = attrs.optBoolean("isLiked", false),
+            isLiked = isLiked,
             canEdit = attrs.optBoolean("canEdit", false),
             canDelete = attrs.optBoolean("canDelete", false),
             canFlag = attrs.optBoolean("canFlag", false)

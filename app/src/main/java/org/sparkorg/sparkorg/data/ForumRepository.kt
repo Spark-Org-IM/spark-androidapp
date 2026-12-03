@@ -44,12 +44,22 @@ internal object ForumRepository {
 
     fun posts(context: Context, discussionId: String): ForumPage<ForumPost> =
         read(context) { token ->
-            ForumApi.posts(base(context), token, discussionId)
+            ForumApi.posts(
+                base(context),
+                token,
+                discussionId,
+                ForumSessionStore.userId(context)
+            )
         }
 
     fun postsPage(context: Context, url: String): ForumPage<ForumPost> =
         read(context) { token ->
-            ForumApi.postsPage(base(context), token, url)
+            ForumApi.postsPage(
+                base(context),
+                token,
+                url,
+                ForumSessionStore.userId(context)
+            )
         }
 
     fun tags(context: Context): List<ForumTag> = read(context) { token ->

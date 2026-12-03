@@ -100,6 +100,18 @@ internal object ForumSessionStore {
         return prefs(context)?.getString(KEY_DISPLAY_NAME, null).orEmpty()
     }
 
+    /**
+     * Numeric forum user id saved at login time, or null when unknown.
+     *
+     * Used to resolve likes from `relationships.likes`: Flarum 1.x does not
+     * expose an `isLiked` attribute, only the ids of the users who liked a
+     * post, so the client must know its own id to compare against them.
+     */
+    fun userId(context: Context): String? {
+        if (token(context) == null) return null
+        return prefs(context)?.getString(KEY_USER_ID, null)?.takeIf { it.isNotBlank() }
+    }
+
     /** Removes every stored forum credential/identity value. */
     fun clear(context: Context) {
         val editor = prefs(context)?.edit() ?: return
