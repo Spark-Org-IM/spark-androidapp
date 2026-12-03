@@ -129,6 +129,13 @@
     <string name="forum_notifications_no_target">This notification has no discussion to open.</string>
     <string name="forum_notification_generic">Forum notification</string>
     <string name="forum_messages_title">Private messages</string>
+    <string name="forum_user_title">Profile</string>
+    <string name="forum_user_handle">@%1$s</string>
+    <string name="forum_user_joined">Joined %1$s</string>
+    <string name="forum_user_last_seen">Last seen %1$s</string>
+    <string name="forum_user_counts">%1$d discussions · %2$d posts</string>
+    <string name="forum_user_group">● %1$s</string>
+    <string name="forum_user_load_failed">Could not load this profile.</string>
     <string name="forum_messages_empty">No private messages.</string>
     <string name="forum_messages_error">Could not load private messages.</string>
     <string name="forum_messages_new">New message</string>

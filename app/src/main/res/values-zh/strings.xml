@@ -128,6 +128,13 @@
     <string name="forum_notifications_no_target">该通知没有可打开的讨论。</string>
     <string name="forum_notification_generic">论坛通知</string>
     <string name="forum_messages_title">私信</string>
+    <string name="forum_user_title">用户资料</string>
+    <string name="forum_user_handle">@%1$s</string>
+    <string name="forum_user_joined">加入于 %1$s</string>
+    <string name="forum_user_last_seen">最后在线 %1$s</string>
+    <string name="forum_user_counts">%1$d 个主题 · %2$d 条回复</string>
+    <string name="forum_user_group">● %1$s</string>
+    <string name="forum_user_load_failed">无法加载用户资料。</string>
     <string name="forum_messages_empty">暂无私信。</string>
     <string name="forum_messages_error">无法加载私信。</string>
     <string name="forum_messages_new">新私信</string>

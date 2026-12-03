@@ -24,7 +24,8 @@ import org.sparkorg.sparkorg.databinding.ItemForumPostHeaderBinding
 internal class ForumPostAdapter(
     private val onReply: () -> Unit,
     private val isSignedIn: () -> Boolean,
-    private val onPostMenu: (View, ForumPost) -> Unit
+    private val onPostMenu: (View, ForumPost) -> Unit,
+    private val onAuthorClick: (String) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var discussion: ForumDiscussion? = null
@@ -69,7 +70,8 @@ internal class ForumPostAdapter(
             PostHolder(
                 ItemForumPostBinding.inflate(inflater, parent, false),
                 isSignedIn,
-                onPostMenu
+                onPostMenu,
+                onAuthorClick
             )
         }
     }
@@ -116,7 +118,8 @@ internal class ForumPostAdapter(
     private class PostHolder(
         private val binding: ItemForumPostBinding,
         private val isSignedIn: () -> Boolean,
-        private val onPostMenu: (View, ForumPost) -> Unit
+        private val onPostMenu: (View, ForumPost) -> Unit,
+        private val onAuthorClick: (String) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(post: ForumPost) {
@@ -126,6 +129,16 @@ internal class ForumPostAdapter(
             }
             binding.textForumPostAuthor.text = author
             binding.textForumPostTime.text = ForumTime.format(post.createdAt)
+
+            val authorId = post.authorId
+            if (authorId.isNullOrBlank()) {
+                binding.textForumPostAuthor.setOnClickListener(null)
+                binding.imageForumPostAvatar.setOnClickListener(null)
+            } else {
+                val open = View.OnClickListener { onAuthorClick(authorId) }
+                binding.textForumPostAuthor.setOnClickListener(open)
+                binding.imageForumPostAvatar.setOnClickListener(open)
+            }
 
             if (post.number > 0) {
                 binding.textForumPostFloor.text = context.getString(

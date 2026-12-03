@@ -66,6 +66,12 @@ internal object ForumRepository {
         ForumApi.tags(base(context), token)
     }
 
+    /** Public profile read; the token is optional and only adds viewer fields. */
+    fun profile(context: Context, userId: String): ForumUserProfile =
+        read(context) { token ->
+            ForumApi.profile(base(context), token, userId)
+        }
+
     /**
      * Exchanges forum credentials for a Flarum token.
      *

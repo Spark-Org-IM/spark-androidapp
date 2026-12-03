@@ -42,7 +42,10 @@ class ForumDiscussionFragment : Fragment() {
     private val adapter = ForumPostAdapter(
         onReply = { onReplyClicked() },
         isSignedIn = { ForumRepository.isSignedIn(requireContext().applicationContext) },
-        onPostMenu = { anchor, post -> showPostMenu(anchor, post) }
+        onPostMenu = { anchor, post -> showPostMenu(anchor, post) },
+        onAuthorClick = { id ->
+            startActivity(ForumUserActivity.intent(requireContext(), id))
+        }
     )
 
     private var discussion: ForumDiscussion? = null

@@ -10,6 +10,8 @@ internal data class ForumDiscussion(
     val title: String,
     val authorName: String,
     val authorAvatar: String?,
+    /** Flarum user id of the author, when the response included it. */
+    val authorId: String? = null,
     val createdAt: String,
     val lastPostedAt: String,
     val commentCount: Int,
@@ -33,6 +35,8 @@ internal data class ForumPost(
     val number: Int,
     val authorName: String,
     val authorAvatar: String?,
+    /** Flarum user id of the author, when the response included it. */
+    val authorId: String? = null,
     val createdAt: String,
     val editedAt: String?,
     val contentType: String,
@@ -86,6 +90,37 @@ internal data class ForumUser(
     val username: String,
     val displayName: String,
     val avatarUrl: String?
+) {
+    val label: String
+        get() = displayName.ifBlank { username }
+}
+
+/** One group badge shown on a forum profile. */
+internal data class ForumGroup(
+    val id: String,
+    val name: String,
+    val color: String?,
+    val icon: String?
+)
+
+/**
+ * A forum user's public profile.
+ *
+ * Flarum exposes `bio`, join/last-seen timestamps and post counters on
+ * `/api/users/{id}`; groups arrive through the `included` array. Email and
+ * other account fields are never requested.
+ */
+internal data class ForumUserProfile(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val avatarUrl: String?,
+    val bioHtml: String,
+    val joinTime: String?,
+    val lastSeenAt: String?,
+    val discussionCount: Int,
+    val commentCount: Int,
+    val groups: List<ForumGroup>
 ) {
     val label: String
         get() = displayName.ifBlank { username }

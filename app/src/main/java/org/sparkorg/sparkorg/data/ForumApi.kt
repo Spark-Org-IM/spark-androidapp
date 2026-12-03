@@ -157,6 +157,23 @@ internal object ForumApi {
         }
     }
 
+    /**
+     * Reads a public forum profile, including group badges.
+     *
+     * Flarum returns the group resources in `included`; unknown ids are simply
+     * skipped so a changed extension cannot break the screen.
+     */
+    fun profile(base: String, token: String?, userId: String): ForumUserProfile {
+        val json = requestJson(
+            "GET",
+            apiUrl(base, "/users/${Uri.encode(userId)}"),
+            token,
+            null
+        )
+        val data = json.optJSONObject("data") ?: throw ForumException(0, null)
+        return parseProfile(data, ResourceIndex(json.optJSONArray("included")))
+    }
+
     // ── writes ────────────────────────────────────────────────────────────
 
     fun createDiscussion(
@@ -438,6 +455,8 @@ internal object ForumApi {
             title = str(attrs, "title").ifBlank { "#$id" },
             authorName = userName(authorAttrs),
             authorAvatar = str(authorAttrs, "avatarUrl").takeIf { it.isNotBlank() },
+            authorId = relationshipId(obj, "user")
+                ?: relationshipId(obj, "lastPostedUser"),
             createdAt = createdAt,
             lastPostedAt = str(attrs, "lastPostedAt").ifBlank { createdAt },
             commentCount = attrs.optInt("commentCount", 1),
@@ -475,6 +494,7 @@ internal object ForumApi {
             number = attrs.optInt("number", 0),
             authorName = userName(authorAttrs),
             authorAvatar = str(authorAttrs, "avatarUrl").takeIf { it.isNotBlank() },
+            authorId = relationshipId(obj, "user"),
             createdAt = str(attrs, "createdAt"),
             editedAt = editedAt.takeIf { it.isNotBlank() },
             contentType = str(attrs, "contentType").ifBlank { "comment" },
@@ -548,6 +568,38 @@ internal object ForumApi {
             username = str(attrs, "username"),
             displayName = str(attrs, "displayName"),
             avatarUrl = str(attrs, "avatarUrl").takeIf { it.isNotBlank() }
+        )
+    }
+
+    private fun parseProfile(obj: JSONObject, index: ResourceIndex): ForumUserProfile {
+        val attrs = obj.optJSONObject("attributes") ?: JSONObject()
+        val groups = relationshipIds(obj, "groups").mapNotNull { groupId ->
+            index.get("groups", groupId)?.let { parseGroup(it) }
+        }
+        return ForumUserProfile(
+            id = str(obj, "id"),
+            username = str(attrs, "username"),
+            displayName = str(attrs, "displayName"),
+            avatarUrl = str(attrs, "avatarUrl").takeIf { it.isNotBlank() },
+            bioHtml = str(attrs, "bio"),
+            joinTime = str(attrs, "joinTime").takeIf { it.isNotBlank() },
+            lastSeenAt = str(attrs, "lastSeenAt").takeIf { it.isNotBlank() },
+            discussionCount = attrs.optInt("discussionCount", 0),
+            commentCount = attrs.optInt("commentCount", 0),
+            groups = groups
+        )
+    }
+
+    private fun parseGroup(obj: JSONObject): ForumGroup {
+        val attrs = obj.optJSONObject("attributes") ?: JSONObject()
+        val name = str(attrs, "nameSingular").ifBlank {
+            str(attrs, "namePlural").ifBlank { str(attrs, "name") }
+        }
+        return ForumGroup(
+            id = str(obj, "id"),
+            name = name,
+            color = str(attrs, "color").takeIf { it.isNotBlank() },
+            icon = str(attrs, "icon").takeIf { it.isNotBlank() }
         )
     }
 

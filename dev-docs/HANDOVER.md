@@ -444,7 +444,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 ### 7.7 论坛（Flarum）
 
-- 范围：**只读浏览 + 登录发帖**。不包含编辑、删除、点赞、通知、私信、举报、管理操作。
+- 范围：浏览、登录发帖/回复、编辑、删除、点赞、通知、私信、举报与他人资料；管理操作全部在 `spark-manage-aapp`。
 - 入口：侧栏「论坛」→ `nav_forum`；讨论详情 `nav_forum_detail`。
 - 侧栏进入论坛使用干净的 `navigate`（不 restore 旧 back stack），避免发帖后从后台返回时恢复过期状态。
 - 列表：`GET /api/discussions?sort=-lastPostedAt&page[limit]=20&page[offset]=0`；
@@ -474,6 +474,9 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
   - 论坛当前 `maxPrimaryTags=1`、`minPrimaryTags=1`、`maxSecondaryTags=10`；
   - 发帖 UI：主标签单选必选（论坛存在主标签时），其它标签可选多选；
   - 次标签上限未在客户端强制，超限由服务端报错。
+- 他人资料：讨论内点作者头像 / 用户名打开 `ForumUserActivity`，读取
+  `/api/users/{id}` 的 bio、加入时间、最后在线、主题 / 回复数与用户组徽标；
+  可匿名查看，只读，不提供资料编辑或管理动作。
 - 登录态：
   - 公开读取带过期 token 收到 401 → 清 token → 匿名重试一次，浏览不中断；
   - 写操作 401 → 清 token 并提示重新登录；
@@ -491,6 +494,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 登录：账户页「论坛」Tab 错误密码提示；正确登录显示已登录；退出只清论坛 token。
 - 论坛页/讨论页点「登录」能直接打开账户页论坛 Tab；返回后自动刷新并按需继续发帖。
 - 发帖：主标签必选且只能一个；其它标签可选；成功后列表/详情刷新。
+- 他人资料：点作者头像/用户名打开资料页；游客可看；返回讨论位置不丢。
 - 权限：锁定主题/无回复权限在打开编辑器前提示；403 显示服务端 detail。
 - 异常：过期 token 浏览自动降级游客；发帖提示重新登录；401/400/网络超时均有可读提示。
 - 构建：CodeOnTheGo `./gradlew :app:assembleDebug` 无 Kotlin 编译错误。
