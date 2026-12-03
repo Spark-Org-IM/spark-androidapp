@@ -129,6 +129,7 @@ internal class ForumPostAdapter(
             }
             binding.textForumPostAuthor.text = author
             binding.textForumPostTime.text = ForumTime.format(post.createdAt)
+            binding.imageForumPostAvatar.contentDescription = author
 
             val authorId = post.authorId
             if (authorId.isNullOrBlank()) {
