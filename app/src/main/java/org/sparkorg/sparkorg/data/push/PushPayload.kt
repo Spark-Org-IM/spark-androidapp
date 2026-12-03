@@ -50,8 +50,20 @@ internal data class PushPayload(
 
     companion object {
 
-        /** Event types the app is allowed to display. */
-        private val ALLOWED_EVENTS = setOf("notice.publish", "push.test")
+        /** Event types the app is allowed to display.
+         *
+         * `forum.flag` / `forum.approval` come from the site's Flarum bridge.
+         * A client account normally never receives them (they target the
+         * moderators who registered a push hook), but dropping a push the
+         * server deliberately sent would be worse than showing it: the banner
+         * opens the linked discussion in the browser, exactly like the web
+         * notification centre. */
+        private val ALLOWED_EVENTS = setOf(
+            "notice.publish",
+            "push.test",
+            "forum.flag",
+            "forum.approval"
+        )
 
         /** A message with no id still needs a stable dedupe key. */
         private fun fallbackId(text: String): String =
