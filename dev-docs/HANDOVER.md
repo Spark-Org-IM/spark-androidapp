@@ -519,7 +519,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 ## 8. 待办 / 已知限制
 
-1. 本轮新闻体系 + 论坛改动尚未在目标机构建；先构建再继续。
+1. 构建统一走 CI（推送 `dev-*` 分支），本机不做编译；产物从 run 的 artifact 取。
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
 5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
@@ -529,7 +529,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 12. 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404。按已确认决定，暂不改默认值、不做探测回退；等新网站 1.0.0 成为主站后统一切换。当前代码在不可达时优雅降级。
 13. 首页 `picks` 是置顶唯一依据，**不要再用 `active` 过滤置顶**；`picks` 为空也不回退全部新闻。
 14. 新闻 Phase 5 未做：本地“新新闻”标记、服务端 search 兜底、最后更新时间。
-15. 论坛前台只做只读 + 登录发帖：编辑/点赞/通知/私信/举报未做；管理操作位于管理应用。
+15. 论坛前台已含编辑 / 删除 / 点赞 / 通知 / 私信 / 举报与他人资料；管理操作位于管理应用。
 16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
 20. Flarum 的 Pusher / WebSocket push 未接入；当前用下拉刷新手动获取最新内容。接入 push 需要 Pusher 客户端、频道鉴权和后台/前台生命周期处理，单独立项。
