@@ -137,11 +137,10 @@ class ContactDetailFragment : Fragment() {
             avatarView.visibility = View.GONE
             return
         }
-        val url = if (avatar.startsWith("http://") || avatar.startsWith("https://")) {
-            avatar
-        } else {
-            SiteApi.buildUrl(requireContext(), avatar)
-        }
+        // The server stores avatar paths without a leading slash
+        // ("assets/uploads/…"), so use the shared resolver rather than
+        // concatenating here.
+        val url = SiteApi.toAbsoluteUrl(requireContext(), avatar)
         avatarView.visibility = View.VISIBLE
         ImageLoader.load(avatarView, url, R.drawable.ic_account)
     }
