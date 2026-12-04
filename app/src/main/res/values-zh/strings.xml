@@ -152,6 +152,7 @@
 
     <string name="news_detail_title">新闻</string>
     <string name="contact_detail_title">联系人</string>
+    <string name="contact_detail_handle">@%1$s</string>
     <string name="detail_loading">正在加载…</string>
     <string name="detail_load_failed">加载失败。</string>
     <string name="detail_retry">重试</string>

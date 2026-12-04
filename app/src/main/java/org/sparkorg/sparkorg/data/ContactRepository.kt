@@ -31,6 +31,18 @@ object ContactRepository {
     /** A named link (homepage / extra link) attached to a contact. */
     data class ContactLink(val name: String, val url: String)
 
+    /**
+     * The site account a contact is linked to ("账号为主", 2026-12-03).
+     *
+     * The web card shows this account's avatar and `@handle`; [avatarUrl] may
+     * be a site-relative path, so callers resolve it against the base URL.
+     */
+    data class ContactUser(
+        val name: String,
+        val handle: String,
+        val avatarUrl: String?
+    )
+
     /** Full contact detail as returned by the item endpoint. */
     data class ContactDetail(
         val slug: String,
@@ -44,7 +56,9 @@ object ContactRepository {
         val homepageExtra: List<ContactLink>,
         val social: List<ContactLink>,
         val pgpFingerprint: String,
-        val pgpKey: String
+        val pgpKey: String,
+        /** Linked account, when the site returns one. */
+        val user: ContactUser? = null
     ) {
         /** Primary phone numbers first, then the extra ones. */
         val allTel: List<String> get() = tel + telExtra
@@ -147,8 +161,19 @@ object ContactRepository {
             homepageExtra = json.optJSONArray("homepageExtra").toLinkList(),
             social = json.optJSONArray("social").toLinkList(),
             pgpFingerprint = json.optString("pgpFingerprint"),
-            pgpKey = json.optString("pgpKey")
+            pgpKey = json.optString("pgpKey"),
+            user = parseContactUser(json.optJSONObject("user"))
         )
+    }
+
+    /** Maps the optional `user` object of a contact item. */
+    private fun parseContactUser(json: JSONObject?): ContactUser? {
+        if (json == null) return null
+        val name = json.optString("name")
+        val handle = json.optString("handle")
+        val avatar = json.optString("avatar").takeIf { it.isNotBlank() }
+        if (name.isBlank() && handle.isBlank() && avatar == null) return null
+        return ContactUser(name = name, handle = handle, avatarUrl = avatar)
     }
 
     /** Parses a plain string array, dropping blank entries. */

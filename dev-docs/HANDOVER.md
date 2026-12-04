@@ -192,6 +192,9 @@ GET /api/v2/{lang}/search.json?q=...&snippet=1
 ```
 
 - 旧缓存里的图片字符串仍兼容。
+- 联系人详情可选带 `user`（`name` / `handle` / `avatar`），对应网页「账号为主」的关联账号：
+  有值时详情页显示圆形头像与 `@用户名`，`avatar` 为相对路径时按实例地址补全；
+  字段缺失（未关联）时界面与旧版完全一致。服务端契约见 `~/Reslove/needch.md`。
 
 ### 3.3 首页置顶（home-news）
 

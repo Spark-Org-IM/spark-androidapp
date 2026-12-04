@@ -22,6 +22,8 @@ import kotlinx.coroutines.withContext
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.ContactRepository
+import org.sparkorg.sparkorg.data.ImageLoader
+import org.sparkorg.sparkorg.data.SiteApi
 import org.sparkorg.sparkorg.databinding.FragmentContactDetailBinding
 
 /**
@@ -93,15 +95,55 @@ class ContactDetailFragment : Fragment() {
         binding.progressContactDetail.visibility = View.GONE
         binding.groupContactDetailError.visibility = View.GONE
 
-        binding.textContactDetailName.text = detail.name
+        binding.textContactDetailName.text = detail.name.ifBlank {
+            detail.user?.name.orEmpty()
+        }
         binding.textContactDetailTitle.text = detail.title
         binding.textContactDetailTitle.visibility =
             if (detail.title.isBlank()) View.GONE else View.VISIBLE
+        renderUser(detail.user)
 
         renderTel(detail.allTel)
         renderEmail(detail.allEmail)
         renderLinks(detail.allLinks)
         renderPgp(detail)
+    }
+
+    /**
+     * Renders the linked site account ("账号为主"): circle avatar plus
+     * `@handle`. Everything stays hidden when the site returns no `user`, so
+     * unlinked contacts look exactly as before.
+     */
+    private fun renderUser(user: ContactRepository.ContactUser?) {
+        val avatarView = binding.imageContactDetailAvatar
+        val handleView = binding.textContactDetailHandle
+        if (user == null) {
+            ImageLoader.cancel(avatarView)
+            avatarView.visibility = View.GONE
+            handleView.visibility = View.GONE
+            return
+        }
+
+        if (user.handle.isBlank()) {
+            handleView.visibility = View.GONE
+        } else {
+            handleView.text = getString(R.string.contact_detail_handle, user.handle)
+            handleView.visibility = View.VISIBLE
+        }
+
+        val avatar = user.avatarUrl
+        if (avatar.isNullOrBlank()) {
+            ImageLoader.cancel(avatarView)
+            avatarView.visibility = View.GONE
+            return
+        }
+        val url = if (avatar.startsWith("http://") || avatar.startsWith("https://")) {
+            avatar
+        } else {
+            SiteApi.buildUrl(requireContext(), avatar)
+        }
+        avatarView.visibility = View.VISIBLE
+        ImageLoader.load(avatarView, url, R.drawable.ic_account)
     }
 
     /** Adds one clickable row per phone number; tapping starts a dial intent. */
