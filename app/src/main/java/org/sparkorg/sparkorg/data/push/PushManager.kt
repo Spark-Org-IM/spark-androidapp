@@ -140,7 +140,7 @@ internal object PushManager {
         // After a restore the saved choice can be missing. Pick automatically
         // only when there is exactly one distributor; never show a picker
         // from a background start.
-        if (UnifiedPush.getSavedDistributor(ctx).isBlank()) {
+        if (UnifiedPush.getSavedDistributor(ctx).isNullOrBlank()) {
             val only = distributors(ctx).singleOrNull() ?: return
             UnifiedPush.saveDistributor(ctx, only)
         }
