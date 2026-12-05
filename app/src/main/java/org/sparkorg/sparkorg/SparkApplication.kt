@@ -35,6 +35,16 @@ class SparkApplication : Application() {
         // The channel must exist before the first notification is posted.
         PushNotifications.ensureChannel(this)
 
+        // UnifiedPush asks every client to register on each start so the
+        // connector and the distributor stay in sync. Without this a reboot
+        // or distributor update can leave a dead endpoint behind even though
+        // push is shown as enabled.
+        try {
+            PushManager.renew(this)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Push re-registration failed", e)
+        }
+
         // Never blocks startup: the lists are only needed once a screen opens.
         prefetchExecutor.execute {
             val context = applicationContext

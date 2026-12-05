@@ -85,6 +85,9 @@ class SettingsFragment : Fragment() {
         // A sign-in, a distributor change or a network recovery may have left
         // the hook unsynced; reconciling is cheap and idempotent.
         if (PushStore.isEnabled(requireContext())) {
+            // Re-register as well: the distributor may have dropped the
+            // registration while the app was in the background.
+            PushManager.renew(requireContext())
             PushManager.requestSync(requireContext())
         }
     }

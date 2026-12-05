@@ -120,6 +120,35 @@ internal object PushManager {
         SessionStore.getToken(context.applicationContext, ACCOUNT_HOME)
             ?.isNotBlank() == true
 
+    /**
+     * Re-registers with the saved distributor on every app start / screen
+     * resume.
+     *
+     * UnifiedPush asks clients to call `register` at every start so the
+     * connector and the distributor cannot drift apart. A reboot, a
+     * distributor update or a restored backup can otherwise leave the saved
+     * endpoint dead while the local "enabled" flag still says push is on. The
+     * distributor answers through [org.sparkorg.sparkorg.push.SparkPushService.onNewEndpoint],
+     * which stores the (possibly new) endpoint and re-creates the site hook.
+     *
+     * Does nothing when push is off or no distributor is available.
+     */
+    fun renew(context: Context) {
+        val ctx = context.applicationContext
+        if (!PushStore.isEnabled(ctx)) return
+
+        // After a restore the saved choice can be missing. Pick automatically
+        // only when there is exactly one distributor; never show a picker
+        // from a background start.
+        if (UnifiedPush.getSavedDistributor(ctx).isBlank()) {
+            val only = distributors(ctx).singleOrNull() ?: return
+            UnifiedPush.saveDistributor(ctx, only)
+        }
+
+        runCatching { UnifiedPush.register(ctx, INSTANCE, LABEL) }
+            .onFailure { AppLog.w(TAG, "Re-register failed", it) }
+    }
+
     /** Schedules [syncHook] on the shared background thread. */
     fun requestSync(context: Context) {
         val ctx = context.applicationContext
