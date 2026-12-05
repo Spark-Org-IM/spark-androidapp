@@ -18,9 +18,8 @@
     <string name="menu_notices_unread">Notices (%1$d)</string>
     <string name="menu_forum_notifications">Forum notifications</string>
     <string name="menu_forum_messages">Private messages</string>
-    <string name="menu_section_browse">Browse</string>
-    <string name="menu_section_community">Community</string>
-    <string name="menu_section_messages">Messages</string>
+    <string name="menu_section_official">Official</string>
+    <string name="menu_section_forum">Forum</string>
     <string name="news_empty">No news yet.</string>
     <string name="news_group_inactive">Archived (%1$d)</string>
     <string name="news_group_inactive_toggle">Expand or collapse archived news</string>

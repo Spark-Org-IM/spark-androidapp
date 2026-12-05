@@ -1,22 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawer entries are grouped into collapsible sections.
+<!-- Drawer entries grouped by function: the official site and the forum.
 
-     All entries share one single-check group so only the current destination
-     stays highlighted. Section rows opt out with android:checkable="false";
-     MainActivity expands or collapses their children and persists the state.
+     Every entry shares one checkable group so the rows can be highlighted by
+     MainActivity; section rows opt out with android:checkable="false" and act
+     only as expand/collapse buttons. The group is not exclusive because
+     MainActivity moves the highlight to the current destination itself.
      The destinations are the only checkable items, in XML order. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:showIn="navigation_view">
 
-    <group android:checkableBehavior="single">
+    <group android:checkableBehavior="all">
 
-        <!-- Browse: reading the site. -->
+        <!-- Official site: reading, searching and announcements. -->
         <item
-            android:id="@+id/nav_section_browse"
+            android:id="@+id/nav_section_official"
             android:checkable="false"
             android:icon="@drawable/ic_expand_more"
-            android:title="@string/menu_section_browse" />
+            android:title="@string/menu_section_official" />
         <item
             android:id="@+id/nav_home"
             android:icon="@drawable/ic_home"
@@ -29,32 +30,25 @@
             android:id="@+id/nav_search"
             android:icon="@drawable/ic_search"
             android:title="@string/menu_search" />
-
-        <!-- Community: people and discussions. -->
-        <item
-            android:id="@+id/nav_section_community"
-            android:checkable="false"
-            android:icon="@drawable/ic_expand_more"
-            android:title="@string/menu_section_community" />
         <item
             android:id="@+id/nav_contact"
             android:icon="@drawable/ic_contact"
             android:title="@string/menu_contact" />
         <item
-            android:id="@+id/nav_forum"
-            android:icon="@drawable/ic_forum"
-            android:title="@string/menu_forum" />
-
-        <!-- Messages: management notices and forum activity. -->
-        <item
-            android:id="@+id/nav_section_messages"
-            android:checkable="false"
-            android:icon="@drawable/ic_expand_more"
-            android:title="@string/menu_section_messages" />
-        <item
             android:id="@+id/nav_notices"
             android:icon="@drawable/ic_notification"
             android:title="@string/menu_notices" />
+
+        <!-- Forum: discussions, notifications and private messages. -->
+        <item
+            android:id="@+id/nav_section_forum"
+            android:checkable="false"
+            android:icon="@drawable/ic_expand_more"
+            android:title="@string/menu_section_forum" />
+        <item
+            android:id="@+id/nav_forum"
+            android:icon="@drawable/ic_forum"
+            android:title="@string/menu_forum" />
         <item
             android:id="@+id/nav_forum_notifications"
             android:icon="@drawable/ic_notification"

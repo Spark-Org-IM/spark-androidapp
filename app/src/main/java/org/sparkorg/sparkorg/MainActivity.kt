@@ -57,22 +57,21 @@ class MainActivity : AppCompatActivity() {
     /**
      * Drawer sections and their child destination ids, in display order.
      *
-     * The section rows are plain menu items; MainActivity expands or collapses
-     * them and persists the choice. The destinations all share one
-     * single-check group, so the highlighted entry follows the current screen.
+     * The drawer is split by function: the official site and the forum. The
+     * section rows are plain menu items; MainActivity expands or collapses
+     * them and persists the choice. Only one child is highlighted, and that
+     * is moved by hand so hidden entries cannot steal the highlight.
      */
     private val drawerSections: Map<Int, IntArray> = linkedMapOf(
-        R.id.nav_section_browse to intArrayOf(
+        R.id.nav_section_official to intArrayOf(
             R.id.nav_home,
             R.id.nav_news,
-            R.id.nav_search
-        ),
-        R.id.nav_section_community to intArrayOf(
+            R.id.nav_search,
             R.id.nav_contact,
-            R.id.nav_forum
+            R.id.nav_notices
         ),
-        R.id.nav_section_messages to intArrayOf(
-            R.id.nav_notices,
+        R.id.nav_section_forum to intArrayOf(
+            R.id.nav_forum,
             R.id.nav_forum_notifications,
             R.id.nav_forum_messages
         )
@@ -140,7 +139,16 @@ class MainActivity : AppCompatActivity() {
         // to the bottom of the drawer.
         binding.navView.setNavigationItemSelectedListener { item ->
             if (drawerSections.containsKey(item.itemId)) {
-                toggleDrawerSection(item.itemId)
+                // NavigationView suspends its adapter while the click is being
+                // dispatched, and only refreshes it afterwards when the clicked
+                // row is checkable. These rows are not, so toggling inline
+                // would change the menu while the adapter list stays stale and
+                // the drawer keeps the old rows (blank gaps). Defer the toggle
+                // until the dispatcher has released its suspension.
+                val sectionId = item.itemId
+                binding.navView.post {
+                    if (!isFinishing && !isDestroyed) toggleDrawerSection(sectionId)
+                }
                 // Toggling must not navigate or close the drawer.
                 return@setNavigationItemSelectedListener true
             }
@@ -432,7 +440,9 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun sectionKey(sectionId: Int) = "section_$sectionId"
+    /** Stable preference key, independent of the generated resource number. */
+    private fun sectionKey(sectionId: Int) =
+        "section_${resources.getResourceEntryName(sectionId)}"
 
     /**
      * Paints the cached identity before the profile request finishes.
