@@ -18,6 +18,9 @@
     <string name="menu_notices_unread">通知（%1$d）</string>
     <string name="menu_forum_notifications">论坛通知</string>
     <string name="menu_forum_messages">私信</string>
+    <string name="menu_section_browse">浏览</string>
+    <string name="menu_section_community">社区</string>
+    <string name="menu_section_messages">消息</string>
     <string name="news_empty">暂无新闻。</string>
     <string name="news_group_inactive">已归档（%1$d）</string>
     <string name="news_group_inactive_toggle">展开或收起已归档新闻</string>

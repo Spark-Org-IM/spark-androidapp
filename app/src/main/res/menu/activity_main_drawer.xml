@@ -1,9 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Drawer entries are grouped into collapsible sections.
+
+     All entries share one single-check group so only the current destination
+     stays highlighted. Section rows opt out with android:checkable="false";
+     MainActivity expands or collapses their children and persists the state.
+     The destinations are the only checkable items, in XML order. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:showIn="navigation_view">
 
     <group android:checkableBehavior="single">
+
+        <!-- Browse: reading the site. -->
+        <item
+            android:id="@+id/nav_section_browse"
+            android:checkable="false"
+            android:icon="@drawable/ic_expand_more"
+            android:title="@string/menu_section_browse" />
         <item
             android:id="@+id/nav_home"
             android:icon="@drawable/ic_home"
@@ -13,6 +26,17 @@
             android:icon="@drawable/ic_news"
             android:title="@string/menu_news" />
         <item
+            android:id="@+id/nav_search"
+            android:icon="@drawable/ic_search"
+            android:title="@string/menu_search" />
+
+        <!-- Community: people and discussions. -->
+        <item
+            android:id="@+id/nav_section_community"
+            android:checkable="false"
+            android:icon="@drawable/ic_expand_more"
+            android:title="@string/menu_section_community" />
+        <item
             android:id="@+id/nav_contact"
             android:icon="@drawable/ic_contact"
             android:title="@string/menu_contact" />
@@ -20,15 +44,13 @@
             android:id="@+id/nav_forum"
             android:icon="@drawable/ic_forum"
             android:title="@string/menu_forum" />
-        <item
-            android:id="@+id/nav_search"
-            android:icon="@drawable/ic_search"
-            android:title="@string/menu_search" />
-    </group>
 
-    <!-- Standalone screens. They are not graph destinations, so they must not
-         take part in the single-check group. -->
-    <group android:checkableBehavior="none">
+        <!-- Messages: management notices and forum activity. -->
+        <item
+            android:id="@+id/nav_section_messages"
+            android:checkable="false"
+            android:icon="@drawable/ic_expand_more"
+            android:title="@string/menu_section_messages" />
         <item
             android:id="@+id/nav_notices"
             android:icon="@drawable/ic_notification"
