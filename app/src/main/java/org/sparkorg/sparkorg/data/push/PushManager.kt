@@ -2,6 +2,8 @@ package org.sparkorg.sparkorg.data.push
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.SessionStore
 import org.unifiedpush.android.connector.UnifiedPush
@@ -149,10 +151,24 @@ internal object PushManager {
             .onFailure { AppLog.w(TAG, "Re-register failed", it) }
     }
 
-    /** Schedules [syncHook] on the shared background thread. */
-    fun requestSync(context: Context) {
+    /**
+     * Schedules [syncHook] on the shared background thread.
+     *
+     * [onComplete] runs on the main thread afterwards, so a screen can redraw
+     * the state it just tried to reconcile instead of showing the previous
+     * error until the next resume.
+     */
+    fun requestSync(context: Context, onComplete: (() -> Unit)? = null) {
         val ctx = context.applicationContext
-        executor.execute { syncHook(ctx) }
+        executor.execute {
+            try {
+                syncHook(ctx)
+            } finally {
+                if (onComplete != null) {
+                    Handler(Looper.getMainLooper()).post(onComplete)
+                }
+            }
+        }
     }
 
     /** Schedules deleting [hookId] without touching the current registration. */
@@ -170,11 +186,17 @@ internal object PushManager {
      */
     fun syncHook(context: Context) {
         if (!PushStore.isEnabled(context)) return
-        val endpoint = PushStore.endpoint(context) ?: return
+        val endpoint = PushStore.endpoint(context)
+        if (endpoint == null) {
+            // Registration is still pending. A "not signed in" left behind by
+            // an earlier run must not survive the sign-in that fixed it.
+            if (isSignedIn(context)) PushStore.setLastError(context, null)
+            return
+        }
 
         when (val listed = PushApi.listHooks(context)) {
             is PushApi.Result.Unauthorized -> {
-                PushStore.setLastError(context, "not_signed_in")
+                PushStore.setLastError(context, unauthorizedCode(context))
                 return
             }
 
@@ -204,7 +226,7 @@ internal object PushManager {
                     }
 
                     is PushApi.Result.Unauthorized -> {
-                        PushStore.setLastError(context, "not_signed_in")
+                        PushStore.setLastError(context, unauthorizedCode(context))
                     }
 
                     is PushApi.Result.Failed -> {
@@ -235,4 +257,16 @@ internal object PushManager {
     private fun errorText(status: Int, message: String?): String =
         message?.takeIf { it.isNotBlank() }
             ?: if (status == 0) "network_error" else "http_$status"
+
+    /**
+     * Tells the three ways a hook call can answer 401 apart:
+     *  - no local session at all (`not_signed_in`);
+     *  - a saved session the server rejects (`session_expired`);
+     *  - a valid session that only the hooks endpoint rejects.
+     */
+    private fun unauthorizedCode(context: Context): String = when {
+        !isSignedIn(context) -> "not_signed_in"
+        PushApi.sessionValid(context) -> "hooks_unauthorized"
+        else -> "session_expired"
+    }
 }

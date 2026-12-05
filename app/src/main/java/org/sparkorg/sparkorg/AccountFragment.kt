@@ -24,6 +24,8 @@ import org.sparkorg.sparkorg.data.SignInResult
 import org.sparkorg.sparkorg.data.TokenLabelRepository
 import org.sparkorg.sparkorg.data.WebLoginPollResult
 import org.sparkorg.sparkorg.data.WebLoginRequest
+import org.sparkorg.sparkorg.data.push.PushManager
+import org.sparkorg.sparkorg.data.push.PushStore
 import org.sparkorg.sparkorg.databinding.FragmentAccountBinding
 import org.sparkorg.sparkorg.ui.account.ProfileEditActivity
 import org.sparkorg.sparkorg.ui.account.TokenListActivity
@@ -380,6 +382,7 @@ class AccountFragment : Fragment() {
             is WebLoginPollResult.SlowDown -> schedulePoll(result.intervalMs)
             is WebLoginPollResult.Approved -> {
                 stopWebLogin(clearPending = false)
+                resyncPushIfEnabled(account)
                 renderState(account)
             }
             WebLoginPollResult.Denied -> {
@@ -482,6 +485,7 @@ class AccountFragment : Fragment() {
                 when (result) {
                     is SignInResult.Success -> {
                         binding.groupAccountForm.visibility = View.GONE
+                        resyncPushIfEnabled(account)
                         renderState(account)
                     }
                     is SignInResult.TwoFactorRequired -> handleTwoFactorRequired(result)
@@ -517,6 +521,20 @@ class AccountFragment : Fragment() {
         } catch (e: Exception) {
             SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         }
+    }
+
+    /**
+     * Re-creates the site hook after a main-site sign-in.
+     *
+     * Push can be enabled before the user logs in; without this the endpoint
+     * is known but no hook exists until the next app start or Settings visit,
+     * and the registration error stays visible in the meantime.
+     */
+    private fun resyncPushIfEnabled(account: Account) {
+        if (account.id != "home") return
+        val context = requireContext().applicationContext
+        if (!PushStore.isEnabled(context)) return
+        PushManager.requestSync(context)
     }
 
     /**
@@ -569,6 +587,7 @@ class AccountFragment : Fragment() {
                     is SignInResult.Success -> {
                         pendingTwoFactorToken = null
                         binding.groupAccountTwoFactor.visibility = View.GONE
+                        resyncPushIfEnabled(account)
                         renderState(account)
                     }
                     is SignInResult.Failure -> {

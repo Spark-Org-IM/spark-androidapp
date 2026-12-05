@@ -407,6 +407,8 @@
     <string name="settings_push_summary_error">注册失败：%1$s</string>
     <string name="settings_push_no_distributor">请先安装 UnifiedPush 分发器（例如 ntfy）才能接收推送。</string>
     <string name="settings_push_not_signed_in">请先登录主站点以完成推送注册。</string>
+    <string name="settings_push_session_expired">主站点已拒绝保存的登录状态，请重新登录。</string>
+    <string name="settings_push_hooks_unauthorized">站点拒绝了推送注册请求，请稍后再试。</string>
     <string name="settings_push_enabled">推送通知已开启。</string>
     <string name="settings_push_permission_denied">需要通知权限。</string>
     <string name="push_channel_name">Spark 推送</string>

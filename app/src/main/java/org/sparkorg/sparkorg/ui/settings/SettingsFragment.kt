@@ -88,7 +88,7 @@ class SettingsFragment : Fragment() {
             // Re-register as well: the distributor may have dropped the
             // registration while the app was in the background.
             PushManager.renew(requireContext())
-            PushManager.requestSync(requireContext())
+            PushManager.requestSync(requireContext()) { renderPushSummary() }
         }
     }
 
@@ -193,6 +193,8 @@ class SettingsFragment : Fragment() {
     /** Maps the stored machine codes to something a user can act on. */
     private fun humanPushError(code: String): String = when {
         code == "not_signed_in" -> getString(R.string.settings_push_not_signed_in)
+        code == "session_expired" -> getString(R.string.settings_push_session_expired)
+        code == "hooks_unauthorized" -> getString(R.string.settings_push_hooks_unauthorized)
         code == "network_error" -> getString(R.string.settings_push_summary_off)
         else -> code
     }

@@ -423,6 +423,8 @@
     <string name="settings_push_summary_error">Registration failed: %1$s</string>
     <string name="settings_push_no_distributor">Install a UnifiedPush distributor (for example ntfy) to receive push messages.</string>
     <string name="settings_push_not_signed_in">Sign in to the main site to finish the registration.</string>
+    <string name="settings_push_session_expired">The main site rejected the saved session. Sign in again.</string>
+    <string name="settings_push_hooks_unauthorized">The site rejected the push registration request. Try again later.</string>
     <string name="settings_push_enabled">Push notifications enabled.</string>
     <string name="settings_push_permission_denied">Notification permission is required.</string>
     <string name="push_channel_name">Spark push</string>
