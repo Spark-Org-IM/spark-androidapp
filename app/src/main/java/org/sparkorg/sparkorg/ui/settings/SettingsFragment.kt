@@ -182,6 +182,13 @@ class SettingsFragment : Fragment() {
             )
             return
         }
+        if (PushStore.endpoint(context) == null) {
+            // Enabled, but the distributor has not answered yet. On a slow
+            // link (or before ntfy has connected) this can take a while; say
+            // so instead of claiming a registration that does not exist yet.
+            binding.textPushSummary.setText(R.string.settings_push_summary_waiting)
+            return
+        }
         val distributor = PushManager.distributors(context).firstOrNull()
         binding.textPushSummary.text = getString(
             R.string.settings_push_summary_on,
@@ -195,7 +202,7 @@ class SettingsFragment : Fragment() {
         code == "not_signed_in" -> getString(R.string.settings_push_not_signed_in)
         code == "session_expired" -> getString(R.string.settings_push_session_expired)
         code == "hooks_unauthorized" -> getString(R.string.settings_push_hooks_unauthorized)
-        code == "network_error" -> getString(R.string.settings_push_summary_off)
+        code == "network_error" -> getString(R.string.settings_push_retrying)
         else -> code
     }
 

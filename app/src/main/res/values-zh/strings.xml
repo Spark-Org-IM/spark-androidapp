@@ -409,6 +409,8 @@
     <string name="settings_push_not_signed_in">请先登录主站点以完成推送注册。</string>
     <string name="settings_push_session_expired">主站点已拒绝保存的登录状态，请重新登录。</string>
     <string name="settings_push_hooks_unauthorized">站点拒绝了推送注册请求，请稍后再试。</string>
+    <string name="settings_push_retrying">暂时无法连接站点，正在自动重试。</string>
+    <string name="settings_push_summary_waiting">已开启 · 正在等待分发器分配端点…</string>
     <string name="settings_push_enabled">推送通知已开启。</string>
     <string name="settings_push_permission_denied">需要通知权限。</string>
     <string name="push_channel_name">Spark 推送</string>

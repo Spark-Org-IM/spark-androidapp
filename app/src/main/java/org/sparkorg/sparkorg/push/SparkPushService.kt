@@ -21,11 +21,13 @@ class SparkPushService : PushService() {
 
     override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
         if (instance != PushManager.INSTANCE) return
+        // A delivery can race with the user turning push off; re-enabling
+        // push from here would resurrect the switch on its own.
+        if (!PushStore.isEnabled(this)) return
         PushStore.setEndpoint(this, endpoint.url, endpoint.temporary)
-        PushStore.setEnabled(this, true)
         PushStore.setLastError(this, null)
         // Creates/refreshes the outbound hook on the site off the main thread.
-        PushManager.requestSync(this)
+        PushManager.onEndpointArrived(this)
     }
 
     override fun onMessage(message: PushMessage, instance: String) {
@@ -41,11 +43,19 @@ class SparkPushService : PushService() {
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {
         if (instance != PushManager.INSTANCE) return
         AppLog.w(TAG, "Registration failed: $reason")
-        PushStore.setLastError(this, "registration_failed:$reason")
+        if (reason == FailedReason.NETWORK) {
+            // The phone may simply have been offline; retry with backoff
+            // instead of waiting for the next app start.
+            PushStore.setLastError(this, "network_error")
+            PushManager.retryRegistration(this)
+        } else {
+            PushStore.setLastError(this, "registration_failed:$reason")
+        }
     }
 
     override fun onUnregistered(instance: String) {
         if (instance != PushManager.INSTANCE) return
+        PushManager.cancelRetries()
         PushStore.clearEndpoint(this)
         val hookId = PushStore.hookId(this)
         PushStore.setHook(this, 0, null)

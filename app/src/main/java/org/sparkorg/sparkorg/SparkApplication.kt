@@ -68,9 +68,10 @@ class SparkApplication : Application() {
             }
             // Recreate a hook that was lost (reinstall, new endpoint, or a
             // sign-in that happened after push was enabled). No-op when push
-            // is off or an endpoint has not arrived yet.
+            // is off or an endpoint has not arrived yet; transient network
+            // failures are retried with backoff.
             try {
-                PushManager.syncHook(context)
+                PushManager.requestSync(context)
             } catch (e: Exception) {
                 AppLog.w(TAG, "Push hook sync failed", e)
             }
