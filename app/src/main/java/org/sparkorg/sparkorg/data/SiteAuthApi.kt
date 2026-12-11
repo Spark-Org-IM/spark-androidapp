@@ -67,6 +67,32 @@ internal object SiteAuthApi {
             cookie = null
         )
 
+    /**
+     * Exchanges username + password for a personal token in ONE request.
+     *
+     * This is the server's documented machine-client path
+     * (`POST /api/v2/auth/token`). Unlike login-then-mint it needs no browser
+     * session and no sudo elevation, so it works for accounts that have no
+     * second factor. An account with TOTP enabled is refused with
+     * `403 login_requires_2fa`; callers then fall back to [login] and the
+     * second-factor endpoint.
+     */
+    fun loginForToken(
+        baseUrl: String,
+        username: String,
+        password: String,
+        label: String
+    ): Response =
+        postJson(
+            "$baseUrl/api/v2/auth/token",
+            JSONObject().apply {
+                put("username", username)
+                put("password", password)
+                if (label.isNotBlank()) put("label", label)
+            },
+            cookie = null
+        )
+
     fun loginTwoFactor(baseUrl: String, cookie: String, code: String): Response =
         postJson(
             "$baseUrl/api/v2/auth/login/2fa",
@@ -168,6 +194,11 @@ internal object SiteAuthApi {
     /**
      * Updates the caller's profile. Only non-null fields are sent, so the
      * display name can change without resending the password and vice versa.
+     *
+     * `visibility` is a JSON OBJECT (`{"searchable":true,"profile":true,
+     * "email":true}`), not a mode string: since server 0.10.1 the API treats the
+     * three keys as independent booleans and rejects a string with
+     * `400 invalid_request`.
      */
     fun updateMe(
         baseUrl: String,
@@ -175,7 +206,7 @@ internal object SiteAuthApi {
         displayName: String? = null,
         currentPassword: String? = null,
         newPassword: String? = null,
-        visibility: String? = null
+        visibility: JSONObject? = null
     ): Response {
         val payload = JSONObject()
         if (displayName != null) payload.put("display_name", displayName)
@@ -228,14 +259,44 @@ internal object SiteAuthApi {
     fun recoveryRegenerate(baseUrl: String, credential: Credential): Response =
         postAuthorized(baseUrl, "/api/v2/me/recovery/regenerate", JSONObject(), credential)
 
-    /** Confirms the account password to unlock sudo-protected actions. */
-    fun sudoVerify(baseUrl: String, credential: Credential, password: String): Response =
-        postAuthorized(
-            baseUrl,
-            "/api/v2/me/sudo/verify",
-            JSONObject().put("password", password),
-            credential
-        )
+    /**
+     * Confirms ONE sudo factor: either the current password, or a TOTP /
+     * recovery / mailed code (`method` selects the channel; TOTP is the
+     * default when omitted). Answers `{method, points, level, expiresIn}`.
+     */
+    fun sudoVerify(
+        baseUrl: String,
+        credential: Credential,
+        password: String? = null,
+        code: String? = null,
+        method: String? = null
+    ): Response {
+        val payload = JSONObject()
+        if (!password.isNullOrBlank()) payload.put("password", password)
+        if (!code.isNullOrBlank()) {
+            payload.put("code", code)
+            if (!method.isNullOrBlank()) payload.put("method", method)
+        }
+        return postAuthorized(baseUrl, "/api/v2/me/sudo/verify", payload, credential)
+    }
+
+    /**
+     * Reads the sudo state: `required`, `need`, `points`, `methods` and the
+     * per-method hint. Lets a caller ask for the factor the account actually
+     * has instead of guessing (a TOTP account cannot elevate with a password).
+     */
+    fun sudoStatus(baseUrl: String, credential: Credential, need: Int = 1): Response =
+        getAuthorized(baseUrl, "/api/v2/me/sudo.json?need=$need", credential)
+
+    /**
+     * Mails a sudo code to the account's verified security address.
+     *
+     * Answers `{email, method, points, expiresIn}`; the app then verifies it
+     * with [sudoVerify] and `method = "email"`. Worth 2 points, so it is how
+     * an account that also has a verified mailbox reaches `need_policy`.
+     */
+    fun sudoSendCode(baseUrl: String, credential: Credential): Response =
+        postAuthorized(baseUrl, "/api/v2/me/sudo/send-code", JSONObject(), credential)
 
     private fun postJson(
         url: String,

@@ -6,6 +6,7 @@ import android.os.Looper
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONObject
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
@@ -67,14 +68,17 @@ class ProfileEditActivity : AppCompatActivity() {
                     return@post
                 }
                 binding.inputProfileDisplayName.setText(user.optString("display_name"))
-                val visibility = user.optString("visibility").ifBlank {
-                    user.optString("profile_visibility")
-                }
-                when (visibility) {
-                    "searchable" -> binding.radioProfileSearchable.isChecked = true
-                    "email" -> binding.radioProfileEmail.isChecked = true
-                    else -> binding.radioProfileProfile.isChecked = true
-                }
+                // Since server 0.10.1 `visibility` is an OBJECT with three
+                // independent booleans; a missing key means visible (the API's
+                // default-visible rule). Reading it as a string used to leave
+                // the form on the wrong mode and made every save fail.
+                val visibility = user.optJSONObject("visibility")
+                binding.checkProfileSearchable.isChecked =
+                    visibility?.optBoolean("searchable", true) ?: true
+                binding.checkProfileProfile.isChecked =
+                    visibility?.optBoolean("profile", true) ?: true
+                binding.checkProfileEmail.isChecked =
+                    visibility?.optBoolean("email", true) ?: true
             }
         }
     }
@@ -93,10 +97,10 @@ class ProfileEditActivity : AppCompatActivity() {
             return
         }
 
-        val visibility = when (binding.radioProfileVisibility.checkedRadioButtonId) {
-            R.id.radio_profile_searchable -> "searchable"
-            R.id.radio_profile_email -> "email"
-            else -> "profile"
+        val visibility = JSONObject().apply {
+            put("searchable", binding.checkProfileSearchable.isChecked)
+            put("profile", binding.checkProfileProfile.isChecked)
+            put("email", binding.checkProfileEmail.isChecked)
         }
 
         setBusy(true)

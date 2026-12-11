@@ -33,6 +33,54 @@ internal object SiteBackend : AccountBackend {
     /* ── password + TOTP ──────────────────────────────────────────────── */
 
     override fun signIn(context: Context, username: String, password: String): SignInResult {
+        val base = baseUrl(context)
+        // The server's machine-client path: username+password in ONE request,
+        // no browser session and no sudo step. Required since 0.13.0, where
+        // minting a token from a fresh login session became a sudo-gated write.
+        val label = TokenLabelRepository.effectiveLabel(context, accountId)
+        val tokenResponse = SiteAuthApi.loginForToken(base, username, password, label)
+        when {
+            tokenResponse.status in 200..299 -> {
+                val token = SiteWebLogin.PersonalToken.fromResponse(tokenResponse.body)
+                if (token == null) {
+                    AppLog.w(TAG, "Token login answered ${tokenResponse.status} without a token")
+                    return SignInResult.Failure(SignInResult.FailureKind.TOKEN_UNAVAILABLE)
+                }
+                AppLog.d(TAG, "Password token sign-in succeeded for account=$accountId")
+                return SignInResult.Success(token.encode(), username)
+            }
+            tokenResponse.status == HttpURLConnection.HTTP_UNAUTHORIZED ->
+                return SignInResult.Failure(SignInResult.FailureKind.INVALID_CREDENTIALS)
+            tokenResponse.status == HTTP_TOO_MANY_REQUESTS ->
+                return SignInResult.Failure(SignInResult.FailureKind.LOGIN_LOCKED)
+            isTwoFactorRequired(tokenResponse) ->
+                return startTwoFactor(context, username, password)
+            // 404/405: a server older than /api/v2/auth/token. Fall back to the
+            // cookie login + mint flow, which those versions support directly.
+            tokenResponse.status == HttpURLConnection.HTTP_NOT_FOUND ||
+                tokenResponse.status == HttpURLConnection.HTTP_BAD_METHOD ->
+                return signInWithCookie(context, username, password)
+            else -> {
+                AppLog.w(TAG, "Token sign-in rejected with HTTP ${tokenResponse.status}")
+                return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
+            }
+        }
+    }
+
+    /** True when the server accepts the password but demands a second factor. */
+    private fun isTwoFactorRequired(response: SiteAuthApi.Response): Boolean {
+        if (response.status != HttpURLConnection.HTTP_FORBIDDEN) return false
+        return response.body?.optJSONObject("error")?.optString("code") == "login_requires_2fa"
+    }
+
+    /**
+     * Starts the browser-session path for an account with a second factor.
+     *
+     * `/api/v2/auth/token` deliberately refuses such an account, so the app
+     * asks for the password again through `/api/v2/auth/login`, which answers
+     * `twofaRequired` and hands back the pending session cookie.
+     */
+    private fun startTwoFactor(context: Context, username: String, password: String): SignInResult {
         val response = SiteAuthApi.login(baseUrl(context), username, password)
         if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
             return SignInResult.Failure(SignInResult.FailureKind.INVALID_CREDENTIALS)
@@ -40,7 +88,49 @@ internal object SiteBackend : AccountBackend {
         if (response.status == HTTP_TOO_MANY_REQUESTS) {
             return SignInResult.Failure(SignInResult.FailureKind.LOGIN_LOCKED)
         }
-        if (response.status != HttpURLConnection.HTTP_OK) {
+        if (response.status !in 200..299) {
+            AppLog.w(TAG, "2FA start rejected with HTTP ${response.status}")
+            return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
+        }
+        val body = response.body
+            ?: return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
+        val cookie = response.cookie
+        if (body.optBoolean("twofaRequired", false)) {
+            if (cookie.isNullOrBlank()) {
+                return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
+            }
+            val methods = body.optJSONArray("methods")?.let { array ->
+                (0 until array.length()).map { array.optString(it) }
+            }.orEmpty()
+            return SignInResult.TwoFactorRequired(cookie, methods)
+        }
+        // The password endpoint accepted the login without a second factor
+        // (the token endpoint refused for another reason, e.g. a scopes or
+        // label rule): finish it as a session and let minting decide.
+        val signedIn = body.optJSONObject("user") != null || body.optBoolean("ok", false)
+        if (!signedIn || cookie.isNullOrBlank()) {
+            return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
+        }
+        val signedInName = body.optJSONObject("user")?.optString("username").orEmpty()
+            .ifBlank { username }
+        return mintPersonalToken(context, cookie, signedInName)
+    }
+
+    /**
+     * Legacy path: cookie login followed by token minting.
+     *
+     * Only usable on servers that predate `POST /api/v2/auth/token`; kept so a
+     * custom instance on an older release still signs in.
+     */
+    private fun signInWithCookie(context: Context, username: String, password: String): SignInResult {
+        val response = SiteAuthApi.login(baseUrl(context), username, password)
+        if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            return SignInResult.Failure(SignInResult.FailureKind.INVALID_CREDENTIALS)
+        }
+        if (response.status == HTTP_TOO_MANY_REQUESTS) {
+            return SignInResult.Failure(SignInResult.FailureKind.LOGIN_LOCKED)
+        }
+        if (response.status !in 200..299) {
             AppLog.w(TAG, "Sign-in rejected with HTTP ${response.status}")
             return SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         }
@@ -83,7 +173,7 @@ internal object SiteBackend : AccountBackend {
         val body = response.body
 
         val signedIn = body?.optJSONObject("user") != null || body?.optBoolean("ok") == true
-        if (response.status == HttpURLConnection.HTTP_OK && signedIn) {
+        if (response.status in 200..299 && signedIn) {
             // finishLogin() regenerates the session id, so the cookie in THIS
             // response replaces the pending one. Keeping the pending value
             // would persist a session the server already invalidated.
@@ -158,7 +248,9 @@ internal object SiteBackend : AccountBackend {
         }
         val response = SiteAuthApi.deviceToken(pending.baseUrl, pending.deviceCode)
 
-        if (response.status == HttpURLConnection.HTTP_OK) {
+        // Server 0.15.0+ answers 201 here (it MINTS a token); only 2xx means
+        // approval. Checking for exactly 200 silently broke the web login.
+        if (response.status in 200..299) {
             val token = SiteWebLogin.PersonalToken.fromResponse(response.body)
             if (token != null) {
                 val labelled = applyTokenLabel(context, pending.baseUrl, response.body, token)
@@ -226,11 +318,17 @@ internal object SiteBackend : AccountBackend {
     /**
      * Turns a freshly authenticated cookie session into a v2 personal token.
      *
-     * Used by both password/2FA sign-in paths. On success the cookie session is
-     * dropped (best effort) because the app stores the token, not the cookie.
-     * If token creation fails (old server, token limit, ...) the sign-in is
-     * reported as failed: a session cookie is not a durable credential and must
-     * never be stored as one.
+     * Used by the 2FA path and by the legacy cookie flow. Since server 0.13.0
+     * minting a token is a sudo-gated write, and since 0.15.0 it answers 201:
+     *
+     *  - 2xx + `plaintext` → the personal token, and the cookie is dropped;
+     *  - `403 sudo_required` → the account completed a sign-in but cannot
+     *    elevate without another factor (a TOTP code is single-use, so the one
+     *    used for login cannot be replayed). The 2-week `spark_admin` session
+     *    is then kept: it authenticates every `/api/v2` call the app makes and
+     *    is still revoked server-side by logout;
+     *  - anything else → sign-in fails, because a session we could not verify
+     *    must not be stored silently.
      */
     private fun mintPersonalToken(
         context: Context,
@@ -245,14 +343,21 @@ internal object SiteBackend : AccountBackend {
             bearer = null
         )
         val token = SiteWebLogin.PersonalToken.fromResponse(response.body)
-        if (response.status == HttpURLConnection.HTTP_OK && token != null) {
+        if (response.status in 200..299 && token != null) {
             // The app does not need the cookie anymore; invalidate it.
             SiteAuthApi.logout(baseUrl(context), cookie)
             return SignInResult.Success(token.encode(), username)
         }
+
+        val errorCode = response.body?.optJSONObject("error")?.optString("code")
+        if (response.status == HttpURLConnection.HTTP_FORBIDDEN && errorCode == "sudo_required") {
+            AppLog.d(TAG, "Token minting needs sudo; keeping the session cookie")
+            return SignInResult.Success(cookie, username)
+        }
+
         AppLog.w(TAG, "Token creation failed with HTTP ${response.status}")
-        // Do not fall back to the session cookie: it is short-lived, cannot be
-        // revoked through the token list and would silently break later calls.
+        // Do not fall back to a session cookie after an unexpected refusal: an
+        // unverified credential would break every later call.
         SiteAuthApi.logout(baseUrl(context), cookie)
         return SignInResult.Failure(SignInResult.FailureKind.TOKEN_UNAVAILABLE)
     }
@@ -285,7 +390,10 @@ internal object SiteBackend : AccountBackend {
             bearer = token.token
         )
         val fresh = SiteWebLogin.PersonalToken.fromResponse(response.body)
-        if (response.status != HttpURLConnection.HTTP_OK || fresh == null) {
+        // 0.15.0+ answers 201 for a newly minted token; any 2xx is success.
+        // A 403 sudo_required is expected now (minting is a sudo write), so the
+        // device token keeps the server's fixed "Spark ORG App" label.
+        if (response.status !in 200..299 || fresh == null) {
             AppLog.w(TAG, "Token relabel failed with HTTP ${response.status}; keeping default")
             return token
         }
@@ -390,7 +498,7 @@ internal object SiteBackend : AccountBackend {
     private fun loadV2User(context: Context, sessionToken: String): JSONObject? {
         val personalToken = SiteWebLogin.PersonalToken.decode(sessionToken) ?: return null
         val response = SiteAuthApi.meBearer(baseUrl(context), personalToken.token)
-        if (response.status != HttpURLConnection.HTTP_OK) return null
+        if (response.status !in 200..299) return null
         return response.body?.optJSONObject("user")
     }
 

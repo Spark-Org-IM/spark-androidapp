@@ -140,10 +140,17 @@ class TokenListActivity : AppCompatActivity() {
     }
 
     private fun createToken(label: String) {
-        val credential = SiteAuthApi.credential(applicationContext) ?: return
         val name = label.ifBlank {
             TokenLabelRepository.effectiveLabel(applicationContext, ACCOUNT_HOME)
         }
+        // Minting a personal token is a sudo write since server 0.13.0; a fresh
+        // sign-in session is not elevated, so confirm the account's factor
+        // first and only then create the token.
+        SudoDialog.ensure(this, need = 1) { createTokenNow(name) }
+    }
+
+    private fun createTokenNow(name: String) {
+        val credential = SiteAuthApi.credential(applicationContext) ?: return
         binding.buttonTokenCreate.isEnabled = false
         val base = baseUrl()
         executor.execute {
@@ -157,9 +164,13 @@ class TokenListActivity : AppCompatActivity() {
                 if (isFinishing) return@post
                 binding.buttonTokenCreate.isEnabled = true
                 if (response.status !in 200..299) {
+                    val message = response.body
+                        ?.optJSONObject("error")
+                        ?.optString("message")
+                        ?.takeIf { it.isNotBlank() }
                     Toast.makeText(
                         this,
-                        R.string.token_list_create_failed,
+                        message ?: getString(R.string.token_list_create_failed),
                         Toast.LENGTH_SHORT
                     ).show()
                     return@post

@@ -53,31 +53,31 @@
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
-            <RadioGroup
-                android:id="@+id/radio_profile_visibility"
+            <LinearLayout
+                android:id="@+id/group_profile_visibility"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <RadioButton
-                    android:id="@+id/radio_profile_searchable"
+                <CheckBox
+                    android:id="@+id/check_profile_searchable"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/profile_edit_visibility_searchable" />
 
-                <RadioButton
-                    android:id="@+id/radio_profile_profile"
+                <CheckBox
+                    android:id="@+id/check_profile_profile"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/profile_edit_visibility_profile" />
 
-                <RadioButton
-                    android:id="@+id/radio_profile_email"
+                <CheckBox
+                    android:id="@+id/check_profile_email"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/profile_edit_visibility_email" />
 
-            </RadioGroup>
+            </LinearLayout>
 
             <EditText
                 android:id="@+id/input_profile_current_password"

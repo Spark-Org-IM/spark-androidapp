@@ -96,7 +96,7 @@
 
             </LinearLayout>
 
-            <!-- Disable TOTP -->
+            <!-- Disable TOTP (identity confirmed in a dialog) -->
             <LinearLayout
                 android:id="@+id/group_two_factor_disable"
                 android:layout_width="match_parent"
@@ -104,25 +104,15 @@
                 android:layout_marginTop="20dp"
                 android:orientation="vertical">
 
-                <EditText
-                    android:id="@+id/input_two_factor_disable_password"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:autofillHints="password"
-                    android:hint="@string/two_factor_password_hint"
-                    android:inputType="textPassword"
-                    android:maxLines="1" />
-
                 <Button
                     android:id="@+id/button_two_factor_disable"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
                     android:text="@string/two_factor_disable" />
 
             </LinearLayout>
 
-            <!-- Recovery-code regeneration (needs sudo) -->
+            <!-- Recovery-code regeneration (asks for sudo in a dialog) -->
             <LinearLayout
                 android:id="@+id/group_two_factor_recovery"
                 android:layout_width="match_parent"
@@ -130,20 +120,10 @@
                 android:layout_marginTop="24dp"
                 android:orientation="vertical">
 
-                <EditText
-                    android:id="@+id/input_two_factor_sudo_password"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:autofillHints="password"
-                    android:hint="@string/two_factor_password_hint"
-                    android:inputType="textPassword"
-                    android:maxLines="1" />
-
                 <Button
                     android:id="@+id/button_two_factor_recovery"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
                     android:text="@string/two_factor_regenerate" />
 
             </LinearLayout>

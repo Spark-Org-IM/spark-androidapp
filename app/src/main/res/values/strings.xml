@@ -286,9 +286,9 @@
     <string name="profile_edit_loading">Loading profile…</string>
     <string name="profile_edit_display_name">Display name</string>
     <string name="profile_edit_visibility">Profile visibility</string>
-    <string name="profile_edit_visibility_searchable">Visible in the user directory</string>
-    <string name="profile_edit_visibility_profile">Visible on my profile only</string>
-    <string name="profile_edit_visibility_email">Visible to signed-in users who know my e-mail</string>
+    <string name="profile_edit_visibility_searchable">Show me in the user directory</string>
+    <string name="profile_edit_visibility_profile">Let others open my profile</string>
+    <string name="profile_edit_visibility_email">Show my e-mail to signed-in users</string>
     <string name="profile_edit_current_password">Current password (required to change the password)</string>
     <string name="profile_edit_new_password">New password</string>
     <string name="profile_edit_save">Save</string>
@@ -327,6 +327,18 @@
     <string name="token_list_create_hint">Token name</string>
     <string name="token_list_create_confirm">Create</string>
     <string name="token_list_create_failed">Could not create the token.</string>
+
+    <!-- Sudo (identity confirmation) for sensitive account writes -->
+    <string name="sudo_dialog_title">Confirm identity</string>
+    <string name="sudo_dialog_password_message">Enter your current password to continue.</string>
+    <string name="sudo_dialog_password_hint">Current password</string>
+    <string name="sudo_dialog_code_message">Enter a two-factor or recovery code to continue.</string>
+    <string name="sudo_dialog_code_hint">Two-factor / recovery code</string>
+    <string name="sudo_dialog_email_message">A confirmation code was sent to %1$s. Enter it to continue.</string>
+    <string name="sudo_dialog_email_hint">Code from the e-mail</string>
+    <string name="sudo_dialog_confirm">Confirm</string>
+    <string name="sudo_dialog_failed">Could not confirm your identity.</string>
+    <string name="sudo_dialog_use_web">This action needs confirmation on the website (Profile → Account security).</string>
     <string name="token_list_created_once">Copy this token now. It will not be shown again:</string>
     <string name="token_list_revoke_title">Revoke token?</string>
     <string name="token_list_revoke_message">Apps using this token will be signed out immediately.</string>

@@ -284,9 +284,9 @@
     <string name="profile_edit_loading">正在加载资料…</string>
     <string name="profile_edit_display_name">显示名称</string>
     <string name="profile_edit_visibility">资料可见性</string>
-    <string name="profile_edit_visibility_searchable">在用户目录中可见</string>
-    <string name="profile_edit_visibility_profile">仅在我的资料页可见</string>
-    <string name="profile_edit_visibility_email">向知道我的邮箱的已登录用户可见</string>
+    <string name="profile_edit_visibility_searchable">在用户目录中显示我</string>
+    <string name="profile_edit_visibility_profile">允许他人打开我的资料页</string>
+    <string name="profile_edit_visibility_email">向已登录用户显示我的邮箱</string>
     <string name="profile_edit_current_password">当前密码（修改密码时必填）</string>
     <string name="profile_edit_new_password">新密码</string>
     <string name="profile_edit_save">保存</string>
@@ -325,6 +325,18 @@
     <string name="token_list_create_hint">令牌名称</string>
     <string name="token_list_create_confirm">创建</string>
     <string name="token_list_create_failed">无法创建令牌。</string>
+
+    <!-- 敏感账号写操作的身份确认（sudo） -->
+    <string name="sudo_dialog_title">确认身份</string>
+    <string name="sudo_dialog_password_message">请输入当前密码以继续。</string>
+    <string name="sudo_dialog_password_hint">当前密码</string>
+    <string name="sudo_dialog_code_message">请输入两步验证码或恢复码以继续。</string>
+    <string name="sudo_dialog_code_hint">两步验证码 / 恢复码</string>
+    <string name="sudo_dialog_email_message">验证码已发送到 %1$s，请输入以继续。</string>
+    <string name="sudo_dialog_email_hint">邮件中的验证码</string>
+    <string name="sudo_dialog_confirm">确认</string>
+    <string name="sudo_dialog_failed">身份确认失败。</string>
+    <string name="sudo_dialog_use_web">该操作需要网页端的身份确认，请在网站「个人资料 → 账户安全」完成。</string>
     <string name="token_list_created_once">请立即复制此令牌，它不会再显示：</string>
     <string name="token_list_revoke_title">撤销令牌？</string>
     <string name="token_list_revoke_message">使用该令牌的应用将立即退出登录。</string>

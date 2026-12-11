@@ -87,9 +87,16 @@ class TwoFactorActivity : AppCompatActivity() {
 
     private fun startTotp() {
         if (busy) return
+        // First-time enrolment is a security-policy change (need_policy = 2),
+        // so the server refuses a bare credential; confirm identity first.
+        SudoDialog.ensure(this, need = 2) { startTotpNow() }
+    }
+
+    private fun startTotpNow() {
+        if (busy) return
         val credential = SiteAuthApi.credential(applicationContext) ?: return
         setBusy(true)
-        showError(null)
+        clearError()
         val base = baseUrl()
         executor.execute {
             val response = SiteAuthApi.totpStart(base, credential)
@@ -107,7 +114,7 @@ class TwoFactorActivity : AppCompatActivity() {
                         if (uri.isBlank()) View.GONE else View.VISIBLE
                     binding.inputTwoFactorCode.requestFocus()
                 } else {
-                    showError(errorMessage(response))
+                    showErrorFor(response)
                 }
             }
         }
@@ -120,9 +127,16 @@ class TwoFactorActivity : AppCompatActivity() {
             showError(R.string.two_factor_enable_failed)
             return
         }
+        // Enabling is also a policy write (need_policy = 2). The authenticator
+        // code is checked by /me/totp/enable itself, so only sudo is needed here.
+        SudoDialog.ensure(this, need = 2) { enableTotpNow(code) }
+    }
+
+    private fun enableTotpNow(code: String) {
+        if (busy) return
         val credential = SiteAuthApi.credential(applicationContext) ?: return
         setBusy(true)
-        showError(null)
+        clearError()
         val base = baseUrl()
         executor.execute {
             val response = SiteAuthApi.totpEnable(base, credential, code)
@@ -139,7 +153,7 @@ class TwoFactorActivity : AppCompatActivity() {
                     ).show()
                     load()
                 } else {
-                    showError(errorMessage(response))
+                    showErrorFor(response)
                 }
             }
         }
@@ -147,22 +161,25 @@ class TwoFactorActivity : AppCompatActivity() {
 
     private fun disableTotp() {
         if (busy) return
-        val password = binding.inputTwoFactorDisablePassword.text?.toString().orEmpty()
-        if (password.isBlank()) {
-            showError(R.string.two_factor_recovery_need_password)
-            return
-        }
+        // Disabling is a policy write too. The old flow posted the password,
+        // which the server only accepts while NOT elevated and only for a
+        // password-only account — it can never work once TOTP is on. Elevate
+        // with the account's own factor(s) and then disable without a payload.
+        SudoDialog.ensure(this, need = 2) { disableTotpNow() }
+    }
+
+    private fun disableTotpNow() {
+        if (busy) return
         val credential = SiteAuthApi.credential(applicationContext) ?: return
         setBusy(true)
-        showError(null)
+        clearError()
         val base = baseUrl()
         executor.execute {
-            val response = SiteAuthApi.totpDisable(base, credential, password, null)
+            val response = SiteAuthApi.totpDisable(base, credential, null, null)
             handler.post {
                 if (isFinishing) return@post
                 setBusy(false)
                 if (response.status in 200..299) {
-                    binding.inputTwoFactorDisablePassword.text = null
                     Toast.makeText(
                         this,
                         R.string.two_factor_disabled_success,
@@ -170,7 +187,7 @@ class TwoFactorActivity : AppCompatActivity() {
                     ).show()
                     load()
                 } else {
-                    showError(errorMessage(response))
+                    showErrorFor(response)
                 }
             }
         }
@@ -178,30 +195,23 @@ class TwoFactorActivity : AppCompatActivity() {
 
     private fun regenerateRecovery() {
         if (busy) return
-        val password = binding.inputTwoFactorSudoPassword.text?.toString().orEmpty()
-        if (password.isBlank()) {
-            showError(R.string.two_factor_recovery_need_password)
-            return
-        }
+        // Rotating recovery codes is a credential change: elevate first, then
+        // rotate. A bare password no longer works once TOTP is enabled (the
+        // server stops offering it as a sudo factor), so use the shared dialog.
+        SudoDialog.ensure(this, need = 1) { regenerateRecoveryNow() }
+    }
+
+    private fun regenerateRecoveryNow() {
+        if (busy) return
         val credential = SiteAuthApi.credential(applicationContext) ?: return
         setBusy(true)
-        showError(null)
+        clearError()
         val base = baseUrl()
         executor.execute {
-            val sudo = SiteAuthApi.sudoVerify(base, credential, password)
-            if (sudo.status !in 200..299) {
-                handler.post {
-                    if (isFinishing) return@post
-                    setBusy(false)
-                    showError(sudoMessage(sudo))
-                }
-                return@execute
-            }
             val response = SiteAuthApi.recoveryRegenerate(base, credential)
             handler.post {
                 if (isFinishing) return@post
                 setBusy(false)
-                binding.inputTwoFactorSudoPassword.text = null
                 if (response.status in 200..299) {
                     val codes = recoveryCodes(response.body)
                     if (codes.isEmpty()) {
@@ -215,7 +225,7 @@ class TwoFactorActivity : AppCompatActivity() {
                         }
                     }
                 } else {
-                    showError(errorMessage(response))
+                    showErrorFor(response)
                 }
             }
         }
@@ -255,12 +265,13 @@ class TwoFactorActivity : AppCompatActivity() {
         else -> R.string.two_factor_enable_failed
     }
 
-    private fun sudoMessage(response: SiteAuthApi.Response): Int = when {
-        response.status == HttpURLConnection.HTTP_NOT_FOUND -> R.string.two_factor_unsupported
-        response.status == HttpURLConnection.HTTP_UNAUTHORIZED ||
-            response.status == HttpURLConnection.HTTP_FORBIDDEN ->
-            R.string.two_factor_sudo_failed
-        else -> R.string.two_factor_sudo_failed
+    /** Shows the server's own explanation when it provides one. */
+    private fun showErrorFor(response: SiteAuthApi.Response) {
+        val text = response.body
+            ?.optJSONObject("error")
+            ?.optString("message")
+            ?.takeIf { it.isNotBlank() }
+        if (text != null) showError(text) else showError(errorMessage(response))
     }
 
     private fun setBusy(value: Boolean) {
@@ -276,10 +287,18 @@ class TwoFactorActivity : AppCompatActivity() {
         binding.buttonTwoFactorRecovery.isEnabled = enabled
     }
 
-    private fun showError(messageRes: Int?) {
-        binding.textTwoFactorError.visibility =
-            if (messageRes == null) View.GONE else View.VISIBLE
-        if (messageRes != null) binding.textTwoFactorError.setText(messageRes)
+    private fun clearError() {
+        binding.textTwoFactorError.visibility = View.GONE
+    }
+
+    private fun showError(messageRes: Int) {
+        binding.textTwoFactorError.visibility = View.VISIBLE
+        binding.textTwoFactorError.setText(messageRes)
+    }
+
+    private fun showError(message: String) {
+        binding.textTwoFactorError.visibility = View.VISIBLE
+        binding.textTwoFactorError.text = message
     }
 
     private fun baseUrl(): String =
