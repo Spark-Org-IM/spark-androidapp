@@ -35,6 +35,27 @@ import org.sparkorg.sparkorg.data.SettingsRepository
  * not look like a message is dropped rather than shown, so a malformed body
  * can never crash the service.
  */
+/**
+ * A browser sign-in / sudo elevation waiting for this phone (server 0.18.0).
+ *
+ * The push never carries the 2-character consent code or the browser's token:
+ * the code is read from the browser screen and typed here (inline reply in the
+ * notification or on the approval screen). [expiresIn] is the server's
+ * remaining validity in seconds and must not be trusted past it.
+ */
+internal data class ApprovalPush(
+    val id: Long,
+    /** "login" or "sudo"; anything else is shown as a generic request. */
+    val kind: String,
+    val detail: String,
+    val ip: String,
+    val userAgent: String,
+    val expiresIn: Int,
+    val createdAt: String?
+) {
+    val isLogin: Boolean get() = kind == "login"
+}
+
 internal data class PushPayload(
     /** Stable id for de-duplication; derived from the notice id when present. */
     val id: String,
@@ -45,7 +66,9 @@ internal data class PushPayload(
     val level: String,
     /** Site link the notice points at, or an empty string. */
     val link: String,
-    val sentAt: String?
+    val sentAt: String?,
+    /** Set by `approval.request` pushes; null for every other event. */
+    val approval: ApprovalPush? = null
 ) {
 
     companion object {
@@ -62,7 +85,8 @@ internal data class PushPayload(
             "notice.publish",
             "push.test",
             "forum.flag",
-            "forum.approval"
+            "forum.approval",
+            "approval.request"
         )
 
         /** A message with no id still needs a stable dedupe key. */
@@ -99,9 +123,39 @@ internal data class PushPayload(
                 )
             }
 
+            /* Phone approval: {"event":"approval.request","approval":{…}}.
+               A request without an id or with no validity left is useless,
+               so it is dropped instead of shown as a dead notification. */
+            val approval = json.optJSONObject("approval")
+            if (approval != null && json.optString("event") == "approval.request") {
+                val id = approval.optLong("id", 0L)
+                val expiresIn = approval.optInt("expiresIn", 0)
+                val detail = approval.optString("detail").trim().take(MAX_BODY)
+                val ip = approval.optString("ip").trim()
+                val userAgent = approval.optString("userAgent").trim()
+                if (id <= 0L || expiresIn <= 0 || (detail.isBlank() && ip.isBlank())) return null
+                return PushPayload(
+                    id = "a$id",
+                    event = "approval.request",
+                    title = defaultTitle(),
+                    body = detail,
+                    level = "warn",
+                    link = "",
+                    sentAt = json.optString("sentAt").takeIf { it.isNotBlank() },
+                    approval = ApprovalPush(
+                        id = id,
+                        kind = approval.optString("kind"),
+                        detail = detail,
+                        ip = ip,
+                        userAgent = userAgent,
+                        expiresIn = expiresIn,
+                        createdAt = approval.optString("createdAt").takeIf { it.isNotBlank() }
+                    )
+                )
+            }
+
             val notice = json.optJSONObject("notice")
-            if (notice != null) {
-                val event = json.optString("event").ifBlank { "notice.publish" }
+            if (notice != null) {                val event = json.optString("event").ifBlank { "notice.publish" }
                 if (event !in ALLOWED_EVENTS) return null
                 val language = appLanguage(context)
                 val title = localized(notice.opt("titleI18n"), language)

@@ -458,5 +458,10 @@
     <string name="push_channel_name">Spark 推送</string>
     <string name="push_channel_description">通过 UnifiedPush 投递的站内通知。</string>
     <string name="push_action_open">打开</string>
+    <string name="push_channel_approval_name">批准请求</string>
+    <string name="push_channel_approval_description">等待本机批准的浏览器登录与 sudo 提权请求。</string>
+    <string name="approvals_push_title_login">登录请求</string>
+    <string name="approvals_push_title_sudo">sudo 提权请求</string>
+    <string name="approvals_push_hint">点击打开。输入浏览器上显示的 2 位同意码即可批准。</string>
 
 </resources>

@@ -37,7 +37,12 @@ class SparkPushService : PushService() {
         if (PushStore.isSeen(this, payload.id)) return
         PushStore.remember(this, payload.id)
         PushStore.markMessageReceived(this)
-        PushNotifications.show(this, payload)
+        val approval = payload.approval
+        if (approval != null) {
+            PushNotifications.showApproval(this, approval)
+        } else {
+            PushNotifications.show(this, payload)
+        }
     }
 
     override fun onRegistrationFailed(reason: FailedReason, instance: String) {

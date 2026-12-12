@@ -18,6 +18,7 @@ import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.SiteAuthApi
+import org.sparkorg.sparkorg.data.push.PushNotifications
 import org.sparkorg.sparkorg.databinding.ActivityApprovalCenterBinding
 import org.sparkorg.sparkorg.util.applyEdgeToEdge
 import java.util.concurrent.ExecutorService
@@ -58,6 +59,9 @@ class ApprovalCenterActivity : AppCompatActivity() {
 
     /** True while an approve/deny request is in flight. */
     private var submitting = false
+
+    /** Ids shown by the last refresh, so vanished requests drop their banner. */
+    private val knownIds = mutableSetOf<Long>()
 
     /**
      * Timestamp of the last approve/deny. A list response that started before
@@ -157,6 +161,13 @@ class ApprovalCenterActivity : AppCompatActivity() {
             return
         }
         val requests = parse(response.body?.optJSONArray("requests"))
+        // A request approved on another device (or expired server-side) must
+        // not keep a dead banner on this phone.
+        val current = requests.mapTo(HashSet()) { it.id }
+        knownIds.filterNot { it in current }
+            .forEach { PushNotifications.cancelApproval(this, it) }
+        knownIds.clear()
+        knownIds.addAll(current)
         adapter.submit(requests)
         if (requests.isEmpty()) showEmpty(R.string.approvals_empty) else hideEmpty()
     }
@@ -280,6 +291,7 @@ class ApprovalCenterActivity : AppCompatActivity() {
     private fun handleApproveResponse(request: ApprovalRequest, response: SiteAuthApi.Response) {
         if (response.status in 200..299) {
             adapter.remove(request.id)
+            PushNotifications.cancelApproval(this, request.id)
             Toast.makeText(this, R.string.approvals_approved, Toast.LENGTH_SHORT).show()
             return
         }
@@ -291,12 +303,14 @@ class ApprovalCenterActivity : AppCompatActivity() {
             }
             "approval_locked" -> {
                 adapter.remove(request.id)
+                PushNotifications.cancelApproval(this, request.id)
                 alert(R.string.approvals_code_locked)
             }
             "invalid_request" -> alert(R.string.approvals_code_invalid_format)
             "forbidden", "cross_origin" -> alert(R.string.approvals_code_forbidden)
             "not_found", "approval_not_pending", "approval_expired" -> {
                 adapter.remove(request.id)
+                PushNotifications.cancelApproval(this, request.id)
                 alert(R.string.approvals_handled)
             }
             "rate_limited" -> {
@@ -332,9 +346,11 @@ class ApprovalCenterActivity : AppCompatActivity() {
                 lastActionAtMs = System.currentTimeMillis()
                 if (response.status in 200..299) {
                     adapter.remove(request.id)
+                    PushNotifications.cancelApproval(this, request.id)
                     Toast.makeText(this, R.string.approvals_denied, Toast.LENGTH_SHORT).show()
                 } else if (response.status == java.net.HttpURLConnection.HTTP_NOT_FOUND) {
                     adapter.remove(request.id)
+                    PushNotifications.cancelApproval(this, request.id)
                     alert(R.string.approvals_handled)
                 } else {
                     alert(R.string.approvals_deny_failed)

@@ -80,6 +80,14 @@
             </intent-filter>
         </service>
 
+        <!-- Notification actions for phone approvals: denying or replying with
+             the consent code must work without opening the app, so the work
+             happens in this receiver. Not exported; only this app's own
+             PendingIntents reach it. -->
+        <receiver
+            android:name="org.sparkorg.sparkorg.push.ApprovalActionReceiver"
+            android:exported="false" />
+
         <!-- AppCompat persists the per-app locale on API 32 and below through
              this metadata holder; Android 13+ uses localeConfig instead. -->
         <service
