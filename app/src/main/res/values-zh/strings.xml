@@ -326,6 +326,36 @@
     <string name="token_list_create_confirm">创建</string>
     <string name="token_list_create_failed">无法创建令牌。</string>
 
+    <!-- 手机批准：在手机上确认浏览器的登录 / sudo 提权请求 -->
+    <string name="account_manage_approvals">待批准的请求</string>
+    <string name="approvals_title">待批准的请求</string>
+    <string name="approvals_empty">没有等待批准的请求。</string>
+    <string name="approvals_hint">2 位同意码显示在发起请求的浏览器页面上。查看列表和拒绝都不需要额外权限。</string>
+    <string name="approvals_sign_in">请先登录主页站点，才能查看待批准的请求。</string>
+    <string name="approvals_error">无法加载待批准的请求，正在重试…</string>
+    <string name="approvals_unsupported">当前站点还不支持手机批准（需要 0.18.0 或更高版本）。</string>
+    <string name="approvals_kind_login">登录请求</string>
+    <string name="approvals_kind_sudo">sudo 提权</string>
+    <string name="approvals_expires_in">剩余 %1$s</string>
+    <string name="approvals_approve">批准</string>
+    <string name="approvals_deny">拒绝</string>
+    <string name="approvals_code_title">输入同意码</string>
+    <string name="approvals_code_message_login">%1$s\n\n请核对与浏览器页面一致，然后输入 2 位同意码。批准后登录的是发起请求的浏览器，本机登录状态不受影响。</string>
+    <string name="approvals_code_message_sudo">%1$s\n\n请核对与浏览器页面一致，然后输入 2 位同意码。批准后电脑上的会话获得 App 确认因子。</string>
+    <string name="approvals_code_hint">2 位同意码</string>
+    <string name="approvals_code_invalid_format">请输入浏览器页面上显示的 2 位同意码。</string>
+    <string name="approvals_code_wrong">同意码不正确，还有 %1$d 次。</string>
+    <string name="approvals_code_locked">错误次数已用完，该请求已被作废。</string>
+    <string name="approvals_code_forbidden">当前令牌缺少 profile.write 权限，无法批准；查看列表和拒绝仍然可用。</string>
+    <string name="approvals_handled">请求已被处理或已过期。</string>
+    <string name="approvals_rate_limited">尝试过于频繁，请 %1$d 秒后再试。</string>
+    <string name="approvals_approved">已批准该请求。</string>
+    <string name="approvals_approve_failed">无法批准该请求。</string>
+    <string name="approvals_deny_title">拒绝这个请求？</string>
+    <string name="approvals_deny_message">发起请求的浏览器将不会登录，也不会获得提权。</string>
+    <string name="approvals_denied">已拒绝该请求。</string>
+    <string name="approvals_deny_failed">无法拒绝该请求。</string>
+
     <!-- 敏感账号写操作的身份确认（sudo） -->
     <string name="sudo_dialog_title">确认身份</string>
     <string name="sudo_dialog_password_message">请输入当前密码以继续。</string>

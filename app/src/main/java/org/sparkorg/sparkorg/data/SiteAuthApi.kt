@@ -220,6 +220,44 @@ internal object SiteAuthApi {
     fun myTokens(baseUrl: String, credential: Credential): Response =
         getAuthorized(baseUrl, "/api/v2/me/tokens.json", credential)
 
+    /* ── phone approvals (server 0.18.0) ───────────────────────────────── */
+
+    /**
+     * Pending browser requests waiting for this phone: sign-ins and sudo
+     * elevations, newest first. Never carries the consent code (it is shown
+     * on the browser screen and typed here) and never the browser token.
+     */
+    fun approvals(baseUrl: String, credential: Credential): Response =
+        getAuthorized(baseUrl, "/api/v2/me/approvals.json", credential)
+
+    /**
+     * Approves one request with the 2-character consent code from the browser.
+     *
+     * The server only accepts the code via this call; passing it proves the
+     * person holding the phone can see the browser screen, so a stray tap or a
+     * remote attacker cannot approve anything.
+     */
+    fun approve(
+        baseUrl: String,
+        credential: Credential,
+        id: Long,
+        code: String
+    ): Response = postAuthorized(
+        baseUrl,
+        "/api/v2/me/approvals/$id/approve",
+        JSONObject().put("code", code),
+        credential
+    )
+
+    /** Refuses one request; a refusal can only ever subtract authority. */
+    fun deny(baseUrl: String, credential: Credential, id: Long): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/approvals/$id/deny",
+            JSONObject(),
+            credential
+        )
+
     /** Revokes a personal token by id. */
     fun revokeToken(baseUrl: String, credential: Credential, tokenId: Long): Response =
         postAuthorized(

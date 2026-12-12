@@ -27,6 +27,7 @@ import org.sparkorg.sparkorg.data.WebLoginRequest
 import org.sparkorg.sparkorg.data.push.PushManager
 import org.sparkorg.sparkorg.data.push.PushStore
 import org.sparkorg.sparkorg.databinding.FragmentAccountBinding
+import org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity
 import org.sparkorg.sparkorg.ui.account.ProfileEditActivity
 import org.sparkorg.sparkorg.ui.account.TokenListActivity
 import org.sparkorg.sparkorg.ui.account.TwoFactorActivity
@@ -155,6 +156,9 @@ class AccountFragment : Fragment() {
         binding.buttonAccountTokens.setOnClickListener {
             startActivity(Intent(requireContext(), TokenListActivity::class.java))
         }
+        binding.buttonAccountApprovals.setOnClickListener {
+            startActivity(Intent(requireContext(), ApprovalCenterActivity::class.java))
+        }
         binding.buttonAccountGroups.setOnClickListener { showGroups() }
 
         setupTokenName(account)
@@ -176,6 +180,7 @@ class AccountFragment : Fragment() {
         binding.buttonAccountEditProfile.visibility = View.GONE
         binding.buttonAccountTwoFactor.visibility = View.GONE
         binding.buttonAccountTokens.visibility = View.GONE
+        binding.buttonAccountApprovals.visibility = View.GONE
         binding.buttonAccountGroups.visibility = View.GONE
     }
 

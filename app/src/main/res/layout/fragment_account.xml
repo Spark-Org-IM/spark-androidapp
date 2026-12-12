@@ -374,6 +374,13 @@
                 android:text="@string/account_manage_tokens" />
 
             <Button
+                android:id="@+id/button_account_approvals"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="@string/account_manage_approvals" />
+
+            <Button
                 android:id="@+id/button_account_groups"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

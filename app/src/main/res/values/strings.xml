@@ -328,6 +328,36 @@
     <string name="token_list_create_confirm">Create</string>
     <string name="token_list_create_failed">Could not create the token.</string>
 
+    <!-- Phone approvals: browser sign-ins / sudo elevations confirmed here -->
+    <string name="account_manage_approvals">Pending approvals</string>
+    <string name="approvals_title">Pending approvals</string>
+    <string name="approvals_empty">No requests are waiting for approval.</string>
+    <string name="approvals_hint">The 2-character consent code is shown on the browser that started the request. Listing and denying need no extra permission.</string>
+    <string name="approvals_sign_in">Sign in to the home site to see pending approvals.</string>
+    <string name="approvals_error">Could not load pending approvals. Retrying…</string>
+    <string name="approvals_unsupported">This site does not support phone approvals yet (server 0.18.0 or newer).</string>
+    <string name="approvals_kind_login">Sign-in request</string>
+    <string name="approvals_kind_sudo">Sudo elevation</string>
+    <string name="approvals_expires_in">Expires in %1$s</string>
+    <string name="approvals_approve">Approve</string>
+    <string name="approvals_deny">Deny</string>
+    <string name="approvals_code_title">Enter consent code</string>
+    <string name="approvals_code_message_login">%1$s\n\nCheck that this matches the browser screen, then enter the 2-character code. Approving signs in the browser that started the request; this device stays signed in as it is.</string>
+    <string name="approvals_code_message_sudo">%1$s\n\nCheck that this matches the browser screen, then enter the 2-character code. Approving gives the browser session an App factor.</string>
+    <string name="approvals_code_hint">2-character code</string>
+    <string name="approvals_code_invalid_format">Enter the 2-character code shown in the browser.</string>
+    <string name="approvals_code_wrong">Wrong code. %1$d attempts left.</string>
+    <string name="approvals_code_locked">Too many wrong codes. This request has been cancelled.</string>
+    <string name="approvals_code_forbidden">This token lacks profile.write, so it cannot approve. Listing and denying still work.</string>
+    <string name="approvals_handled">This request was already handled or has expired.</string>
+    <string name="approvals_rate_limited">Too many attempts. Try again in %1$d seconds.</string>
+    <string name="approvals_approved">Request approved.</string>
+    <string name="approvals_approve_failed">Could not approve the request.</string>
+    <string name="approvals_deny_title">Deny this request?</string>
+    <string name="approvals_deny_message">The browser that created it will not be signed in or elevated.</string>
+    <string name="approvals_denied">Request denied.</string>
+    <string name="approvals_deny_failed">Could not deny the request.</string>
+
     <!-- Sudo (identity confirmation) for sensitive account writes -->
     <string name="sudo_dialog_title">Confirm identity</string>
     <string name="sudo_dialog_password_message">Enter your current password to continue.</string>

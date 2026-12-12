@@ -54,6 +54,9 @@
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.TokenListActivity"
             android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity"
+            android:exported="false" />
 
         <!-- Forum account screens reached from the drawer. -->
         <activity
