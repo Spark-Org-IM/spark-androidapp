@@ -130,10 +130,13 @@ class NoticeDetailActivity : AppCompatActivity() {
         }
 
         val absolute = link?.let { SiteApi.toAbsoluteUrl(applicationContext, it) }
-        binding.buttonNoticeDetailLink.visibility =
-            if (absolute.isNullOrBlank()) View.GONE else View.VISIBLE
-        binding.buttonNoticeDetailLink.setOnClickListener {
-            openExternal(absolute)
+            ?.takeIf { it.isNotBlank() }
+        if (absolute != null) {
+            val target: String = absolute
+            binding.buttonNoticeDetailLink.visibility = View.VISIBLE
+            binding.buttonNoticeDetailLink.setOnClickListener { openExternal(target) }
+        } else {
+            binding.buttonNoticeDetailLink.visibility = View.GONE
         }
     }
 
