@@ -12,6 +12,7 @@ import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import org.sparkorg.sparkorg.MainActivity
@@ -74,6 +75,30 @@ class SettingsFragment : Fragment() {
         setupThemeColorDropdown()
         setupLoggingSwitch()
         setupPushSwitch()
+
+        // Version + a way to drop cached lists after a server change.
+        binding.textAboutLine.text = getString(
+            R.string.settings_about_line,
+            org.sparkorg.sparkorg.BuildConfig.VERSION_NAME
+        )
+        binding.textAboutLine.setOnClickListener { showAbout() }
+    }
+
+    private fun showAbout() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.settings_about_title)
+            .setMessage(
+                getString(
+                    R.string.settings_about_message,
+                    org.sparkorg.sparkorg.BuildConfig.VERSION_NAME
+                )
+            )
+            .setNeutralButton(R.string.settings_clear_cache) { _, _ ->
+                org.sparkorg.sparkorg.data.ContentCache.clearAll(requireContext())
+                toast(R.string.settings_cache_cleared)
+            }
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     override fun onResume() {
@@ -388,7 +413,7 @@ class SettingsFragment : Fragment() {
      */
     private fun confirmRestartForLanguage() {
         if (_binding == null) return
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setMessage(R.string.settings_language_restart_message)
             .setPositiveButton(R.string.settings_language_restart_confirm) { _, _ ->
                 restartApp()

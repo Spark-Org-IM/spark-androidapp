@@ -338,10 +338,19 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** Opens [url] in the system browser. Shared with the home screen cards. */
+    /**
+     * Opens [url] in the system browser. Shared with the home screen cards.
+     *
+     * A device without a browser (or with the URL handler disabled) used to
+     * crash here; fail with a toast instead.
+     */
     internal fun openUrl(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        startActivity(intent)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: android.content.ActivityNotFoundException) {
+            org.sparkorg.sparkorg.data.AppLog.w("MainActivity", "No browser for $url", e)
+            Toast.makeText(this, R.string.link_open_failed, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**

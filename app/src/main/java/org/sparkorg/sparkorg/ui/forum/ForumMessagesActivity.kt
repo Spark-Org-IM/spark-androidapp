@@ -8,6 +8,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -61,6 +62,7 @@ class ForumMessagesActivity : AppCompatActivity() {
         binding.listForumMessages.layoutManager = LinearLayoutManager(this)
         binding.listForumMessages.adapter = adapter
         binding.swipeForumMessages.setOnRefreshListener { reload(fromSwipe = true) }
+        binding.buttonForumMessagesRetry.setOnClickListener { reload() }
         binding.listForumMessages.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
@@ -110,6 +112,7 @@ class ForumMessagesActivity : AppCompatActivity() {
                     showMessage(R.string.forum_messages_empty)
                 } else {
                     binding.textForumMessagesMessage.visibility = View.GONE
+                    binding.buttonForumMessagesRetry.visibility = View.GONE
                 }
             }
         }
@@ -142,7 +145,7 @@ class ForumMessagesActivity : AppCompatActivity() {
             hint = getString(R.string.forum_messages_search_hint)
             setSingleLine(true)
         }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.forum_messages_search_title)
             .setView(input)
             .setPositiveButton(R.string.forum_messages_search) { _, _ ->
@@ -181,7 +184,7 @@ class ForumMessagesActivity : AppCompatActivity() {
 
     private fun pickRecipient(users: List<ForumUser>) {
         val labels = users.map { it.label.ifBlank { it.username } }.toTypedArray()
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.forum_messages_pick_user)
             .setItems(labels) { _, which ->
                 users.getOrNull(which)?.let { showComposer(it) }
@@ -196,7 +199,7 @@ class ForumMessagesActivity : AppCompatActivity() {
             R.string.forum_messages_to,
             recipient.label.ifBlank { recipient.username }
         )
-        val dialog = AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setView(dialogBinding.root)
             .create()
         dialogBinding.buttonForumMessageCancel.setOnClickListener { dialog.dismiss() }
@@ -275,6 +278,7 @@ class ForumMessagesActivity : AppCompatActivity() {
     private fun showMessage(messageRes: Int) {
         binding.textForumMessagesMessage.setText(messageRes)
         binding.textForumMessagesMessage.visibility = View.VISIBLE
+        binding.buttonForumMessagesRetry.visibility = View.VISIBLE
     }
 
     override fun onDestroy() {

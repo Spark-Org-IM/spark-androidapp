@@ -1,8 +1,6 @@
 package org.sparkorg.sparkorg.ui.notices
 
-import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -10,12 +8,14 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLanguageManager
-import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.NoticeApi
 import org.sparkorg.sparkorg.databinding.ActivityNoticeCenterBinding
@@ -26,13 +26,18 @@ import java.util.concurrent.Executors
 /**
  * Notice centre: paginated history, unread markers and "mark all read".
  *
- * A tap dismisses the row locally and on the server, then opens its link. The
- * old banner-only API is displayed as-is with a short hint.
+ * Reading and archiving are deliberately separate:
+ *  - a tap opens the full notice in [NoticeDetailActivity] and marks it read;
+ *  - a left swipe (or long press) archives it, with an undo snackbar;
+ *  - nothing is ever deleted just by reading it.
+ *
+ * The last first page is cached, so the screen paints instantly and stays
+ * readable when the network is down; a silent refresh then replaces it.
  */
 class NoticeCenterActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityNoticeCenterBinding
-    private val adapter = NoticeAdapter { onNoticeClicked(it) }
+    private val adapter = NoticeAdapter(::openNotice, ::archiveNotice)
 
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
@@ -41,14 +46,38 @@ class NoticeCenterActivity : AppCompatActivity() {
     private var hasMore = false
     private var loadingMore = false
 
+    /** Server-side offset of the next page; never derived from row count. */
+    private var nextOffset = 0
+
     /** True when the server only returned the old banner notices. */
     private var legacyMode = false
+
+    /** Shown row count of the last render, used to avoid redundant snackbars. */
+    private var renderedFromCache = false
+
+    private val detailLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val data = result.data ?: return@registerForActivityResult
+        val id = data.getLongExtra(NoticeDetailActivity.RESULT_ID, 0L)
+        if (id <= 0L) return@registerForActivityResult
+        when (data.getStringExtra(NoticeDetailActivity.RESULT_ACTION)) {
+            NoticeDetailActivity.ACTION_READ -> adapter.markRead(id)
+            NoticeDetailActivity.ACTION_DONE -> adapter.setDone(id, true)
+            NoticeDetailActivity.ACTION_RESTORE -> adapter.setDone(id, false)
+            NoticeDetailActivity.ACTION_DELETE -> {
+                adapter.remove(id)
+                if (!adapter.hasVisibleItems()) showMessage(R.string.notice_center_empty)
+                offerUndoRestore(id)
+            }
+        }
+        updateTitle()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLanguageManager.applyStoredLanguage(this)
         AppThemeManager.applyStoredTheme(this)
-        AppLog.init(applicationContext)
 
         binding = ActivityNoticeCenterBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -70,12 +99,18 @@ class NoticeCenterActivity : AppCompatActivity() {
             }
         })
         binding.buttonNoticeRetry.setOnClickListener { reload() }
+        attachSwipeToArchive()
 
+        // Cached rows first: the screen is usable before the network answers.
+        NoticeApi.cached(applicationContext)?.let {
+            render(it, fromCache = true)
+        }
         reload()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.notice_center, menu)
+        menu.findItem(R.id.action_notice_show_done)?.isChecked = adapter.showDone
         return true
     }
 
@@ -89,16 +124,25 @@ class NoticeCenterActivity : AppCompatActivity() {
                 markAllRead()
                 true
             }
+            R.id.action_notice_show_done -> {
+                item.isChecked = !item.isChecked
+                adapter.showDone = item.isChecked
+                if (!adapter.hasVisibleItems()) showMessage(R.string.notice_center_empty)
+                else hideMessage()
+                true
+            }
             else -> super.onOptionsItemSelected(item)
         }
     }
+
+    /* ── loading ────────────────────────────────────────────────────────── */
 
     private fun reload(fromSwipe: Boolean = false) {
         val requested = ++generation
         loadingMore = false
         if (fromSwipe) {
             binding.swipeNoticeCenter.isRefreshing = true
-        } else {
+        } else if (!renderedFromCache) {
             showLoading()
         }
 
@@ -110,44 +154,45 @@ class NoticeCenterActivity : AppCompatActivity() {
                 binding.progressNoticeCenter.visibility = View.GONE
                 when (result) {
                     is NoticeApi.Result.Ok -> {
-                        val page = result.value
-                        hasMore = page.hasMore
-                        legacyMode = page.legacy
-                        binding.textNoticeLegacy.visibility =
-                            if (page.legacy) View.VISIBLE else View.GONE
-                        adapter.submit(page.notices)
-                        if (page.notices.isEmpty()) {
-                            showMessage(R.string.notice_center_empty)
-                        } else {
-                            hideMessage()
-                        }
+                        binding.textNoticeStale.visibility = View.GONE
+                        render(result.value, fromCache = false)
                     }
-                    is NoticeApi.Result.Unauthorized -> {
-                        showMessage(R.string.notice_center_sign_in_required)
-                    }
-                    is NoticeApi.Result.Failed -> {
-                        if (fromSwipe && adapter.hasItems()) {
-                            hideMessage()
-                            Toast.makeText(
-                                this,
-                                R.string.notice_center_error,
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        } else {
-                            showMessage(R.string.notice_center_error)
-                        }
+                    is NoticeApi.Result.Unauthorized -> showMessage(
+                        R.string.notice_center_sign_in_required
+                    )
+                    is NoticeApi.Result.Failed -> if (adapter.hasVisibleItems()) {
+                        // Keep what is on screen; say it may be outdated.
+                        binding.textNoticeStale.visibility = View.VISIBLE
+                        hideMessage()
+                        if (fromSwipe) toast(R.string.notice_center_error)
+                    } else {
+                        showMessage(R.string.notice_center_error)
                     }
                 }
             }
         }
     }
 
+    private fun render(page: NoticeApi.Page, fromCache: Boolean) {
+        binding.progressNoticeCenter.visibility = View.GONE
+        renderedFromCache = fromCache
+        hasMore = page.hasMore && !page.legacy
+        nextOffset = page.notices.size
+        legacyMode = page.legacy
+        binding.textNoticeLegacy.visibility =
+            if (page.legacy) View.VISIBLE else View.GONE
+        binding.textNoticeStale.visibility = View.GONE
+        adapter.submit(page.notices)
+        updateTitle()
+        if (adapter.hasVisibleItems()) hideMessage()
+        else showMessage(R.string.notice_center_empty)
+    }
+
     private fun loadMore() {
-        if (loadingMore || !hasMore) return
-        val offset = adapter.itemCount
-        if (offset <= 0) return
+        if (loadingMore || !hasMore || legacyMode) return
         loadingMore = true
         val requested = generation
+        val offset = nextOffset
         executor.execute {
             val result = NoticeApi.center(applicationContext, NoticeApi.PAGE_SIZE, offset)
             handler.post {
@@ -156,39 +201,107 @@ class NoticeCenterActivity : AppCompatActivity() {
                 when (result) {
                     is NoticeApi.Result.Ok -> {
                         hasMore = result.value.hasMore
+                        nextOffset = offset + result.value.notices.size
                         adapter.append(result.value.notices)
+                        updateTitle()
                     }
-                    is NoticeApi.Result.Failed -> Toast.makeText(
-                        this,
-                        R.string.notice_center_load_more_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    is NoticeApi.Result.Failed -> toast(
+                        R.string.notice_center_load_more_failed
+                    )
                     is NoticeApi.Result.Unauthorized -> Unit
                 }
             }
         }
     }
 
-    private fun onNoticeClicked(item: NoticeApi.Notice) {
-        // Take it offline immediately; the server call is best-effort so a
-        // flaky connection never keeps a stale row on screen.
-        adapter.remove(item.id)
-        if (!adapter.hasItems()) showMessage(R.string.notice_center_empty)
+    /* ── row actions ────────────────────────────────────────────────────── */
 
-        // Banner rows have no dismiss endpoint; their synthetic ids are local.
-        if (!legacyMode) {
-            executor.execute {
-                NoticeApi.dismiss(applicationContext, listOf(item.id))
+    private fun openNotice(item: NoticeApi.Notice) {
+        adapter.markRead(item.id)
+        updateTitle()
+        val intent = Intent(this, NoticeDetailActivity::class.java).apply {
+            putExtra(NoticeDetailActivity.EXTRA_ID, item.id)
+            putExtra(NoticeDetailActivity.EXTRA_TITLE, item.title)
+            putExtra(NoticeDetailActivity.EXTRA_BODY, item.body)
+            putExtra(NoticeDetailActivity.EXTRA_LEVEL, item.level)
+            putExtra(NoticeDetailActivity.EXTRA_LINK, item.link)
+            putExtra(NoticeDetailActivity.EXTRA_CREATED_AT, item.createdAt)
+            putExtra(NoticeDetailActivity.EXTRA_READ, item.read)
+            putExtra(NoticeDetailActivity.EXTRA_DONE, item.done)
+        }
+        detailLauncher.launch(intent)
+    }
+
+    private fun attachSwipeToArchive() {
+        val callback = object : ItemTouchHelper.SimpleCallback(
+            0,
+            ItemTouchHelper.LEFT
+        ) {
+            override fun onMove(
+                recyclerView: RecyclerView,
+                viewHolder: RecyclerView.ViewHolder,
+                target: RecyclerView.ViewHolder
+            ): Boolean = false
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+                val item = adapter.itemAt(viewHolder.bindingAdapterPosition)
+                // The adapter updates itself on the next loop turn; mutating
+                // the list inside onSwiped would be a layout-time notify.
+                handler.post {
+                    if (item == null || legacyMode || item.done) adapter.notifyDataSetChanged()
+                    else archiveNotice(item)
+                }
             }
         }
+        ItemTouchHelper(callback).attachToRecyclerView(binding.listNoticeCenter)
+    }
 
-        val link = item.link
-        if (link.isNullOrBlank()) return
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-        } catch (e: ActivityNotFoundException) {
-            AppLog.w(TAG, "No browser for notice link", e)
-            Toast.makeText(this, R.string.notice_center_open_failed, Toast.LENGTH_SHORT).show()
+    private fun archiveNotice(item: NoticeApi.Notice) {
+        if (legacyMode || item.done) return
+        adapter.setDone(item.id, true)
+        updateTitle()
+        if (!adapter.hasVisibleItems()) showMessage(R.string.notice_center_empty)
+        executor.execute {
+            val result = NoticeApi.setState(applicationContext, item.id, "done")
+            handler.post {
+                if (result !is NoticeApi.Result.Ok) {
+                    adapter.setDone(item.id, false)
+                    updateTitle()
+                    if (adapter.hasVisibleItems()) hideMessage()
+                    toast(R.string.notice_action_failed)
+                    return@post
+                }
+                Snackbar.make(
+                    binding.root,
+                    R.string.notice_center_archived,
+                    Snackbar.LENGTH_LONG
+                ).setAction(R.string.notice_action_undo) {
+                    undo(item.id, "restore")
+                }.show()
+            }
+        }
+    }
+
+    private fun offerUndoRestore(id: Long) {
+        Snackbar.make(
+            binding.root,
+            R.string.notice_detail_deleted,
+            Snackbar.LENGTH_LONG
+        ).setAction(R.string.notice_action_undo) {
+            undo(id, "restore")
+        }.show()
+    }
+
+    private fun undo(id: Long, action: String) {
+        executor.execute {
+            val result = NoticeApi.setState(applicationContext, id, action)
+            handler.post {
+                if (result is NoticeApi.Result.Ok) {
+                    reload()
+                } else {
+                    toast(R.string.notice_action_failed)
+                }
+            }
         }
     }
 
@@ -200,26 +313,28 @@ class NoticeCenterActivity : AppCompatActivity() {
                 when (result) {
                     is NoticeApi.Result.Ok -> {
                         adapter.markAllRead()
-                        Toast.makeText(
-                            this,
-                            R.string.notice_center_all_read,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        updateTitle()
+                        toast(R.string.notice_center_all_read)
                     }
-                    is NoticeApi.Result.Unauthorized -> Toast.makeText(
-                        this,
-                        R.string.notice_center_sign_in_required,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    is NoticeApi.Result.Failed -> Toast.makeText(
-                        this,
-                        R.string.notice_center_error,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    is NoticeApi.Result.Unauthorized -> toast(
+                        R.string.notice_center_sign_in_required
+                    )
+                    is NoticeApi.Result.Failed -> toast(R.string.notice_center_error)
                 }
             }
         }
     }
+
+    private fun updateTitle() {
+        val unread = adapter.unreadCount()
+        supportActionBar?.title = if (unread > 0) {
+            getString(R.string.notice_center_title_unread, unread)
+        } else {
+            getString(R.string.notice_center_title)
+        }
+    }
+
+    /* ── states ─────────────────────────────────────────────────────────── */
 
     private fun showLoading() {
         binding.progressNoticeCenter.visibility = View.VISIBLE
@@ -238,13 +353,13 @@ class NoticeCenterActivity : AppCompatActivity() {
         binding.groupNoticeMessage.visibility = View.GONE
     }
 
+    private fun toast(resId: Int) {
+        Toast.makeText(this, resId, Toast.LENGTH_SHORT).show()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
         executor.shutdownNow()
-    }
-
-    private companion object {
-        const val TAG = "NoticeCenter"
     }
 }

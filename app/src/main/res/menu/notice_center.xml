@@ -8,4 +8,10 @@
         android:title="@string/notice_center_read_all"
         app:showAsAction="always" />
 
+    <item
+        android:id="@+id/action_notice_show_done"
+        android:checkable="true"
+        android:title="@string/notice_center_show_done"
+        app:showAsAction="never" />
+
 </menu>

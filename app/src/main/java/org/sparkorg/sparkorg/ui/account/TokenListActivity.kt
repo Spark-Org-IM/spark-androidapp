@@ -7,6 +7,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import org.json.JSONObject
@@ -129,7 +130,7 @@ class TokenListActivity : AppCompatActivity() {
             setText(TokenLabelRepository.effectiveLabel(applicationContext, ACCOUNT_HOME))
             setSelection(text.length)
         }
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.token_list_create)
             .setView(input)
             .setPositiveButton(R.string.token_list_create_confirm) { _, _ ->
@@ -192,7 +193,7 @@ class TokenListActivity : AppCompatActivity() {
     }
 
     private fun showPlaintext(plaintext: String) {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.token_list_created_once)
             .setMessage(plaintext)
             .setPositiveButton(android.R.string.ok, null)
@@ -200,7 +201,7 @@ class TokenListActivity : AppCompatActivity() {
     }
 
     private fun confirmRevoke(token: PersonalTokenItem) {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.token_list_revoke_title)
             .setMessage(R.string.token_list_revoke_message)
             .setPositiveButton(R.string.token_list_revoke) { _, _ -> revoke(token) }

@@ -59,6 +59,7 @@ class ForumNotificationsActivity : AppCompatActivity() {
         binding.listForumNotifications.layoutManager = LinearLayoutManager(this)
         binding.listForumNotifications.adapter = adapter
         binding.swipeForumNotifications.setOnRefreshListener { reload(fromSwipe = true) }
+        binding.buttonForumNotificationsRetry.setOnClickListener { reload() }
         binding.listForumNotifications.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
@@ -121,6 +122,7 @@ class ForumNotificationsActivity : AppCompatActivity() {
                     showMessage(R.string.forum_notifications_empty)
                 } else {
                     binding.textForumNotificationsMessage.visibility = View.GONE
+                    binding.buttonForumNotificationsRetry.visibility = View.GONE
                 }
             }
         }
@@ -206,6 +208,7 @@ class ForumNotificationsActivity : AppCompatActivity() {
     private fun showMessage(messageRes: Int) {
         binding.textForumNotificationsMessage.setText(messageRes)
         binding.textForumNotificationsMessage.visibility = View.VISIBLE
+        binding.buttonForumNotificationsRetry.visibility = View.VISIBLE
     }
 
     override fun onDestroy() {

@@ -4,6 +4,21 @@
 <resources>
     <color name="app_night_background">#FF000000</color>
     <color name="app_night_surface">#FF000000</color>
+    <color name="app_night_container_low">#FF0E0E0E</color>
+    <color name="app_night_container">#FF141414</color>
+    <color name="app_night_container_high">#FF1C1C1C</color>
+    <color name="app_night_container_highest">#FF242424</color>
+    <color name="app_night_outline">#FF5A5A5A</color>
+
+    <!-- Brand roles on a black background. -->
+    <color name="brand_primary">#FF9ECBFF</color>
+    <color name="brand_on_primary">#FF003258</color>
+    <color name="brand_primary_container">#FF00497D</color>
+    <color name="brand_on_primary_container">#FFD6E3FF</color>
+    <color name="brand_secondary">#FF7DD3E8</color>
+    <color name="brand_on_secondary">#FF003640</color>
+    <color name="brand_secondary_container">#FF00505F</color>
+    <color name="brand_on_secondary_container">#FFC7F0FA</color>
     <color name="app_night_on_background">#FFF2F2F2</color>
     <color name="app_night_on_surface">#FFF2F2F2</color>
     <color name="app_night_on_surface_variant">#FFB0B0B0</color>

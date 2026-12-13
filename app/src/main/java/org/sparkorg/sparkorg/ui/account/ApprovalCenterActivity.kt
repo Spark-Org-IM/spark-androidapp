@@ -10,6 +10,7 @@ import android.view.View
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import androidx.recyclerview.widget.LinearLayoutManager
 import org.sparkorg.sparkorg.R
@@ -243,7 +244,7 @@ class ApprovalCenterActivity : AppCompatActivity() {
                 append(getString(R.string.approvals_code_wrong, remaining))
             }
         }
-        val dialog = AlertDialog.Builder(this)
+        val dialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.approvals_code_title)
             .setMessage(message)
             .setView(input)
@@ -325,7 +326,7 @@ class ApprovalCenterActivity : AppCompatActivity() {
 
     private fun confirmDeny(request: ApprovalRequest) {
         if (submitting) return
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.approvals_deny_title)
             .setMessage(R.string.approvals_deny_message)
             .setPositiveButton(R.string.approvals_deny) { _, _ -> deny(request) }
@@ -363,7 +364,7 @@ class ApprovalCenterActivity : AppCompatActivity() {
     private fun alert(textRes: Int) = alert(getString(textRes))
 
     private fun alert(message: String) {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setMessage(message)
             .setPositiveButton(android.R.string.ok, null)
             .show()

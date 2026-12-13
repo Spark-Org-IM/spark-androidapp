@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -300,7 +301,7 @@ class ForumDiscussionFragment : Fragment() {
     }
 
     private fun confirmDeletePost(post: ForumPost) {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.forum_post_delete_title)
             .setMessage(R.string.forum_post_delete_message)
             .setPositiveButton(R.string.forum_post_delete_confirm) { _, _ ->
@@ -365,7 +366,7 @@ class ForumDiscussionFragment : Fragment() {
             setSingleLine(false)
             minLines = 2
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.forum_post_report_title)
             .setMessage(R.string.forum_post_report_message)
             .setView(input)

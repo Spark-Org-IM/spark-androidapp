@@ -177,6 +177,9 @@
     <string name="news_pinned_badge">Pinned</string>
     <string name="news_section_pinned">Pinned</string>
     <string name="news_section_latest">Latest</string>
+    <string name="news_stale">Offline or unreachable: showing the last loaded news.</string>
+    <string name="news_refresh_failed">Could not refresh the news list.</string>
+    <string name="forum_post_image">Image attached to this post</string>
     <string name="news_load_failed">Could not load news. Check your connection and try again.</string>
 
     <string name="contact_section_tel">Phone</string>
@@ -385,6 +388,19 @@
     <string name="notice_center_load_more_failed">Could not load more notices.</string>
     <string name="notice_center_open_failed">No browser is available to open this notice.</string>
     <string name="notice_center_all_read">All notices marked as read.</string>
+    <string name="notice_center_title_unread">Notices (%1$d)</string>
+    <string name="notice_center_stale">Offline or unreachable: showing the last loaded notices.</string>
+    <string name="notice_center_archived">Moved to Done.</string>
+    <string name="notice_center_show_done">Show Done</string>
+    <string name="notice_action_undo">Undo</string>
+    <string name="notice_action_failed">Could not update the notice.</string>
+    <string name="notice_detail_done">Move to Done</string>
+    <string name="notice_detail_restore">Restore to inbox</string>
+    <string name="notice_detail_delete">Delete</string>
+    <string name="notice_detail_delete_confirm">Delete this notice for your account? You can undo from the list.</string>
+    <string name="notice_detail_deleted">Notice deleted.</string>
+    <string name="notice_detail_open_link">Open link</string>
+    <string name="notice_detail_done_badge">Done</string>
 
     <!--
         Digital Asset Links statement.
@@ -480,4 +496,13 @@
     <string name="approvals_push_title_sudo">Sudo elevation</string>
     <string name="approvals_push_hint">Tap to open. Reply with the 2-character code shown in the browser to approve.</string>
 
+    <string name="link_open_failed">No app can open this link.</string>
+    <string name="settings_about_title">About</string>
+    <string name="settings_about_line">Spark %1$s</string>
+    <string name="settings_about_message">Spark %1$s\n\nClient for the Spark site and forum. Cached content can be cleared at any time; your accounts and settings are kept.</string>
+    <string name="settings_clear_cache">Clear cached content</string>
+    <string name="settings_cache_cleared">Cache cleared.</string>
+    <string name="instance_sync_confirm_title">Sync now?</string>
+    <string name="instance_sync_confirm_message">This tests the saved credentials against the sync server. If the server changed, the main account may be signed out and the addresses updated.</string>
+    <string name="instance_sync_confirm_ok">Sync</string>
 </resources>

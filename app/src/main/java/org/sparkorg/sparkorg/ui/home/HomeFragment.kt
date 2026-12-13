@@ -74,8 +74,11 @@ class HomeFragment : Fragment() {
         val executor = networkExecutor ?: return
 
         executor.execute {
-            val cachedList = NewsRepository.loadNewsCached(context).orEmpty()
+            // Stale copy still beats an empty home screen on a dead network.
+            val cachedList = (NewsRepository.loadNewsCached(context)
+                ?: NewsRepository.loadNewsStale(context)).orEmpty()
             val cachedHome = NewsRepository.loadHomeNewsCached(context)
+                ?: NewsRepository.loadHomeNewsStale(context)
             if (cachedHome != null || cachedList.isNotEmpty()) {
                 val cached = pickHeadlines(cachedList, cachedHome)
                 mainHandler.post {

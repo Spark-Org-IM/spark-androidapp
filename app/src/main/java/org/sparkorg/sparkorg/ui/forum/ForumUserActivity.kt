@@ -53,6 +53,8 @@ class ForumUserActivity : AppCompatActivity() {
         setContentView(binding.root)
         applyEdgeToEdge(binding.root)
 
+        setSupportActionBar(binding.toolbarForumUser)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbarForumUser.setNavigationOnClickListener { finish() }
         binding.buttonForumUserRetry.setOnClickListener { load() }
 

@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -190,7 +191,7 @@ class ForumFragment : Fragment() {
     }
 
     private fun confirmLogout() {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.forum_logout_title)
             .setMessage(R.string.forum_logout_message)
             .setPositiveButton(R.string.forum_logout_confirm) { _, _ ->

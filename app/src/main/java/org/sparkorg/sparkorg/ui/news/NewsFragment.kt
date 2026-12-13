@@ -53,6 +53,7 @@ class NewsFragment : Fragment() {
 
         binding.listNews.layoutManager = LinearLayoutManager(requireContext())
         binding.listNews.adapter = adapter
+        binding.swipeNews.setOnRefreshListener { loadNews(fromPull = true) }
         binding.buttonNewsRetry.setOnClickListener {
             showLoading()
             loadNews()
@@ -71,13 +72,17 @@ class NewsFragment : Fragment() {
      * only appears when there is nothing to show; a failed refresh keeps the
      * cached feed on screen.
      */
-    private fun loadNews() {
+    private fun loadNews(fromPull: Boolean = false) {
         val context = requireContext().applicationContext
         val executor = networkExecutor ?: return
 
         executor.execute {
+            // A delayed refresh must still show yesterday's copy, so the
+            // stale cache is a fallback, not an error.
             val cachedList = NewsRepository.loadNewsCached(context)
+                ?: NewsRepository.loadNewsStale(context)
             val cachedHome = NewsRepository.loadHomeNewsCached(context)
+                ?: NewsRepository.loadHomeNewsStale(context)
             if (cachedList != null) {
                 val feed = NewsRepository.buildFeed(cachedList, cachedHome)
                 mainHandler.post {
@@ -100,6 +105,7 @@ class NewsFragment : Fragment() {
             val freshHome = NewsRepository.refreshHomeNews(context)
             val list = freshList ?: cachedList
             val home = freshHome ?: cachedHome
+            val stale = freshList == null && cachedList != null
             mainHandler.post {
                 if (_binding == null) return@post
                 if (list != null) {
@@ -107,7 +113,18 @@ class NewsFragment : Fragment() {
                 } else if (cachedList == null) {
                     showLoadFailed()
                 }
+                binding.textNewsStale.visibility =
+                    if (stale) View.VISIBLE else View.GONE
+                binding.swipeNews.isRefreshing = false
                 binding.progressNews.visibility = View.GONE
+                if (freshList == null && fromPull && list != null) {
+                    // The user asked for fresh content; say it did not arrive.
+                    android.widget.Toast.makeText(
+                        requireContext(),
+                        R.string.news_refresh_failed,
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }

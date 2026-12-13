@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Small pill behind the "done" label on a notice detail. Neutral gray so it
+     reads in both light and dark themes without another color resource. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="4dp" />
+    <solid android:color="#22808080" />
+</shape>

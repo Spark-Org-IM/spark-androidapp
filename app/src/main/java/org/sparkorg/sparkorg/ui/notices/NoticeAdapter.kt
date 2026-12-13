@@ -8,43 +8,94 @@ import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.NoticeApi
 import org.sparkorg.sparkorg.databinding.ItemNoticeBinding
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/** Renders one page of the notice centre. */
+/**
+ * Renders the notice centre.
+ *
+ * Opening a row is now read-only: it marks the notice read and shows it in a
+ * detail screen. Archiving (the server's `done`, with undo) is a separate
+ * gesture, so reading a notice can never silently destroy it.
+ */
 internal class NoticeAdapter(
-    private val onItemClick: (NoticeApi.Notice) -> Unit
+    private val onOpen: (NoticeApi.Notice) -> Unit,
+    private val onArchive: (NoticeApi.Notice) -> Unit
 ) : RecyclerView.Adapter<NoticeAdapter.ViewHolder>() {
 
-    private val items = ArrayList<NoticeApi.Notice>()
+    /** Every loaded row; [done] rows are filtered out unless asked for. */
+    private val all = ArrayList<NoticeApi.Notice>()
+
+    /** Whether archived ("已完成") rows are currently shown. */
+    var showDone: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyDataSetChanged()
+        }
+
+    private fun visible(): List<NoticeApi.Notice> =
+        if (showDone) all else all.filter { !it.done }
 
     fun submit(newItems: List<NoticeApi.Notice>) {
-        items.clear()
-        items.addAll(newItems)
+        all.clear()
+        all.addAll(newItems)
         notifyDataSetChanged()
     }
 
     fun append(newItems: List<NoticeApi.Notice>) {
-        if (newItems.isEmpty()) return
-        val start = items.size
-        items.addAll(newItems)
-        notifyItemRangeInserted(start, newItems.size)
+        // Ids are stable across pages; a repeated id must not show twice.
+        val known = all.mapTo(HashSet()) { it.id }
+        val fresh = newItems.filter { it.id !in known }
+        if (fresh.isEmpty()) return
+        val start = itemCount
+        all.addAll(fresh)
+        notifyItemRangeInserted(start, fresh.size)
+    }
+
+    /** Replaces one row (read flag, done flag) without reloading the page. */
+    fun update(notice: NoticeApi.Notice) {
+        val index = all.indexOfFirst { it.id == notice.id }
+        if (index < 0) return
+        all[index] = notice
+        notifyDataSetChanged()
     }
 
     fun remove(id: Long) {
-        val index = items.indexOfFirst { it.id == id }
+        val index = all.indexOfFirst { it.id == id }
         if (index < 0) return
-        items.removeAt(index)
-        notifyItemRemoved(index)
+        all.removeAt(index)
+        notifyDataSetChanged()
+    }
+
+    /** Marks one row read (opening it must not require a network round trip). */
+    fun markRead(id: Long) {
+        val index = all.indexOfFirst { it.id == id }
+        if (index < 0 || all[index].read) return
+        all[index] = all[index].copy(read = true)
+        notifyDataSetChanged()
+    }
+
+    /** Archives or restores one row, keeping the list order stable. */
+    fun setDone(id: Long, done: Boolean) {
+        val index = all.indexOfFirst { it.id == id }
+        if (index < 0 || all[index].done == done) return
+        all[index] = all[index].copy(done = done)
+        notifyDataSetChanged()
     }
 
     fun markAllRead() {
-        if (items.isEmpty()) return
-        for (i in items.indices) {
-            items[i] = items[i].copy(read = true)
-        }
-        notifyItemRangeChanged(0, items.size)
+        for (i in all.indices) all[i] = all[i].copy(read = true)
+        notifyDataSetChanged()
     }
 
-    fun hasItems(): Boolean = items.isNotEmpty()
+    /** Row at a RecyclerView position, or null when it moved meanwhile. */
+    fun itemAt(position: Int): NoticeApi.Notice? = visible().getOrNull(position)
+
+    fun hasVisibleItems(): Boolean = visible().isNotEmpty()
+
+    fun unreadCount(): Int = all.count { !it.read && !it.done }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = ItemNoticeBinding.inflate(
@@ -52,36 +103,37 @@ internal class NoticeAdapter(
             parent,
             false
         )
-        return ViewHolder(binding, onItemClick)
+        return ViewHolder(binding)
     }
 
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-        holder.bind(items[position])
+        val item = visible()[position]
+        holder.bind(item)
     }
 
-    override fun getItemCount(): Int = items.size
+    override fun getItemCount(): Int = visible().size
 
-    class ViewHolder(
-        private val binding: ItemNoticeBinding,
-        private val onItemClick: (NoticeApi.Notice) -> Unit
+    inner class ViewHolder(
+        private val binding: ItemNoticeBinding
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(item: NoticeApi.Notice) {
+            val context = binding.root.context
             binding.textNoticeTitle.text = item.title.ifBlank {
-                binding.root.context.getString(R.string.notice_center_untitled)
+                context.getString(R.string.notice_center_untitled)
             }
             binding.textNoticeBody.text = item.body
             binding.textNoticeBody.visibility =
                 if (item.body.isBlank()) View.GONE else View.VISIBLE
 
-            val time = item.createdAt?.take(16).orEmpty()
+            val time = NoticeTime.format(item.createdAt)
             binding.textNoticeTime.text = time
             binding.textNoticeTime.visibility =
                 if (time.isBlank()) View.GONE else View.VISIBLE
 
             binding.viewNoticeUnread.visibility =
-                if (item.read) View.INVISIBLE else View.VISIBLE
-            binding.textNoticeTitle.alpha = if (item.read) 0.75f else 1f
+                if (item.read || item.done) View.INVISIBLE else View.VISIBLE
+            binding.textNoticeTitle.alpha = if (item.read || item.done) 0.7f else 1f
 
             val color = when (item.level) {
                 "danger" -> R.color.notice_danger
@@ -90,10 +142,59 @@ internal class NoticeAdapter(
                 else -> R.color.notice_info
             }
             binding.viewNoticeLevel.setBackgroundColor(
-                ContextCompat.getColor(binding.root.context, color)
+                ContextCompat.getColor(context, color)
             )
 
-            binding.root.setOnClickListener { onItemClick(item) }
+            binding.root.setOnClickListener { onOpen(item) }
+            binding.root.setOnLongClickListener {
+                onArchive(item)
+                true
+            }
+        }
+    }
+}
+
+/**
+ * Notices are stamped by the server in its own local time
+ * (`yyyy-MM-dd HH:mm:ss`); ISO strings are accepted too. Today's notices show
+ * only the clock, this year's month and day, older ones the full date.
+ */
+internal object NoticeTime {
+
+    private val SQL = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+    private val ISO = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+
+    fun format(raw: String?): String {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty() || text == "null") return ""
+        val date = parse(text) ?: return text.take(16).replace('T', ' ')
+        val now = Date()
+        val sameYear = SimpleDateFormat("yyyy", Locale.US).format(date) ==
+            SimpleDateFormat("yyyy", Locale.US).format(now)
+        val sameDay = SimpleDateFormat("yyyyMMdd", Locale.US).format(date) ==
+            SimpleDateFormat("yyyyMMdd", Locale.US).format(now)
+        val pattern = when {
+            sameDay -> "HH:mm"
+            sameYear -> "MM-dd HH:mm"
+            else -> "yyyy-MM-dd HH:mm"
+        }
+        return SimpleDateFormat(pattern, Locale.getDefault()).format(date)
+    }
+
+    private fun parse(text: String): Date? {
+        val cleaned = text
+            .replace(Regex("\\.\\d+"), "")
+            .replace(Regex("Z$"), "")
+            .replace(Regex("([+-]\\d{2}):(\\d{2})$"), "")
+        val source = when {
+            cleaned.contains(' ') -> SQL
+            cleaned.contains('T') -> ISO
+            else -> SQL
+        }
+        return try {
+            source.parse(cleaned)
+        } catch (e: Exception) {
+            null
         }
     }
 }

@@ -6,6 +6,7 @@ import android.text.InputType
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.appcompat.app.AppCompatActivity
 import org.json.JSONObject
 import org.sparkorg.sparkorg.R
@@ -175,7 +176,7 @@ internal object SudoDialog {
             Factor.TOTP -> activity.getString(R.string.sudo_dialog_code_message)
             Factor.EMAIL -> activity.getString(R.string.sudo_dialog_email_message, email)
         }
-        val dialog = AlertDialog.Builder(activity)
+        val dialog = MaterialAlertDialogBuilder(activity)
             .setTitle(R.string.sudo_dialog_title)
             .setMessage(message)
             .setView(input)

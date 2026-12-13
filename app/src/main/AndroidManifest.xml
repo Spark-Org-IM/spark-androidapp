@@ -43,6 +43,9 @@
         <activity
             android:name="org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity"
             android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.notices.NoticeDetailActivity"
+            android:exported="false" />
 
         <!-- Self-service account screens reached from the Account page. -->
         <activity

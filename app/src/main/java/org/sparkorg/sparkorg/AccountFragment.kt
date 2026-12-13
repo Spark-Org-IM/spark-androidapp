@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import org.sparkorg.sparkorg.data.AccountProfile
@@ -188,7 +189,7 @@ class AccountFragment : Fragment() {
     private fun showGroups() {
         val profile = loadedProfile ?: return
         if (profile.groups.isEmpty()) return
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.account_groups_title)
             .setMessage(profile.groups.joinToString("\n"))
             .setPositiveButton(R.string.account_groups_close, null)
@@ -629,7 +630,7 @@ class AccountFragment : Fragment() {
     /** Asks before signing out, so a stray tap cannot drop the session. */
     private fun confirmSignOut(account: Account) {
         if (busy) return
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.account_sign_out_confirm_title)
             .setMessage(R.string.account_sign_out_confirm_message)
             .setPositiveButton(R.string.account_sign_out_confirm_yes) { _, _ ->

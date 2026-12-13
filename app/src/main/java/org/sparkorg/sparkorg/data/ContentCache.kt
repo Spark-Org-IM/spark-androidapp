@@ -80,6 +80,31 @@ internal object ContentCache {
         }
     }
 
+    /** One cached payload plus the moment it stops being fresh. */
+    data class Entry(val payload: JSONObject, val expireAt: Long) {
+        fun isFresh(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs < expireAt
+    }
+
+    /**
+     * Returns the cached JSON for [key] when it exists, fresh or not.
+     *
+     * Unlike [load] this never deletes a stale entry: screens that can render
+     * yesterday's content (notices, news) call it first, then refresh, so a
+     * dead network degrades to "possibly outdated" instead of an empty page.
+     */
+    fun loadAny(context: Context, key: String): Entry? {
+        val file = fileFor(context, key)
+        if (!file.exists()) return null
+        return try {
+            val wrapper = JSONObject(file.readText())
+            val payload = JSONObject(wrapper.optString("payload"))
+            Entry(payload, wrapper.optLong("expireAt", 0L))
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Failed to read cache for $key", e)
+            null
+        }
+    }
+
     /**
      * Stores [payload] under [key], computing the lifetime from the payload's
      * own `date` object when present.

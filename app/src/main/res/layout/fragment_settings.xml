@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:fillViewport="true">
@@ -167,6 +168,26 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/settings_logging_switch" />
+
+    <!-- About / maintenance -->
+    <TextView
+        android:id="@+id/text_about_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:text="@string/settings_about_title"
+        android:textSize="16sp" />
+
+    <TextView
+        android:id="@+id/text_about_line"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="?attr/selectableItemBackground"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp"
+        android:textSize="14sp"
+        tools:text="Version 0.5.0" />
 
 </LinearLayout>
 

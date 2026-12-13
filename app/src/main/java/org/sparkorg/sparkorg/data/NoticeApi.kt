@@ -22,6 +22,10 @@ internal object NoticeApi {
     /** How many rows one page asks for. */
     const val PAGE_SIZE = 50
 
+    /** First-page cache; ten minutes fresh, stale copy still readable. */
+    private const val CACHE_FIRST_PAGE = "notice_center_page"
+    private const val CACHE_TTL_MS = 10L * 60L * 1000L
+
     /** One notice row. [read] is always true for legacy banner rows. */
     data class Notice(
         val id: Long,
@@ -32,6 +36,10 @@ internal object NoticeApi {
         val link: String?,
         val target: String?,
         val read: Boolean,
+        /** Archived by the viewer ("已完成"); kept for undo, not shown by default. */
+        val done: Boolean = false,
+        /** `snooze` deadline, when the viewer postponed this notice. */
+        val snoozedUntil: String? = null,
         val createdAt: String?
     )
 
@@ -61,7 +69,16 @@ internal object NoticeApi {
             credential
         )
         if (modern.status in 200..299) {
-            parseCenter(modern.body)?.let { return Result.Ok(it) }
+            parseCenter(modern.body)?.let {
+                // Only the newest first page is worth keeping: it makes the
+                // screen readable offline and paints instantly next time.
+                if (offset == 0 && limit >= PAGE_SIZE) {
+                    modern.body?.let { body ->
+                        ContentCache.put(context, CACHE_FIRST_PAGE, body, CACHE_TTL_MS)
+                    }
+                }
+                return Result.Ok(it)
+            }
         } else if (modern.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
             return Result.Unauthorized
         }
@@ -78,6 +95,47 @@ internal object NoticeApi {
             "Notice centre unavailable: center=${modern.status}, legacy=${legacy.status}"
         )
         return failure(legacy)
+    }
+
+    /**
+     * The last known first page, fresh or not.
+     *
+     * The centre renders this before the network call so a slow or dead
+     * connection still shows what the user saw last time.
+     */
+    fun cached(context: Context): Page? {
+        val entry = ContentCache.loadAny(context, CACHE_FIRST_PAGE) ?: return null
+        return parseCenter(entry.payload)
+    }
+
+    /**
+     * Applies one viewer action to one notice (2026-12-10 contract):
+     * `read` (open it), `done` (archive), `snooze`, `delete`, `restore`.
+     *
+     * These are per-viewer states, not destructive deletes: `done` and
+     * `snooze` stay visible to the server and can be undone.
+     */
+    fun setState(
+        context: Context,
+        id: Long,
+        action: String,
+        until: String? = null
+    ): Result<Boolean> {
+        val credential = SiteAuthApi.credential(context) ?: return Result.Unauthorized
+        val base = HomeUrlRepository.getHomeUrl(context).trimEnd('/')
+        val payload = JSONObject().put("id", id).put("action", action)
+        if (until != null) payload.put("until", until)
+        val response = SiteAuthApi.postAuthorized(
+            base,
+            "/api/v2/notices/state",
+            payload,
+            credential
+        )
+        if (response.status in 200..299) return Result.Ok(true)
+        if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            return Result.Unauthorized
+        }
+        return failure(response)
     }
 
     /** Hides one or more notices. */
@@ -196,6 +254,10 @@ internal object NoticeApi {
             link = link,
             target = item.optString("target").takeIf { it.isNotBlank() },
             read = if (item.has("read")) item.optBoolean("read", readByDefault) else readByDefault,
+            done = item.optBoolean("done", false),
+            snoozedUntil = item.optString("snoozedUntil").takeIf {
+                it.isNotBlank() && it != "null"
+            },
             createdAt = item.optString("createdAt").takeIf { it.isNotBlank() }
         )
     }
