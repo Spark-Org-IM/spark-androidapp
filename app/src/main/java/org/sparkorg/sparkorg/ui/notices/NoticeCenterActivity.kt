@@ -72,6 +72,7 @@ class NoticeCenterActivity : AppCompatActivity() {
             }
         }
         updateTitle()
+        refreshChips()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -99,6 +100,15 @@ class NoticeCenterActivity : AppCompatActivity() {
             }
         })
         binding.buttonNoticeRetry.setOnClickListener { reload() }
+        binding.chipNoticeAll.setOnClickListener {
+            applyFilter(NoticeAdapter.Filter.ALL)
+        }
+        binding.chipNoticeUnread.setOnClickListener {
+            applyFilter(NoticeAdapter.Filter.UNREAD)
+        }
+        binding.chipNoticeDone.setOnClickListener {
+            applyFilter(NoticeAdapter.Filter.DONE)
+        }
         attachSwipeToArchive()
 
         // Cached rows first: the screen is usable before the network answers.
@@ -110,7 +120,6 @@ class NoticeCenterActivity : AppCompatActivity() {
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.notice_center, menu)
-        menu.findItem(R.id.action_notice_show_done)?.isChecked = adapter.showDone
         return true
     }
 
@@ -122,13 +131,6 @@ class NoticeCenterActivity : AppCompatActivity() {
             }
             R.id.action_notice_read_all -> {
                 markAllRead()
-                true
-            }
-            R.id.action_notice_show_done -> {
-                item.isChecked = !item.isChecked
-                adapter.showDone = item.isChecked
-                if (!adapter.hasVisibleItems()) showMessage(R.string.notice_center_empty)
-                else hideMessage()
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -184,6 +186,7 @@ class NoticeCenterActivity : AppCompatActivity() {
         binding.textNoticeStale.visibility = View.GONE
         adapter.submit(page.notices)
         updateTitle()
+        refreshChips()
         if (adapter.hasVisibleItems()) hideMessage()
         else showMessage(R.string.notice_center_empty)
     }
@@ -204,6 +207,7 @@ class NoticeCenterActivity : AppCompatActivity() {
                         nextOffset = offset + result.value.notices.size
                         adapter.append(result.value.notices)
                         updateTitle()
+                        refreshChips()
                     }
                     is NoticeApi.Result.Failed -> toast(
                         R.string.notice_center_load_more_failed
@@ -216,9 +220,34 @@ class NoticeCenterActivity : AppCompatActivity() {
 
     /* ── row actions ────────────────────────────────────────────────────── */
 
+    /** Switches the chip filter and keeps the empty state in sync. */
+    private fun applyFilter(filter: NoticeAdapter.Filter) {
+        adapter.filter = filter
+        if (adapter.hasVisibleItems()) hideMessage()
+        else showMessage(R.string.notice_center_empty)
+        refreshChips()
+    }
+
+    /** Updates the chip labels with live counts. */
+    private fun refreshChips() {
+        binding.chipNoticeAll.text = getString(
+            R.string.notice_filter_all,
+            adapter.countFor(NoticeAdapter.Filter.ALL)
+        )
+        binding.chipNoticeUnread.text = getString(
+            R.string.notice_filter_unread,
+            adapter.countFor(NoticeAdapter.Filter.UNREAD)
+        )
+        binding.chipNoticeDone.text = getString(
+            R.string.notice_filter_done,
+            adapter.countFor(NoticeAdapter.Filter.DONE)
+        )
+    }
+
     private fun openNotice(item: NoticeApi.Notice) {
         adapter.markRead(item.id)
         updateTitle()
+        refreshChips()
         val intent = Intent(this, NoticeDetailActivity::class.java).apply {
             putExtra(NoticeDetailActivity.EXTRA_ID, item.id)
             putExtra(NoticeDetailActivity.EXTRA_TITLE, item.title)
@@ -260,6 +289,7 @@ class NoticeCenterActivity : AppCompatActivity() {
         if (legacyMode || item.done) return
         adapter.setDone(item.id, true)
         updateTitle()
+        refreshChips()
         if (!adapter.hasVisibleItems()) showMessage(R.string.notice_center_empty)
         executor.execute {
             val result = NoticeApi.setState(applicationContext, item.id, "done")
@@ -267,6 +297,7 @@ class NoticeCenterActivity : AppCompatActivity() {
                 if (result !is NoticeApi.Result.Ok) {
                     adapter.setDone(item.id, false)
                     updateTitle()
+                    refreshChips()
                     if (adapter.hasVisibleItems()) hideMessage()
                     toast(R.string.notice_action_failed)
                     return@post
@@ -314,6 +345,7 @@ class NoticeCenterActivity : AppCompatActivity() {
                     is NoticeApi.Result.Ok -> {
                         adapter.markAllRead()
                         updateTitle()
+                        refreshChips()
                         toast(R.string.notice_center_all_read)
                     }
                     is NoticeApi.Result.Unauthorized -> toast(

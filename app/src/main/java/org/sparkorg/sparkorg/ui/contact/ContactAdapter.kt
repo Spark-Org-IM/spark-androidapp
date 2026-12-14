@@ -44,6 +44,12 @@ class ContactAdapter(
         fun bind(item: ContactItem) {
             binding.textContactName.text = item.name
             binding.textContactTitle.text = item.title
+            // A letter avatar keeps rows scannable without loading images.
+            binding.textContactInitial.text = item.name
+                .trim()
+                .take(1)
+                .uppercase()
+                .ifBlank { "?" }
             binding.root.setOnClickListener { onItemClick?.invoke(item.slug) }
         }
     }

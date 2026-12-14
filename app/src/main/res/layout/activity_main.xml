@@ -19,10 +19,10 @@
          bottom instead of scrolling with the menu. -->
     <LinearLayout
         android:id="@+id/drawer_content"
-        android:layout_width="320dp"
+        android:layout_width="@dimen/drawer_width"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="?attr/colorSurface"
+        android:background="@drawable/bg_drawer_surface"
         android:orientation="vertical">
 
         <com.google.android.material.navigation.NavigationView
@@ -32,36 +32,39 @@
             android:layout_weight="1"
             android:fitsSystemWindows="false"
             app:headerLayout="@layout/nav_header_main"
+            app:itemIconTint="@color/nav_item_color"
+            app:itemShapeAppearanceOverlay="@style/ShapeAppearanceOverlay.NavItem"
+            app:itemShapeFillColor="?attr/colorSecondaryContainer"
+            app:itemShapeInsetEnd="@dimen/space_s"
+            app:itemShapeInsetStart="@dimen/space_s"
+            app:itemTextColor="@color/nav_item_color"
             app:menu="@menu/activity_main_drawer" />
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="?android:attr/listDivider" />
-
+        <!-- Pin the identity row and the settings shortcut to the bottom. -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:paddingStart="8dp"
-            android:paddingTop="8dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="8dp">
+            android:paddingStart="@dimen/space_s"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/space_s"
+            android:paddingBottom="@dimen/space_s">
 
             <LinearLayout
                 android:id="@+id/drawer_user"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="@dimen/touch_target"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackground"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="8dp">
+                android:paddingStart="@dimen/space_s"
+                android:paddingEnd="@dimen/space_s">
 
                 <com.google.android.material.imageview.ShapeableImageView
                     android:id="@+id/image_drawer_avatar"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:contentDescription="@string/menu_account"
                     android:scaleType="centerCrop"
                     android:src="@drawable/ic_account"
@@ -71,36 +74,30 @@
                     android:id="@+id/text_drawer_user_name"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="12dp"
+                    android:layout_marginStart="@dimen/space_m"
                     android:layout_weight="1"
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:text="@string/drawer_user_default"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    android:textAppearance="?attr/textAppearanceBodyMedium" />
 
             </LinearLayout>
 
             <LinearLayout
                 android:id="@+id/drawer_settings"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="@dimen/touch_target"
+                android:layout_height="@dimen/touch_target"
                 android:background="?attr/selectableItemBackground"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:padding="8dp">
+                android:contentDescription="@string/menu_settings"
+                android:gravity="center"
+                android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:contentDescription="@string/menu_settings"
+                    android:layout_width="@dimen/icon_m"
+                    android:layout_height="@dimen/icon_m"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
                     android:src="@drawable/ic_settings" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:text="@string/menu_settings"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             </LinearLayout>
 

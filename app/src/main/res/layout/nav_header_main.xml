@@ -1,34 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawer header: small brand mark above the app name. The AppCompat template
-     shipped a full-bleed logo with bottom gravity, which squashed the image and
-     pushed the label out of the 176dp header. The mark is now a fixed 48dp
-     square and the text follows it naturally. -->
+<!-- Drawer header: brand mark above the app name. The drawer panel paints the
+     surface, so the header itself stays transparent and the rows start right
+     below it. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="@dimen/nav_header_height"
-    android:background="@drawable/side_nav_bar"
-    android:gravity="center_vertical|start"
+    android:background="@android:color/transparent"
+    android:gravity="bottom|start"
     android:orientation="vertical"
-    android:paddingLeft="16dp"
-    android:paddingTop="16dp"
-    android:paddingRight="16dp"
-    android:paddingBottom="16dp">
+    android:paddingStart="@dimen/space_l"
+    android:paddingTop="@dimen/space_l"
+    android:paddingEnd="@dimen/space_l"
+    android:paddingBottom="@dimen/space_m">
+
     <ImageView
         android:id="@+id/imageView"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:background="@drawable/bg_brand_logo_plate"
         android:contentDescription="@string/nav_header_desc"
         android:padding="6dp"
         android:scaleType="fitCenter"
         android:src="@mipmap/ic_launcher" />
+
     <TextView
         android:id="@+id/text_nav_header_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="@dimen/space_m"
         android:text="@string/nav_header_title"
-        android:textAppearance="?attr/textAppearanceTitleMedium" />
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textStyle="bold" />
+
     <TextView
         android:id="@+id/text_nav_header_subtitle"
         android:layout_width="match_parent"
@@ -36,4 +39,5 @@
         android:layout_marginTop="2dp"
         android:text="@string/nav_header_subtitle"
         android:textAppearance="?attr/textAppearanceBodySmall" />
+
 </LinearLayout>

@@ -20,6 +20,7 @@ import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.data.InstanceConfigRepository
 import org.sparkorg.sparkorg.databinding.ItemForumPostBinding
 import org.sparkorg.sparkorg.databinding.ItemForumPostHeaderBinding
+import org.sparkorg.sparkorg.util.RelativeTime
 
 /**
  * Discussion detail: row 0 is the discussion header, the rest are posts.
@@ -134,7 +135,7 @@ internal class ForumPostAdapter(
                 context.getString(R.string.forum_account_unnamed)
             }
             binding.textForumPostAuthor.text = author
-            binding.textForumPostTime.text = ForumTime.format(post.createdAt)
+            binding.textForumPostTime.text = RelativeTime.format(context, post.createdAt)
             binding.imageForumPostAvatar.contentDescription = author
 
             val authorId = post.authorId
@@ -193,10 +194,19 @@ internal class ForumPostAdapter(
 
         private fun bindContent(context: Context, post: ForumPost) {
             val event = if (post.isComment) null else eventText(context, post)
+            binding.textForumPostContent.alpha = 1f
+            val bodyColor = com.google.android.material.color.MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorOnSurface
+            )
+            val mutedColor = com.google.android.material.color.MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
             when {
                 event != null -> {
                     binding.textForumPostContent.text = event
-                    binding.textForumPostContent.alpha = 0.7f
+                    binding.textForumPostContent.setTextColor(mutedColor)
                     binding.textForumPostContent.movementMethod = null
                 }
                 post.contentHtml.isNotBlank() -> {
@@ -204,20 +214,20 @@ internal class ForumPostAdapter(
                         post.contentHtml,
                         HtmlCompat.FROM_HTML_MODE_LEGACY
                     ).withAbsoluteLinks(context)
-                    binding.textForumPostContent.alpha = 1f
+                    binding.textForumPostContent.setTextColor(bodyColor)
                     binding.textForumPostContent.movementMethod =
                         LinkMovementMethod.getInstance()
                 }
                 post.isComment -> {
                     binding.textForumPostContent.text =
                         context.getString(R.string.forum_content_empty)
-                    binding.textForumPostContent.alpha = 0.7f
+                    binding.textForumPostContent.setTextColor(mutedColor)
                     binding.textForumPostContent.movementMethod = null
                 }
                 else -> {
                     binding.textForumPostContent.text =
                         context.getString(R.string.forum_event_unknown)
-                    binding.textForumPostContent.alpha = 0.7f
+                    binding.textForumPostContent.setTextColor(mutedColor)
                     binding.textForumPostContent.movementMethod = null
                 }
             }

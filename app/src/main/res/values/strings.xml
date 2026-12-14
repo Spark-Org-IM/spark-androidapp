@@ -505,4 +505,18 @@
     <string name="instance_sync_confirm_title">Sync now?</string>
     <string name="instance_sync_confirm_message">This tests the saved credentials against the sync server. If the server changed, the main account may be signed out and the addresses updated.</string>
     <string name="instance_sync_confirm_ok">Sync</string>
+    <string name="notice_unread_label">Unread</string>
+    <string name="notice_filter_all">All %1$d</string>
+    <string name="notice_filter_unread">Unread %1$d</string>
+    <string name="notice_filter_done">Done %1$d</string>
+    <string name="time_just_now">Just now</string>
+    <string name="time_minutes_ago">%1$d min ago</string>
+    <string name="time_hours_ago">%1$d h ago</string>
+    <string name="time_yesterday">Yesterday %1$s</string>
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_section_advanced">Advanced</string>
+    <string name="notice_filter_all_label">All</string>
+    <string name="notice_filter_done_label">Done</string>
+    <string name="home_open_website">Open website</string>
 </resources>

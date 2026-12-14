@@ -4,20 +4,20 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:padding="24dp">
+    android:padding="@dimen/space_xl">
 
     <TextView
         android:id="@+id/text_forum_message_recipient"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:textSize="13sp"
+        android:textAppearance="@style/TextAppearance.Spark.Label"
         android:textStyle="bold" />
 
     <EditText
         android:id="@+id/input_forum_message_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="@dimen/space_m"
         android:hint="@string/forum_messages_title_hint"
         android:inputType="textCapSentences"
         android:maxLines="1" />
@@ -26,7 +26,7 @@
         android:id="@+id/input_forum_message_content"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="@dimen/space_s"
         android:gravity="top|start"
         android:hint="@string/forum_messages_content_hint"
         android:inputType="textCapSentences|textMultiLine"
@@ -37,22 +37,23 @@
         android:id="@+id/text_forum_message_error"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:textSize="12sp"
+        android:layout_marginTop="@dimen/space_s"
+        android:textAppearance="@style/TextAppearance.Spark.Meta"
+        android:textColor="?attr/colorError"
         android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/progress_forum_message"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
+        android:layout_width="@dimen/icon_l"
+        android:layout_height="@dimen/icon_l"
         android:layout_gravity="center_horizontal"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="@dimen/space_s"
         android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="@dimen/space_s"
         android:gravity="end"
         android:orientation="horizontal">
 
@@ -67,7 +68,7 @@
             android:id="@+id/button_forum_message_send"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="@dimen/space_s"
             android:text="@string/forum_messages_send" />
     </LinearLayout>
 

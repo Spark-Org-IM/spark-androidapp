@@ -10,30 +10,29 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="@dimen/space_xl">
 
         <TextView
             android:id="@+id/text_forum_compose_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/forum_compose_discussion_title"
-            android:textSize="20sp"
+            android:textAppearance="?attr/textAppearanceTitleLarge"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/text_forum_compose_context"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="?android:attr/textColorSecondary"
-            android:textSize="12sp"
+            android:layout_marginTop="@dimen/space_xs"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
             android:visibility="gone" />
 
         <EditText
             android:id="@+id/input_forum_compose_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:hint="@string/forum_compose_title_hint"
             android:imeOptions="actionNext"
             android:inputType="textCapSentences"
@@ -43,9 +42,9 @@
             android:id="@+id/text_forum_compose_primary_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:text="@string/forum_compose_primary_tags"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
         <HorizontalScrollView
@@ -60,7 +59,7 @@
                 android:id="@+id/group_forum_compose_primary_tags"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingHorizontal="@dimen/space_s"
                 app:selectionRequired="false"
                 app:singleLine="true"
                 app:singleSelection="true" />
@@ -70,9 +69,9 @@
             android:id="@+id/text_forum_compose_secondary_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:text="@string/forum_compose_secondary_tags"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
         <HorizontalScrollView
@@ -85,7 +84,7 @@
                 android:id="@+id/group_forum_compose_secondary_tags"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingHorizontal="@dimen/space_s"
                 app:singleLine="true" />
         </HorizontalScrollView>
 
@@ -102,9 +101,9 @@
             android:id="@+id/text_forum_compose_content_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:text="@string/forum_compose_content_label"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
         <EditText
@@ -121,14 +120,15 @@
             android:id="@+id/text_forum_compose_error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:textSize="13sp"
+            android:layout_marginTop="@dimen/space_s"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
+            android:textColor="?attr/colorError"
             android:visibility="gone" />
 
         <ProgressBar
             android:id="@+id/progress_forum_compose"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="@dimen/icon_l"
+            android:layout_height="@dimen/icon_l"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="10dp"
             android:visibility="gone" />
@@ -136,7 +136,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:gravity="end"
             android:orientation="horizontal">
 
@@ -151,7 +151,7 @@
                 android:id="@+id/button_forum_compose_send"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="@dimen/space_s"
                 android:text="@string/forum_compose_send" />
         </LinearLayout>
 

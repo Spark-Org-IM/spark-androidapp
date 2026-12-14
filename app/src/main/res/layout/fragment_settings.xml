@@ -1,194 +1,337 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Settings: grouped cards so related options read as one block instead of
+     a flat list of labels. Every row keeps a 48dp touch target. -->
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:clipToPadding="false"
     android:fillViewport="true">
 
-<LinearLayout
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:padding="20dp">
-
-    <!-- Single entry to the instance address editor. -->
     <LinearLayout
-        android:id="@+id/row_instance_address"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="?attr/selectableItemBackground"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp">
+        android:orientation="vertical"
+        android:paddingStart="@dimen/space_l"
+        android:paddingTop="@dimen/space_m"
+        android:paddingEnd="@dimen/space_l"
+        android:paddingBottom="@dimen/space_xl">
 
-        <LinearLayout
-            android:layout_width="0dp"
+        <!-- ── General ─────────────────────────────────────────────── -->
+        <TextView
+            style="@style/TextAppearance.Spark.SectionLabel"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:layout_marginStart="@dimen/space_s"
+            android:layout_marginBottom="@dimen/space_s"
+            android:text="@string/settings_section_general" />
 
-            <TextView
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/settings_instance_title"
-                android:textSize="16sp" />
+                android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/text_instance_address_summary"
+                <!-- Single entry to the instance address editor. -->
+                <LinearLayout
+                    android:id="@+id/row_instance_address"
+                    style="@style/Widget.Spark.SettingsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            style="@style/TextAppearance.Spark.CardTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/settings_instance_title" />
+
+                        <TextView
+                            android:id="@+id/text_instance_address_summary"
+                            style="@style/TextAppearance.Spark.Meta"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:maxLines="3"
+                            tools:text="https://sparkorg.dpdns.org" />
+
+                    </LinearLayout>
+
+                    <ImageView
+                        android:layout_width="@dimen/icon_s"
+                        android:layout_height="@dimen/icon_s"
+                        android:layout_marginStart="@dimen/space_s"
+                        android:contentDescription="@null"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+
+                </LinearLayout>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginStart="@dimen/space_l"
+                    android:layout_marginEnd="@dimen/space_l"
+                    android:background="?attr/colorOutlineVariant" />
+
+                <!-- Language selector -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingStart="@dimen/space_l"
+                    android:paddingTop="@dimen/space_m"
+                    android:paddingEnd="@dimen/space_l"
+                    android:paddingBottom="@dimen/space_m">
+
+                    <TextView
+                        android:id="@+id/text_language_title"
+                        style="@style/TextAppearance.Spark.CardTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_language_title" />
+
+                    <!-- Standard Spinner: no filtering, so the dropdown always
+                         opens with all options. -->
+                    <Spinner
+                        android:id="@+id/dropdown_language"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:spinnerMode="dropdown" />
+
+                    <TextView
+                        android:id="@+id/text_language_restart_hint"
+                        style="@style/TextAppearance.Spark.Meta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:text="@string/settings_language_restart_hint" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:maxLines="3"
-                android:textSize="13sp" />
+                android:orientation="vertical"
+                android:paddingStart="@dimen/space_l"
+                android:paddingTop="@dimen/space_m"
+                android:paddingEnd="@dimen/space_l"
+                android:paddingBottom="@dimen/space_m">
 
-        </LinearLayout>
+                <TextView
+                    android:id="@+id/text_theme_title"
+                    style="@style/TextAppearance.Spark.CardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_theme_title" />
 
+                <Spinner
+                    android:id="@+id/dropdown_theme"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_xs"
+                    android:spinnerMode="dropdown" />
+
+                <!-- Theme color: the spinner is available on Android 12+, where
+                     the system can hand the app a palette derived from the
+                     wallpaper. On older releases the row explains why it is
+                     unavailable, so the app keeps its built-in palette and
+                     minSdk stays at 23. -->
+                <LinearLayout
+                    android:id="@+id/group_theme_color"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginTop="@dimen/space_m"
+                        android:layout_marginBottom="@dimen/space_m"
+                        android:background="?attr/colorOutlineVariant" />
+
+                    <TextView
+                        android:id="@+id/text_theme_color_title"
+                        style="@style/TextAppearance.Spark.CardTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/settings_theme_color_title" />
+
+                    <Spinner
+                        android:id="@+id/dropdown_theme_color"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:spinnerMode="dropdown" />
+
+                    <TextView
+                        android:id="@+id/text_theme_color_hint"
+                        style="@style/TextAppearance.Spark.Meta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="@dimen/space_xs"
+                        android:text="@string/settings_theme_color_hint" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- ── Notifications ───────────────────────────────────────── -->
         <TextView
-            android:layout_width="wrap_content"
+            style="@style/TextAppearance.Spark.SectionLabel"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:text="›"
-            android:textSize="24sp" />
+            android:layout_marginStart="@dimen/space_s"
+            android:layout_marginTop="@dimen/space_s"
+            android:layout_marginBottom="@dimen/space_s"
+            android:text="@string/settings_section_notifications" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/space_l"
+                android:paddingTop="@dimen/space_s"
+                android:paddingEnd="@dimen/space_l"
+                android:paddingBottom="@dimen/space_m">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_push"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target"
+                    android:text="@string/settings_push_switch" />
+
+                <TextView
+                    android:id="@+id/text_push_summary"
+                    style="@style/TextAppearance.Spark.Meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_push_summary_off" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- ── Advanced ────────────────────────────────────────────── -->
+        <TextView
+            style="@style/TextAppearance.Spark.SectionLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:layout_marginTop="@dimen/space_s"
+            android:layout_marginBottom="@dimen/space_s"
+            android:text="@string/settings_section_advanced" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="@dimen/space_l"
+                android:paddingTop="@dimen/space_s"
+                android:paddingEnd="@dimen/space_l"
+                android:paddingBottom="@dimen/space_s">
+
+                <TextView
+                    android:id="@+id/text_logging_title"
+                    style="@style/TextAppearance.Spark.Meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_logging_title" />
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/switch_logging"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="@dimen/touch_target"
+                    android:text="@string/settings_logging_switch" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- ── About ───────────────────────────────────────────────── -->
+        <TextView
+            style="@style/TextAppearance.Spark.SectionLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:layout_marginTop="@dimen/space_s"
+            android:layout_marginBottom="@dimen/space_s"
+            android:text="@string/settings_about_title" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:minHeight="@dimen/touch_target"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/space_l"
+                android:paddingEnd="@dimen/space_l">
+
+                <TextView
+                    android:id="@+id/text_about_line"
+                    style="@style/TextAppearance.Spark.Body"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackground"
+                    android:paddingTop="@dimen/space_m"
+                    android:paddingBottom="@dimen/space_m"
+                    tools:text="Version 0.5.1" />
+
+                <ImageView
+                    android:layout_width="@dimen/icon_s"
+                    android:layout_height="@dimen/icon_s"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:contentDescription="@null"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chevron_right"
+                    app:tint="?attr/colorOnSurfaceVariant" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
 
     </LinearLayout>
-
-    <!-- Language selector -->
-    <TextView
-        android:id="@+id/text_language_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:text="@string/settings_language_title"
-        android:textSize="16sp" />
-
-    <!-- Standard Spinner: no filtering, so the dropdown always opens with all options. -->
-    <Spinner
-        android:id="@+id/dropdown_language"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:spinnerMode="dropdown" />
-
-    <TextView
-        android:id="@+id/text_language_restart_hint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/settings_language_restart_hint"
-        android:textSize="12sp" />
-
-    <!-- Theme selector (follow system / light / dark) -->
-    <TextView
-        android:id="@+id/text_theme_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:text="@string/settings_theme_title"
-        android:textSize="16sp" />
-
-    <Spinner
-        android:id="@+id/dropdown_theme"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:spinnerMode="dropdown" />
-
-    <!-- Theme color: the spinner is available on Android 12+, where the
-         system can hand the app a palette derived from the wallpaper. On
-         older releases the row explains why it is unavailable, so the app
-         keeps its built-in palette and minSdk stays at 23. -->
-    <LinearLayout
-        android:id="@+id/group_theme_color"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/text_theme_color_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:text="@string/settings_theme_color_title"
-            android:textSize="16sp" />
-
-        <Spinner
-            android:id="@+id/dropdown_theme_color"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:spinnerMode="dropdown" />
-
-        <TextView
-            android:id="@+id/text_theme_color_hint"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/settings_theme_color_hint"
-            android:textSize="12sp" />
-
-    </LinearLayout>
-
-    <!-- UnifiedPush -->
-    <TextView
-        android:id="@+id/text_push_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:text="@string/settings_push_title"
-        android:textSize="16sp" />
-
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/switch_push"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/settings_push_switch" />
-
-    <TextView
-        android:id="@+id/text_push_summary"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:text="@string/settings_push_summary_off"
-        android:textSize="12sp" />
-
-    <!-- Debug logging -->
-    <TextView
-        android:id="@+id/text_logging_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:text="@string/settings_logging_title"
-        android:textSize="16sp" />
-
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/switch_logging"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:text="@string/settings_logging_switch" />
-
-    <!-- About / maintenance -->
-    <TextView
-        android:id="@+id/text_about_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="28dp"
-        android:text="@string/settings_about_title"
-        android:textSize="16sp" />
-
-    <TextView
-        android:id="@+id/text_about_line"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:background="?attr/selectableItemBackground"
-        android:paddingTop="8dp"
-        android:paddingBottom="8dp"
-        android:textSize="14sp"
-        tools:text="Version 0.5.0" />
-
-</LinearLayout>
 
 </ScrollView>

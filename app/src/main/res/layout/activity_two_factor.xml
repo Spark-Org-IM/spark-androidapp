@@ -27,22 +27,25 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="@dimen/space_l"
+            android:paddingEnd="@dimen/screen_margin"
+            android:paddingBottom="@dimen/space_xxl">
 
             <TextView
                 android:id="@+id/text_two_factor_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/profile_edit_loading"
-                android:textSize="15sp" />
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
 
             <TextView
                 android:id="@+id/text_two_factor_error"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="12sp"
+                android:layout_marginTop="@dimen/space_s"
+                android:textAppearance="@style/TextAppearance.Spark.Meta"
+                android:textColor="?attr/colorError"
                 android:visibility="gone" />
 
             <!-- TOTP enrolment -->
@@ -50,7 +53,7 @@
                 android:id="@+id/group_two_factor_enable"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="@dimen/space_xl"
                 android:orientation="vertical"
                 android:visibility="gone">
 
@@ -58,7 +61,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/two_factor_secret_label"
-                    android:textSize="13sp"
+                    android:textAppearance="@style/TextAppearance.Spark.Label"
                     android:textStyle="bold" />
 
                 <TextView
@@ -66,22 +69,23 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:fontFamily="monospace"
-                    android:textIsSelectable="true"
-                    android:textSize="18sp" />
+                    android:letterSpacing="0.08"
+                    android:textAppearance="?attr/textAppearanceTitleLarge"
+                    android:textIsSelectable="true" />
 
                 <TextView
                     android:id="@+id/text_two_factor_uri"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/space_s"
                     android:autoLink="web"
-                    android:textSize="12sp" />
+                    android:textAppearance="@style/TextAppearance.Spark.Meta" />
 
                 <EditText
                     android:id="@+id/input_two_factor_code"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="@dimen/space_m"
                     android:autofillHints="one-time-code"
                     android:hint="@string/two_factor_code_hint"
                     android:inputType="textNoSuggestions"
@@ -91,7 +95,7 @@
                     android:id="@+id/button_two_factor_confirm"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="@dimen/space_s"
                     android:text="@string/two_factor_confirm" />
 
             </LinearLayout>
@@ -101,7 +105,7 @@
                 android:id="@+id/group_two_factor_disable"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="@dimen/space_xl"
                 android:orientation="vertical">
 
                 <Button
@@ -117,7 +121,7 @@
                 android:id="@+id/group_two_factor_recovery"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginTop="@dimen/space_xl"
                 android:orientation="vertical">
 
                 <Button
@@ -132,24 +136,24 @@
                 android:id="@+id/text_two_factor_recovery_codes"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="@dimen/space_m"
                 android:fontFamily="monospace"
                 android:textIsSelectable="true"
-                android:textSize="13sp"
+                android:textAppearance="@style/TextAppearance.Spark.Body"
                 android:visibility="gone" />
 
             <Button
                 android:id="@+id/button_two_factor_start"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="@dimen/space_l"
                 android:text="@string/two_factor_start" />
 
             <ProgressBar
                 android:id="@+id/progress_two_factor"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
+                android:layout_marginTop="@dimen/space_m"
                 android:visibility="gone" />
 
         </LinearLayout>

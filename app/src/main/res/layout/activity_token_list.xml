@@ -28,7 +28,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="24dp" />
+            android:paddingBottom="@dimen/space_xxl" />
 
         <ProgressBar
             android:id="@+id/progress_tokens"
@@ -41,21 +41,22 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:padding="24dp"
+            android:padding="@dimen/space_xl"
             android:text="@string/token_list_empty"
-            android:textSize="14sp"
+            android:textAppearance="@style/TextAppearance.Spark.Body"
             android:visibility="gone" />
 
     </FrameLayout>
 
     <Button
         android:id="@+id/button_token_create"
+        style="@style/Widget.Material3.Button.TonalButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:layout_marginTop="@dimen/space_s"
+        android:layout_marginEnd="@dimen/screen_margin"
+        android:layout_marginBottom="@dimen/space_l"
         android:text="@string/token_list_create" />
 
 </LinearLayout>

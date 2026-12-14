@@ -17,4 +17,17 @@
     <color name="brand_on_secondary">#FFFFFF</color>
     <color name="brand_secondary_container">#C7F0FA</color>
     <color name="brand_on_secondary_container">#001F26</color>
+
+    <!-- Cool neutral surfaces: the default M3 light palette is purple-tinted,
+         which fights the blue/teal brand. -->
+    <color name="app_light_background">#FFF7F9FC</color>
+    <color name="app_light_surface">#FFF7F9FC</color>
+    <color name="app_light_container_low">#FFF1F4F9</color>
+    <color name="app_light_container">#FFEBEFF6</color>
+    <color name="app_light_container_high">#FFE3E8F0</color>
+    <color name="app_light_container_highest">#FFDCE2EC</color>
+    <color name="app_light_on_surface">#FF1A1C1E</color>
+    <color name="app_light_on_surface_variant">#FF43474E</color>
+    <color name="app_light_outline">#FF73777F</color>
+    <color name="app_light_outline_variant">#FFC3C7CF</color>
 </resources>

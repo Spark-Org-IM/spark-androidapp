@@ -6,8 +6,8 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ForumNotification
-import org.sparkorg.sparkorg.data.ForumTime
 import org.sparkorg.sparkorg.databinding.ItemForumNotificationBinding
+import org.sparkorg.sparkorg.util.RelativeTime
 
 /** Renders one page of the signed-in user's forum notifications. */
 internal class ForumNotificationAdapter(
@@ -67,11 +67,18 @@ internal class ForumNotificationAdapter(
                 }
             }
             binding.textForumNotificationContent.text = text
-            binding.textForumNotificationContent.alpha = if (item.isRead) 0.7f else 1f
+            // Read/unread is also encoded in the word pill, not color alone.
+            binding.textForumNotificationContent.setTextColor(
+                com.google.android.material.color.MaterialColors.getColor(
+                    binding.root,
+                    if (item.isRead) com.google.android.material.R.attr.colorOnSurfaceVariant
+                    else com.google.android.material.R.attr.colorOnSurface
+                )
+            )
             binding.textForumNotificationMeta.text =
-                ForumTime.format(item.createdAt)
-            binding.viewForumNotificationUnread.visibility =
-                if (item.isRead) View.INVISIBLE else View.VISIBLE
+                RelativeTime.format(context, item.createdAt)
+            binding.textForumNotificationUnread.visibility =
+                if (item.isRead) View.GONE else View.VISIBLE
             binding.root.setOnClickListener { onItemClick(item) }
         }
     }

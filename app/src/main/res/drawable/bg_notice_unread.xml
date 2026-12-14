@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Small circle marking a notice that has not been read. -->
+<!-- Small dot marking a notice level on the detail screen. The activity tints
+     it per level, so the default is the brand color. -->
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="oval">
-    <solid android:color="@color/notice_unread" />
+    <solid android:color="?attr/colorPrimary" />
 </shape>

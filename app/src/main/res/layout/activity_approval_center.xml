@@ -29,7 +29,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="24dp" />
+            android:paddingBottom="@dimen/space_xxl" />
 
         <ProgressBar
             android:id="@+id/progress_approvals"
@@ -42,9 +42,9 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
-            android:padding="24dp"
+            android:padding="@dimen/space_xl"
             android:text="@string/approvals_empty"
-            android:textSize="14sp"
+            android:textAppearance="@style/TextAppearance.Spark.Body"
             android:visibility="gone" />
 
     </FrameLayout>
@@ -53,12 +53,11 @@
         android:id="@+id/text_approvals_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="16dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="12dp"
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingTop="@dimen/space_xs"
+        android:paddingEnd="@dimen/screen_margin"
+        android:paddingBottom="@dimen/space_m"
         android:text="@string/approvals_hint"
-        android:textColor="?android:attr/textColorSecondary"
-        android:textSize="12sp" />
+        android:textAppearance="@style/TextAppearance.Spark.Meta" />
 
 </LinearLayout>

@@ -3,6 +3,7 @@
      mean "automatic from the sync source / built-in default"; the current
      effective URL is always shown below the field. -->
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,119 +13,162 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingTop="@dimen/space_l"
+        android:paddingEnd="@dimen/screen_margin"
+        android:paddingBottom="@dimen/space_xxl">
 
         <TextView
+            style="@style/TextAppearance.Spark.ScreenTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/instance_address_title"
-            android:textSize="20sp"
-            android:textStyle="bold" />
+            android:text="@string/instance_address_title" />
 
         <TextView
+            style="@style/TextAppearance.Spark.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="@string/instance_address_desc"
-            android:textSize="13sp" />
+            android:layout_marginTop="@dimen/space_xs"
+            android:text="@string/instance_address_desc" />
 
         <!-- Sync source -->
-        <TextView
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/instance_sync_label"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="@dimen/space_l">
 
-        <EditText
-            android:id="@+id/input_instance_sync"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/instance_sync_hint"
-            android:inputType="textUri"
-            android:maxLines="1" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
 
-        <TextView
-            android:id="@+id/text_instance_sync_effective"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textSize="12sp"
-            tools:text="Sync source: https://…/api/services.json" />
+                <TextView
+                    style="@style/TextAppearance.Spark.CardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/instance_sync_label" />
+
+                <EditText
+                    android:id="@+id/input_instance_sync"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/instance_sync_hint"
+                    android:inputType="textUri"
+                    android:maxLines="1" />
+
+                <TextView
+                    android:id="@+id/text_instance_sync_effective"
+                    style="@style/TextAppearance.Spark.Meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    tools:text="Sync source: https://…/api/services.json" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Main business server -->
-        <TextView
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/instance_main_label"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:layout_height="wrap_content">
 
-        <EditText
-            android:id="@+id/input_instance_main"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/instance_main_hint"
-            android:inputType="textUri"
-            android:maxLines="1" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
 
-        <TextView
-            android:id="@+id/text_instance_main_effective"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textSize="12sp"
-            tools:text="Effective: https://sparkorg.dpdns.org" />
+                <TextView
+                    style="@style/TextAppearance.Spark.CardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/instance_main_label" />
+
+                <EditText
+                    android:id="@+id/input_instance_main"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/instance_main_hint"
+                    android:inputType="textUri"
+                    android:maxLines="1" />
+
+                <TextView
+                    android:id="@+id/text_instance_main_effective"
+                    style="@style/TextAppearance.Spark.Meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    tools:text="Effective: https://sparkorg.dpdns.org" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
 
         <!-- Forum server -->
-        <TextView
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Spark.SettingsCard"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/instance_forum_label"
-            android:textSize="15sp"
-            android:textStyle="bold" />
+            android:layout_height="wrap_content">
 
-        <EditText
-            android:id="@+id/input_instance_forum"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:hint="@string/instance_forum_hint"
-            android:inputType="textUri"
-            android:maxLines="1" />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/space_l">
 
-        <TextView
-            android:id="@+id/text_instance_forum_effective"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:textSize="12sp"
-            tools:text="Effective: https://forum.sparkorg.dpdns.org" />
+                <TextView
+                    style="@style/TextAppearance.Spark.CardTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/instance_forum_label" />
+
+                <EditText
+                    android:id="@+id/input_instance_forum"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="@string/instance_forum_hint"
+                    android:inputType="textUri"
+                    android:maxLines="1" />
+
+                <TextView
+                    android:id="@+id/text_instance_forum_effective"
+                    style="@style/TextAppearance.Spark.Meta"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    tools:text="Effective: https://forum.sparkorg.dpdns.org" />
+
+            </LinearLayout>
+
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/text_instance_message"
+            style="@style/TextAppearance.Spark.Body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textSize="13sp"
+            android:layout_marginTop="@dimen/space_m"
             android:visibility="gone"
             tools:text="Saved." />
-
-        <Button
-            android:id="@+id/button_instance_sync"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:text="@string/instance_sync_now" />
 
         <Button
             android:id="@+id/button_instance_save"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_l"
             android:text="@string/instance_save" />
+
+        <Button
+            android:id="@+id/button_instance_sync"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/space_s"
+            android:text="@string/instance_sync_now" />
 
     </LinearLayout>
 

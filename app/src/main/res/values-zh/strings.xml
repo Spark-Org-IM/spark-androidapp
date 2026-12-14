@@ -489,4 +489,18 @@
     <string name="instance_sync_confirm_title">立即同步？</string>
     <string name="instance_sync_confirm_message">将用已保存的凭据测试同步服务器。若服务器已变更，主站账号可能被登出，地址也会更新。</string>
     <string name="instance_sync_confirm_ok">同步</string>
+    <string name="notice_unread_label">未读</string>
+    <string name="notice_filter_all">全部 %1$d</string>
+    <string name="notice_filter_unread">未读 %1$d</string>
+    <string name="notice_filter_done">已完成 %1$d</string>
+    <string name="time_just_now">刚刚</string>
+    <string name="time_minutes_ago">%1$d 分钟前</string>
+    <string name="time_hours_ago">%1$d 小时前</string>
+    <string name="time_yesterday">昨天 %1$s</string>
+    <string name="settings_section_general">通用</string>
+    <string name="settings_section_notifications">通知</string>
+    <string name="settings_section_advanced">高级</string>
+    <string name="notice_filter_all_label">全部</string>
+    <string name="notice_filter_done_label">已完成</string>
+    <string name="home_open_website">打开网站</string>
 </resources>

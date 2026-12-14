@@ -6,8 +6,8 @@ import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ForumDiscussion
-import org.sparkorg.sparkorg.data.ForumTime
 import org.sparkorg.sparkorg.databinding.ItemForumDiscussionBinding
+import org.sparkorg.sparkorg.util.RelativeTime
 
 /**
  * Renders the paginated discussion list.
@@ -65,7 +65,7 @@ internal class ForumAdapter(
             binding.textForumDiscussionMeta.text = context.getString(
                 R.string.forum_discussion_meta,
                 author,
-                ForumTime.format(item.lastPostedAt),
+                RelativeTime.format(context, item.lastPostedAt),
                 replies
             )
 

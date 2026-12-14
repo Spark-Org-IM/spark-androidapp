@@ -20,21 +20,24 @@
         android:layout_gravity="center"
         android:gravity="center"
         android:orientation="vertical"
-        android:padding="24dp"
+        android:padding="@dimen/space_xl"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/text_news_empty"
+            style="@style/TextAppearance.Spark.Body"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center"
+            android:paddingStart="@dimen/space_l"
+            android:paddingEnd="@dimen/space_l"
             android:text="@string/news_empty" />
 
         <Button
             android:id="@+id/button_news_retry"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/space_l"
             android:text="@string/detail_retry"
             android:visibility="gone" />
     </LinearLayout>
@@ -49,7 +52,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingBottom="16dp" />
+            android:paddingBottom="@dimen/space_xl" />
 
     </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
@@ -58,13 +61,13 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="?attr/colorSurfaceVariant"
-        android:paddingStart="16dp"
-        android:paddingTop="6dp"
-        android:paddingEnd="16dp"
-        android:paddingBottom="6dp"
+        android:background="?attr/colorSecondaryContainer"
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingTop="@dimen/space_s"
+        android:paddingEnd="@dimen/screen_margin"
+        android:paddingBottom="@dimen/space_s"
         android:text="@string/news_stale"
-        android:textColor="?android:attr/textColorSecondary"
-        android:textSize="12sp"
+        android:textAppearance="@style/TextAppearance.Spark.Meta"
+        android:textColor="?attr/colorOnSecondaryContainer"
         android:visibility="gone" />
 </FrameLayout>

@@ -1,5 +1,6 @@
 package org.sparkorg.sparkorg.ui.notices
 
+import android.content.res.ColorStateList
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -8,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.NoticeApi
 import org.sparkorg.sparkorg.databinding.ItemNoticeBinding
+import org.sparkorg.sparkorg.util.RelativeTime
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -24,19 +26,34 @@ internal class NoticeAdapter(
     private val onArchive: (NoticeApi.Notice) -> Unit
 ) : RecyclerView.Adapter<NoticeAdapter.ViewHolder>() {
 
-    /** Every loaded row; [done] rows are filtered out unless asked for. */
+    /** Which slice of the loaded rows is currently shown. */
+    enum class Filter { ALL, UNREAD, DONE }
+
+    /** Every loaded row; archived rows are hidden outside [Filter.DONE]. */
     private val all = ArrayList<NoticeApi.Notice>()
 
-    /** Whether archived ("已完成") rows are currently shown. */
-    var showDone: Boolean = false
+    var filter: Filter = Filter.ALL
         set(value) {
             if (field == value) return
             field = value
             notifyDataSetChanged()
         }
 
-    private fun visible(): List<NoticeApi.Notice> =
-        if (showDone) all else all.filter { !it.done }
+    private fun visible(): List<NoticeApi.Notice> = when (filter) {
+        Filter.ALL -> all.filter { !it.done }
+        Filter.UNREAD -> all.filter { !it.done && !it.read }
+        Filter.DONE -> all.filter { it.done }
+    }
+
+    /** Number of rows [f] would show; drives the chip labels. */
+    fun countFor(f: Filter): Int = when (f) {
+        Filter.ALL -> all.count { !it.done }
+        Filter.UNREAD -> all.count { !it.done && !it.read }
+        Filter.DONE -> all.count { it.done }
+    }
+
+    /** Total loaded rows, including archived ones. */
+    fun loadedCount(): Int = all.size
 
     fun submit(newItems: List<NoticeApi.Notice>) {
         all.clear()
@@ -126,14 +143,13 @@ internal class NoticeAdapter(
             binding.textNoticeBody.visibility =
                 if (item.body.isBlank()) View.GONE else View.VISIBLE
 
-            val time = NoticeTime.format(item.createdAt)
+            val time = RelativeTime.format(context, item.createdAt)
             binding.textNoticeTime.text = time
             binding.textNoticeTime.visibility =
                 if (time.isBlank()) View.GONE else View.VISIBLE
 
-            binding.viewNoticeUnread.visibility =
-                if (item.read || item.done) View.INVISIBLE else View.VISIBLE
-            binding.textNoticeTitle.alpha = if (item.read || item.done) 0.7f else 1f
+            binding.textNoticeUnread.visibility =
+                if (item.read || item.done) View.GONE else View.VISIBLE
 
             val color = when (item.level) {
                 "danger" -> R.color.notice_danger
@@ -141,7 +157,8 @@ internal class NoticeAdapter(
                 "success" -> R.color.notice_success
                 else -> R.color.notice_info
             }
-            binding.viewNoticeLevel.setBackgroundColor(
+            // Tint the rounded stripe instead of painting a square block.
+            binding.viewNoticeLevel.backgroundTintList = ColorStateList.valueOf(
                 ContextCompat.getColor(context, color)
             )
 

@@ -34,6 +34,7 @@
     <item name="colorSurfaceContainerHighest">@color/app_night_container_highest</item>
     <item name="colorSurfaceVariant">@color/app_night_container_high</item>
     <item name="colorOutline">@color/app_night_outline</item>
+    <item name="colorOutlineVariant">@color/app_night_outline_variant</item>
     <item name="colorOnBackground">@color/app_night_on_background</item>
     <item name="colorOnSurface">@color/app_night_on_surface</item>
     <item name="colorOnSurfaceVariant">@color/app_night_on_surface_variant</item>

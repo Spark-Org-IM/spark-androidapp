@@ -33,7 +33,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="24dp" />
+                android:paddingBottom="@dimen/space_xxl" />
 
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
@@ -48,7 +48,7 @@
             android:layout_height="match_parent"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:padding="@dimen/space_xl">
 
             <TextView
                 android:id="@+id/text_forum_messages_message"
@@ -56,14 +56,14 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:text="@string/forum_messages_empty"
-                android:textSize="14sp"
+                android:textAppearance="@style/TextAppearance.Spark.Body"
                 android:visibility="gone" />
 
             <Button
                 android:id="@+id/button_forum_messages_retry"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="@dimen/space_l"
                 android:text="@string/detail_retry"
                 android:visibility="gone" />
 
@@ -73,12 +73,13 @@
 
     <Button
         android:id="@+id/button_forum_messages_new"
+        style="@style/Widget.Material3.Button.TonalButton"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_marginStart="@dimen/screen_margin"
+        android:layout_marginTop="@dimen/space_s"
+        android:layout_marginEnd="@dimen/screen_margin"
+        android:layout_marginBottom="@dimen/space_l"
         android:text="@string/forum_messages_new" />
 
 </LinearLayout>

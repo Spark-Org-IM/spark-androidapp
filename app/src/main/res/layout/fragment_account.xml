@@ -14,15 +14,17 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="20dp">
+        android:paddingStart="@dimen/screen_margin"
+        android:paddingTop="@dimen/space_l"
+        android:paddingEnd="@dimen/screen_margin"
+        android:paddingBottom="@dimen/space_xl">
 
         <!-- Account display name -->
         <TextView
             android:id="@+id/text_account_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:textSize="20sp"
-            android:textStyle="bold"
+            android:textAppearance="@style/TextAppearance.Spark.ScreenTitle"
             tools:text="Home" />
 
         <!-- Account kind (home / status / ...) -->
@@ -30,8 +32,8 @@
             android:id="@+id/text_account_kind"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textSize="13sp"
+            android:layout_marginTop="2dp"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
             tools:text="Home" />
 
         <!-- Signed-in state -->
@@ -39,8 +41,8 @@
             android:id="@+id/text_account_state"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:textSize="15sp"
+            android:layout_marginTop="@dimen/space_m"
+            android:textAppearance="?attr/textAppearanceBodyLarge"
             tools:text="Not signed in" />
 
         <!-- Backend endpoint of this account -->
@@ -50,7 +52,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:autoLink="web"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
             tools:text="https://sparkorg.dpdns.org" />
 
         <!-- Signed-out actions -->
@@ -76,9 +78,9 @@
                 android:id="@+id/text_account_web_login_hint"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
+                android:layout_marginTop="@dimen/space_xs"
                 android:text="@string/account_web_login_hint"
-                android:textSize="12sp" />
+                android:textAppearance="@style/TextAppearance.Spark.Meta" />
 
             <!-- Token label: only the site account has personal tokens, and the
                  label can only be chosen before sign-in (tokens are not
@@ -101,7 +103,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/account_token_name_prefix"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.Spark.Meta" />
 
                 <EditText
                     android:id="@+id/input_account_token_name"
@@ -118,8 +120,8 @@
                 android:id="@+id/text_account_token_name_preview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textSize="12sp"
+                android:layout_marginTop="@dimen/space_xs"
+                android:textAppearance="@style/TextAppearance.Spark.Meta"
                 tools:text="Will appear as: Spark Android Client - Pixel 9" />
 
             <!-- Shown while the user finishes the Device Code approval in the browser. -->
@@ -129,7 +131,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="@string/account_web_login_waiting"
-                android:textSize="13sp"
+                android:textAppearance="@style/TextAppearance.Spark.Meta"
                 android:visibility="gone" />
 
             <TextView
@@ -138,7 +140,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
                 android:text="@string/account_device_code_label"
-                android:textSize="13sp"
+                android:textAppearance="@style/TextAppearance.Spark.Meta"
                 android:visibility="gone" />
 
             <TextView
@@ -147,9 +149,9 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:fontFamily="monospace"
+                android:letterSpacing="0.12"
+                android:textAppearance="?attr/textAppearanceHeadlineMedium"
                 android:textIsSelectable="true"
-                android:textSize="24sp"
-                android:textStyle="bold"
                 android:visibility="gone"
                 tools:text="ABCD-EFGH" />
 
@@ -183,8 +185,8 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:textSize="12sp"
+                android:textAppearance="@style/TextAppearance.Spark.Meta"
+                android:textColor="?attr/colorError"
                 android:visibility="gone"
                 tools:text="Invalid username or password"
                 tools:visibility="visible" />
@@ -275,7 +277,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/account_two_factor_hint"
-                    android:textSize="13sp" />
+                    android:textAppearance="@style/TextAppearance.Spark.Body" />
 
                 <EditText
                     android:id="@+id/input_account_two_factor_code"
@@ -293,8 +295,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:textSize="12sp"
+                    android:textAppearance="@style/TextAppearance.Spark.Meta"
+                    android:textColor="?attr/colorError"
                     android:visibility="gone"
                     tools:text="Invalid code"
                     tools:visibility="visible" />
@@ -337,8 +339,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/account_profile_title"
-                android:textSize="16sp"
-                android:textStyle="bold" />
+                android:textAppearance="@style/TextAppearance.Spark.SectionTitle" />
 
             <!-- Non-private fields only: username, display name, role, dates,
                  PGP fingerprint. Never the account e-mail or tokens. -->
@@ -348,12 +349,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:lineSpacingExtra="4dp"
+                android:textAppearance="@style/TextAppearance.Spark.Body"
                 android:textIsSelectable="true"
-                android:textSize="14sp"
                 tools:text="Username: jianyin\nRole: Admin" />
 
             <Button
                 android:id="@+id/button_account_edit_profile"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
@@ -361,6 +363,7 @@
 
             <Button
                 android:id="@+id/button_account_two_factor"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -368,6 +371,7 @@
 
             <Button
                 android:id="@+id/button_account_tokens"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -375,6 +379,7 @@
 
             <Button
                 android:id="@+id/button_account_approvals"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -382,6 +387,7 @@
 
             <Button
                 android:id="@+id/button_account_groups"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
