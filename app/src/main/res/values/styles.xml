@@ -72,7 +72,7 @@
     </style>
 
     <!-- A 48dp tappable row inside a card. -->
-    <style name="Widget.Spark.SettingsRow">
+    <style name="Widget.Spark.SettingsRow" parent="">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:minHeight">@dimen/touch_target</item>
@@ -86,7 +86,7 @@
     </style>
 
     <!-- Decorative icons are not separate screen-reader stops. -->
-    <style name="Widget.Spark.DecorativeIcon">
+    <style name="Widget.Spark.DecorativeIcon" parent="">
         <item name="android:importantForAccessibility">no</item>
     </style>
 
