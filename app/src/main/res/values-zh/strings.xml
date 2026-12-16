@@ -16,10 +16,7 @@
     <string name="menu_search">搜索</string>
     <string name="menu_notices">通知</string>
     <string name="menu_notices_unread">通知（%1$d）</string>
-    <string name="menu_forum_notifications">论坛通知</string>
     <string name="menu_forum_messages">私信</string>
-    <string name="menu_section_official">官方</string>
-    <string name="menu_section_forum">论坛</string>
     <string name="news_empty">暂无新闻。</string>
     <string name="news_group_inactive">已归档（%1$d）</string>
     <string name="news_group_inactive_toggle">展开或收起已归档新闻</string>
@@ -46,14 +43,7 @@
     <string name="forum_search_hint">搜索讨论</string>
     <string name="forum_search">搜索</string>
     <string name="forum_tag_all">全部</string>
-    <string name="forum_account_signed_out">未登录 · 仅浏览</string>
-    <string name="forum_account_signed_in">已登录：%1$s</string>
     <string name="forum_account_unnamed">论坛用户</string>
-    <string name="forum_login">登录</string>
-    <string name="forum_logout">退出登录</string>
-    <string name="forum_logout_title">退出论坛登录？</string>
-    <string name="forum_logout_message">将删除本机保存的论坛令牌，不影响主站账号。</string>
-    <string name="forum_logout_confirm">退出登录</string>
     <string name="forum_cancel">取消</string>
     <string name="forum_retry">重试</string>
     <string name="forum_empty">暂无讨论。</string>
@@ -125,7 +115,6 @@
     <string name="forum_notifications_title">论坛通知</string>
     <string name="forum_notifications_empty">暂无通知。</string>
     <string name="forum_notifications_error">无法加载通知。</string>
-    <string name="forum_notifications_read_all">全部标为已读</string>
     <string name="forum_notifications_marked_read">已将通知标为已读。</string>
     <string name="forum_notifications_no_target">该通知没有可打开的讨论。</string>
     <string name="forum_notification_generic">论坛通知</string>
@@ -279,10 +268,7 @@
     <string name="account_manage_edit_profile">编辑资料</string>
     <string name="account_manage_two_factor">两步验证</string>
     <string name="account_manage_tokens">个人令牌</string>
-    <string name="account_manage_groups">用户组</string>
     <string name="account_manage_unsupported">该服务器不支持此功能。</string>
-    <string name="account_groups_title">用户组</string>
-    <string name="account_groups_close">关闭</string>
     <string name="profile_edit_title">编辑资料</string>
     <string name="profile_edit_loading">正在加载资料…</string>
     <string name="profile_edit_display_name">显示名称</string>
@@ -483,7 +469,6 @@
     <string name="link_open_failed">没有可以打开此链接的应用。</string>
     <string name="settings_about_title">关于</string>
     <string name="settings_about_line">Spark %1$s</string>
-    <string name="settings_about_message">Spark %1$s\n\n这是 Spark 主站与论坛的客户端。可随时清除缓存内容；账号与设置会保留。</string>
     <string name="settings_clear_cache">清除缓存内容</string>
     <string name="settings_cache_cleared">缓存已清除。</string>
     <string name="instance_sync_confirm_title">立即同步？</string>
@@ -503,4 +488,21 @@
     <string name="notice_filter_all_label">全部</string>
     <string name="notice_filter_done_label">已完成</string>
     <string name="home_open_website">打开网站</string>
+
+    <string name="notice_tab_site">站内</string>
+    <string name="notice_tab_forum">论坛</string>
+    <string name="forum_notifications_sign_in">请先在账户中登录论坛。</string>
+    <string name="forum_notifications_title_unread">论坛通知（%1$d）</string>
+    <string name="settings_export_logs">导出日志（tar）</string>
+    <string name="settings_export_logs_hint">诊断文件；已去除令牌、Cookie 与账号信息。</string>
+    <string name="settings_export_logs_empty">暂无日志可导出。</string>
+    <string name="settings_export_logs_failed">导出日志失败。</string>
+    <string name="settings_logs_share_title">分享 Spark 日志</string>
+    <string name="settings_logging_hint">开启：记录详细日志，可能包含隐私信息。关闭：只记录已去除隐私信息的错误。</string>
+    <string name="about_intro">Spark ORG 是致力于自由软件事业的学生组织，这是其主站与论坛的客户端。</string>
+    <string name="about_copyright">版权 © Spark ORG</string>
+    <string name="about_author">制作者：Jianyin Li</string>
+    <string name="about_source">源代码</string>
+
+    <string name="account_profile_groups">用户组：%1$s</string>
 </resources>

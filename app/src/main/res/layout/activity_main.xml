@@ -34,7 +34,7 @@
             app:headerLayout="@layout/nav_header_main"
             app:itemIconTint="@color/nav_item_color"
             app:itemShapeAppearanceOverlay="@style/ShapeAppearanceOverlay.NavItem"
-            app:itemShapeFillColor="?attr/colorSecondaryContainer"
+            app:itemShapeFillColor="@color/nav_item_background"
             app:itemShapeInsetEnd="@dimen/space_s"
             app:itemShapeInsetStart="@dimen/space_s"
             app:itemTextColor="@color/nav_item_color"

@@ -2,6 +2,7 @@ package org.sparkorg.sparkorg.ui.settings
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -12,6 +13,7 @@ import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
@@ -20,6 +22,7 @@ import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppThemeManager
 import org.sparkorg.sparkorg.data.InstanceConfigRepository
+import org.sparkorg.sparkorg.data.LogExporter
 import org.sparkorg.sparkorg.data.SettingsRepository
 import org.sparkorg.sparkorg.data.ThemeColorManager
 import org.sparkorg.sparkorg.data.push.PushManager
@@ -76,6 +79,8 @@ class SettingsFragment : Fragment() {
         setupLoggingSwitch()
         setupPushSwitch()
 
+        binding.rowExportLogs.setOnClickListener { exportLogs() }
+
         // Version + a way to drop cached lists after a server change.
         binding.textAboutLine.text = getString(
             R.string.settings_about_line,
@@ -85,20 +90,76 @@ class SettingsFragment : Fragment() {
     }
 
     private fun showAbout() {
+        val view = layoutInflater.inflate(R.layout.dialog_about, null)
+        view.findViewById<android.widget.TextView>(R.id.text_about_version).text =
+            getString(R.string.settings_about_line, org.sparkorg.sparkorg.BuildConfig.VERSION_NAME)
+        view.findViewById<View>(R.id.row_about_source).setOnClickListener {
+            openSourceCode()
+        }
         MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.settings_about_title)
-            .setMessage(
-                getString(
-                    R.string.settings_about_message,
-                    org.sparkorg.sparkorg.BuildConfig.VERSION_NAME
-                )
-            )
+            .setView(view)
             .setNeutralButton(R.string.settings_clear_cache) { _, _ ->
                 org.sparkorg.sparkorg.data.ContentCache.clearAll(requireContext())
                 toast(R.string.settings_cache_cleared)
             }
             .setPositiveButton(android.R.string.ok, null)
             .show()
+    }
+
+    /**
+     * Opens the public source repository. The project is GPL-licensed, so the
+     * about screen has to point at the code it was built from.
+     */
+    private fun openSourceCode() {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SOURCE_URL)))
+        } catch (e: Exception) {
+            toast(R.string.link_open_failed)
+        }
+    }
+
+    /**
+     * Packs the log files into a tar and hands it to the system share sheet.
+     *
+     * The tar is built off the main thread: the logs can reach a megabyte, and
+     * copying them in `onClick` would visibly freeze the screen.
+     */
+    private fun exportLogs() {
+        val appContext = requireContext().applicationContext
+        Thread {
+            val file = LogExporter.export(appContext)
+            activity?.runOnUiThread {
+                if (_binding == null) return@runOnUiThread
+                if (file == null) {
+                    toast(R.string.settings_export_logs_empty)
+                } else {
+                    shareLogFile(file)
+                }
+            }
+        }.start()
+    }
+
+    /** Starts the system chooser for an exported tar. */
+    private fun shareLogFile(file: java.io.File) {
+        val context = requireContext()
+        try {
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                file
+            )
+            val title = getString(R.string.settings_logs_share_title)
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "application/x-tar"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, title)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(share, title))
+        } catch (e: Exception) {
+            toast(R.string.settings_export_logs_failed)
+        }
     }
 
     override fun onResume() {
@@ -436,5 +497,10 @@ class SettingsFragment : Fragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    private companion object {
+        /** Public source repository shown in the About dialog. */
+        const val SOURCE_URL = "https://github.com/Spark-Org-IM/spark-androidapp"
     }
 }

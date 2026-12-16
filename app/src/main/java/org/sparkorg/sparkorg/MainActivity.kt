@@ -13,7 +13,6 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
 import androidx.navigation.NavController
@@ -35,7 +34,6 @@ import org.sparkorg.sparkorg.data.NoticeApi
 import org.sparkorg.sparkorg.data.ProfileCache
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
 import org.sparkorg.sparkorg.ui.forum.ForumMessagesActivity
-import org.sparkorg.sparkorg.ui.forum.ForumNotificationsActivity
 import org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity
 import org.sparkorg.sparkorg.util.applyEdgeToEdge
 import java.util.concurrent.ExecutorService
@@ -53,32 +51,6 @@ class MainActivity : AppCompatActivity() {
 
     /** Drops stale profile results when a newer refresh starts. */
     private var profileGeneration = 0
-
-    /**
-     * Drawer sections and their child destination ids, in display order.
-     *
-     * The drawer is split by function: the official site and the forum. The
-     * section rows are plain menu items; MainActivity expands or collapses
-     * them and persists the choice. Only one child is highlighted, and that
-     * is moved by hand so hidden entries cannot steal the highlight.
-     */
-    private val drawerSections: Map<Int, IntArray> = linkedMapOf(
-        R.id.nav_section_official to intArrayOf(
-            R.id.nav_home,
-            R.id.nav_news,
-            R.id.nav_search,
-            R.id.nav_contact,
-            R.id.nav_notices
-        ),
-        R.id.nav_section_forum to intArrayOf(
-            R.id.nav_forum,
-            R.id.nav_forum_notifications,
-            R.id.nav_forum_messages
-        )
-    )
-
-    /** Sections currently expanded; their children are visible. */
-    private val expandedSections = mutableSetOf<Int>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -130,28 +102,10 @@ class MainActivity : AppCompatActivity() {
         // the drawer never shows an empty row after a cold start.
         showCachedDrawerIdentity()
 
-        // Restore the section state before the first layout pass; a fresh
-        // install starts with the section holding the current destination open.
-        restoreDrawerSections()
-
         // The drawer menu carries the graph destinations. The user and
         // settings entries live in the custom bottom row so they stay pinned
         // to the bottom of the drawer.
         binding.navView.setNavigationItemSelectedListener { item ->
-            if (drawerSections.containsKey(item.itemId)) {
-                // NavigationView suspends its adapter while the click is being
-                // dispatched, and only refreshes it afterwards when the clicked
-                // row is checkable. These rows are not, so toggling inline
-                // would change the menu while the adapter list stays stale and
-                // the drawer keeps the old rows (blank gaps). Defer the toggle
-                // until the dispatcher has released its suspension.
-                val sectionId = item.itemId
-                binding.navView.post {
-                    if (!isFinishing && !isDestroyed) toggleDrawerSection(sectionId)
-                }
-                // Toggling must not navigate or close the drawer.
-                return@setNavigationItemSelectedListener true
-            }
             val handled = when (item.itemId) {
                 R.id.nav_forum -> {
                     // Open a fresh forum list instead of restoring the state
@@ -162,10 +116,6 @@ class MainActivity : AppCompatActivity() {
                 }
                 R.id.nav_notices -> {
                     startActivity(Intent(this, NoticeCenterActivity::class.java))
-                    true
-                }
-                R.id.nav_forum_notifications -> {
-                    openForumScreen(ForumNotificationsActivity::class.java)
                     true
                 }
                 R.id.nav_forum_messages -> {
@@ -394,49 +344,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /**
-     * Restores expanded drawer sections, opening the current one on a fresh
-     * install so the highlighted destination is visible.
-     */
-    private fun restoreDrawerSections() {
-        val prefs = getSharedPreferences(DRAWER_PREFS, MODE_PRIVATE)
-        val current = navController.currentDestination?.id
-        drawerSections.keys.forEach { section ->
-            val holdsCurrent = current != null && current in drawerSections.getValue(section)
-            if (prefs.getBoolean(sectionKey(section), holdsCurrent)) {
-                expandedSections.add(section)
-            }
-        }
-        applyDrawerSections()
-    }
-
-    /** Expands or collapses [sectionId] and remembers the choice. */
-    private fun toggleDrawerSection(sectionId: Int) {
-        val expand = !expandedSections.contains(sectionId)
-        if (expand) expandedSections.add(sectionId) else expandedSections.remove(sectionId)
-        getSharedPreferences(DRAWER_PREFS, MODE_PRIVATE).edit()
-            .putBoolean(sectionKey(sectionId), expand)
-            .apply()
-        applyDrawerSections()
-    }
-
-    /** Applies [expandedSections] to the menu rows and chevron icons. */
-    private fun applyDrawerSections() {
-        val menu = binding.navView.menu
-        drawerSections.forEach { (section, children) ->
-            val expanded = expandedSections.contains(section)
-            menu.findItem(section)?.let { item ->
-                item.icon = ContextCompat.getDrawable(
-                    this,
-                    if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more
-                )
-            }
-            children.forEach { child ->
-                menu.findItem(child)?.let { it.isVisible = expanded }
-            }
-        }
-    }
-
     /** Highlights the drawer entry that matches [destinationId], if any. */
     private fun syncDrawerSelection(destinationId: Int) {
         val menu = binding.navView.menu
@@ -448,10 +355,6 @@ class MainActivity : AppCompatActivity() {
             item.isChecked = item.itemId == destinationId
         }
     }
-
-    /** Stable preference key, independent of the generated resource number. */
-    private fun sectionKey(sectionId: Int) =
-        "section_${resources.getResourceEntryName(sectionId)}"
 
     /**
      * Paints the cached identity before the profile request finishes.
@@ -616,8 +519,5 @@ class MainActivity : AppCompatActivity() {
 
         /** "10 half-width characters" from the design note. */
         private const val DRAWER_NAME_MAX_UNITS = 10
-
-        /** Stores which drawer sections are expanded. */
-        private const val DRAWER_PREFS = "drawer_sections"
     }
 }

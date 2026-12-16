@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawer row text/icon color: brand color while checked. -->
+<!-- Drawer row text/icon color: the checked row sits on the tonal capsule from
+     @color/nav_item_background, so it uses the matching on-container colour
+     instead of the accent (which would fight the capsule and lower contrast). -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:color="?attr/colorPrimary" android:state_checked="true" />
+    <item android:color="?attr/colorOnSecondaryContainer" android:state_checked="true" />
     <item android:color="?attr/colorOnSurfaceVariant" />
 </selector>

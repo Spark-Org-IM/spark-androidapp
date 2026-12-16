@@ -11,8 +11,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -116,7 +114,6 @@ class ForumFragment : Fragment() {
             reload()
         }
 
-        binding.buttonForumAccount.setOnClickListener { onAccountClicked() }
         binding.fabForumNew.setOnClickListener { onNewDiscussionClicked() }
         binding.buttonForumRetry.setOnClickListener { reload() }
 
@@ -140,7 +137,7 @@ class ForumFragment : Fragment() {
             }
         }
 
-        renderAccount()
+        refreshSignedIn()
         accountStateInitialized = true
         loadTags()
         reload()
@@ -150,7 +147,7 @@ class ForumFragment : Fragment() {
         super.onResume()
         if (_binding == null) return
         val before = signedIn
-        renderAccount()
+        refreshSignedIn()
         if (accountStateInitialized && before != signedIn) {
             reload()
         }
@@ -164,43 +161,15 @@ class ForumFragment : Fragment() {
         accountStateInitialized = true
     }
 
-    private fun renderAccount() {
+    /**
+     * Tracks whether the forum session is active.
+     *
+     * Signing in and out is handled on the Account screen; this list only
+     * needs the flag to decide whether posting is available.
+     */
+    private fun refreshSignedIn() {
         if (_binding == null) return
-        val context = requireContext().applicationContext
-        signedIn = ForumRepository.isSignedIn(context)
-        if (signedIn) {
-            val name = ForumRepository.displayName(context).ifBlank {
-                getString(R.string.forum_account_unnamed)
-            }
-            binding.textForumAccount.text =
-                getString(R.string.forum_account_signed_in, name)
-            binding.buttonForumAccount.setText(R.string.forum_logout)
-        } else {
-            binding.textForumAccount.setText(R.string.forum_account_signed_out)
-            binding.buttonForumAccount.setText(R.string.forum_login)
-        }
-    }
-
-    private fun onAccountClicked() {
-        if (signedIn) {
-            confirmLogout()
-        } else {
-            pendingAction = PendingAction.NONE
-            showLogin()
-        }
-    }
-
-    private fun confirmLogout() {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.forum_logout_title)
-            .setMessage(R.string.forum_logout_message)
-            .setPositiveButton(R.string.forum_logout_confirm) { _, _ ->
-                ForumRepository.logout(requireContext().applicationContext)
-                renderAccount()
-                reload()
-            }
-            .setNegativeButton(R.string.forum_cancel, null)
-            .show()
+        signedIn = ForumRepository.isSignedIn(requireContext().applicationContext)
     }
 
     private fun onNewDiscussionClicked() {

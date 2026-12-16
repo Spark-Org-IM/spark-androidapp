@@ -82,9 +82,6 @@ class AccountFragment : Fragment() {
     /** Account currently bound to this fragment instance. */
     private var boundAccount: Account? = null
 
-    /** Last successfully loaded site profile, used by the group entry. */
-    private var loadedProfile: AccountProfile? = null
-
     /** The Device Code request currently waiting for browser approval. */
     private var webLogin: WebLoginRequest? = null
 
@@ -160,7 +157,6 @@ class AccountFragment : Fragment() {
         binding.buttonAccountApprovals.setOnClickListener {
             startActivity(Intent(requireContext(), ApprovalCenterActivity::class.java))
         }
-        binding.buttonAccountGroups.setOnClickListener { showGroups() }
 
         setupTokenName(account)
         setupForumUi(account)
@@ -182,18 +178,6 @@ class AccountFragment : Fragment() {
         binding.buttonAccountTwoFactor.visibility = View.GONE
         binding.buttonAccountTokens.visibility = View.GONE
         binding.buttonAccountApprovals.visibility = View.GONE
-        binding.buttonAccountGroups.visibility = View.GONE
-    }
-
-    /** Shows the site user groups returned by me.json, when any exist. */
-    private fun showGroups() {
-        val profile = loadedProfile ?: return
-        if (profile.groups.isEmpty()) return
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.account_groups_title)
-            .setMessage(profile.groups.joinToString("\n"))
-            .setPositiveButton(R.string.account_groups_close, null)
-            .show()
     }
 
     /**
@@ -653,7 +637,6 @@ class AccountFragment : Fragment() {
             }
             postToView {
                 setBusy(false)
-                loadedProfile = null
                 binding.textAccountProfile.text = ""
                 renderState(account)
             }
@@ -763,7 +746,6 @@ class AccountFragment : Fragment() {
         // Signed in: the real user name replaces this placeholder as soon as
         // the profile (or the forum session) is read. Avoid showing a generic
         // "Profile"/"Signed in" label in the meantime.
-        loadedProfile = null
         binding.textAccountState.text = if (signedIn) {
             getString(R.string.account_profile_loading)
         } else {
@@ -825,11 +807,8 @@ class AccountFragment : Fragment() {
 
     /** Renders only non-private fields: no e-mail, tokens or preferences. */
     private fun bindProfile(profile: AccountProfile) {
-        loadedProfile = profile
         binding.textAccountState.text =
             profile.displayName.ifBlank { profile.username }
-        binding.buttonAccountGroups.visibility =
-            if (profile.groups.isEmpty()) View.GONE else View.VISIBLE
         val lines = ArrayList<String>()
         lines.add(getString(R.string.account_profile_username, profile.username))
         if (profile.displayName.isNotBlank() && profile.displayName != profile.username) {
@@ -838,6 +817,14 @@ class AccountFragment : Fragment() {
         if (profile.role.isNotBlank()) {
             lines.add(
                 getString(R.string.account_profile_role, roleLabel(profile.role))
+            )
+        }
+        if (profile.groups.isNotEmpty()) {
+            lines.add(
+                getString(
+                    R.string.account_profile_groups,
+                    profile.groups.joinToString(", ")
+                )
             )
         }
         profile.createdAt?.let {

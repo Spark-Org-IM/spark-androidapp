@@ -1,8 +1,10 @@
 package org.sparkorg.sparkorg.ui.contact
 
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import org.sparkorg.sparkorg.data.ImageLoader
 import org.sparkorg.sparkorg.databinding.ItemContactBinding
 
 /**
@@ -21,6 +23,14 @@ class ContactAdapter(
         items.clear()
         items.addAll(newItems)
         notifyDataSetChanged()
+    }
+
+    /** Fills in a linked account's avatar once the background lookup finishes. */
+    fun updateAvatar(slug: String, avatarUrl: String) {
+        val index = items.indexOfFirst { it.slug == slug }
+        if (index < 0) return
+        items[index] = items[index].copy(avatarUrl = avatarUrl)
+        notifyItemChanged(index)
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
@@ -44,12 +54,21 @@ class ContactAdapter(
         fun bind(item: ContactItem) {
             binding.textContactName.text = item.name
             binding.textContactTitle.text = item.title
-            // A letter avatar keeps rows scannable without loading images.
+            // A letter avatar keeps rows scannable for contacts without a
+            // linked account or avatar; the picture simply covers it.
             binding.textContactInitial.text = item.name
                 .trim()
                 .take(1)
                 .uppercase()
                 .ifBlank { "?" }
+            val avatar = item.avatarUrl
+            if (avatar.isNullOrBlank()) {
+                ImageLoader.cancel(binding.imageContactAvatar)
+                binding.imageContactAvatar.visibility = View.GONE
+            } else {
+                binding.imageContactAvatar.visibility = View.VISIBLE
+                ImageLoader.load(binding.imageContactAvatar, avatar)
+            }
             binding.root.setOnClickListener { onItemClick?.invoke(item.slug) }
         }
     }

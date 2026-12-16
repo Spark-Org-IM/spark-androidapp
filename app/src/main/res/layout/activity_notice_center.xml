@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notice centre: toolbar + paginated list with pull-to-refresh. -->
+<!-- Notice centre: one screen for both notification sources.
+
+     Tab 1 is the site's notice feed (read / archive state), tab 2 is the
+     signed-in forum user's Flarum notifications. Keeping them together means
+     there is one place to check instead of two independent activities. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -16,98 +20,181 @@
             android:layout_height="?attr/actionBarSize"
             app:title="@string/notice_center_title" />
 
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tab_notice_center"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:tabMode="fixed">
+
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/notice_tab_site" />
+
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/notice_tab_forum" />
+
+        </com.google.android.material.tabs.TabLayout>
+
     </com.google.android.material.appbar.AppBarLayout>
 
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/group_notice_filters"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/space_m"
-        android:paddingTop="@dimen/space_s"
-        android:paddingEnd="@dimen/space_m"
-        android:paddingBottom="0dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_notice_all"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:checked="true"
-            android:text="@string/notice_filter_all_label"
-            app:checkedIconVisible="false" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_notice_unread"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/notice_unread_label"
-            app:checkedIconVisible="false" />
-
-        <com.google.android.material.chip.Chip
-            android:id="@+id/chip_notice_done"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/notice_filter_done_label"
-            app:checkedIconVisible="false" />
-
-    </com.google.android.material.chip.ChipGroup>
-
-    <TextView
-        android:id="@+id/text_notice_legacy"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingStart="@dimen/screen_margin"
-        android:paddingTop="@dimen/space_s"
-        android:paddingEnd="@dimen/screen_margin"
-        android:text="@string/notice_center_legacy_hint"
-        android:textAppearance="@style/TextAppearance.Spark.Meta"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/text_notice_stale"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="?attr/colorSecondaryContainer"
-        android:paddingStart="@dimen/screen_margin"
-        android:paddingTop="@dimen/space_s"
-        android:paddingEnd="@dimen/screen_margin"
-        android:paddingBottom="@dimen/space_s"
-        android:text="@string/notice_center_stale"
-        android:textAppearance="@style/TextAppearance.Spark.Meta"
-        android:textColor="?attr/colorOnSecondaryContainer"
-        android:visibility="gone" />
-
-    <FrameLayout
+    <!-- Site notices -->
+    <LinearLayout
+        android:id="@+id/container_notice_site"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/group_notice_filters"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/space_m"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/space_m"
+            android:paddingBottom="0dp"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_notice_all"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:checked="true"
+                android:text="@string/notice_filter_all_label"
+                app:checkedIconVisible="false" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_notice_unread"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/notice_unread_label"
+                app:checkedIconVisible="false" />
+
+            <com.google.android.material.chip.Chip
+                android:id="@+id/chip_notice_done"
+                style="@style/Widget.Material3.Chip.Filter"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/notice_filter_done_label"
+                app:checkedIconVisible="false" />
+
+        </com.google.android.material.chip.ChipGroup>
+
+        <TextView
+            android:id="@+id/text_notice_legacy"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/screen_margin"
+            android:text="@string/notice_center_legacy_hint"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/text_notice_stale"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSecondaryContainer"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/screen_margin"
+            android:paddingBottom="@dimen/space_s"
+            android:text="@string/notice_center_stale"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
+            android:textColor="?attr/colorOnSecondaryContainer"
+            android:visibility="gone" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                android:id="@+id/swipe_notice_center"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/list_notice_center"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingBottom="24dp" />
+
+            </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+
+            <ProgressBar
+                android:id="@+id/progress_notice_center"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center" />
+
+            <LinearLayout
+                android:id="@+id/group_notice_message"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="@dimen/space_xl"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/text_notice_message"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/notice_center_error"
+                    android:textAppearance="@style/TextAppearance.Spark.Body" />
+
+                <Button
+                    android:id="@+id/button_notice_retry"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/space_l"
+                    android:text="@string/notice_center_retry" />
+
+            </LinearLayout>
+
+        </FrameLayout>
+    </LinearLayout>
+
+    <!-- Forum notifications -->
+    <FrameLayout
+        android:id="@+id/container_notice_forum"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone">
 
         <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-            android:id="@+id/swipe_notice_center"
+            android:id="@+id/swipe_forum_notifications"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
             <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/list_notice_center"
+                android:id="@+id/list_forum_notifications"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
-                android:paddingBottom="24dp" />
+                android:paddingBottom="@dimen/space_xxl" />
 
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
         <ProgressBar
-            android:id="@+id/progress_notice_center"
+            android:id="@+id/progress_forum_notifications"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center" />
 
         <LinearLayout
-            android:id="@+id/group_notice_message"
+            android:id="@+id/group_forum_notifications_message"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:gravity="center"
@@ -116,19 +203,20 @@
             android:visibility="gone">
 
             <TextView
-                android:id="@+id/text_notice_message"
+                android:id="@+id/text_forum_notifications_message"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:gravity="center"
-                android:text="@string/notice_center_error"
+                android:text="@string/forum_notifications_empty"
                 android:textAppearance="@style/TextAppearance.Spark.Body" />
 
             <Button
-                android:id="@+id/button_notice_retry"
+                android:id="@+id/button_forum_notifications_retry"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/space_l"
-                android:text="@string/notice_center_retry" />
+                android:text="@string/detail_retry"
+                android:visibility="gone" />
 
         </LinearLayout>
 

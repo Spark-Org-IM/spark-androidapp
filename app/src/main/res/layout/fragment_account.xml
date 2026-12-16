@@ -386,15 +386,6 @@
                 android:text="@string/account_manage_approvals" />
 
             <Button
-                android:id="@+id/button_account_groups"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="@string/account_manage_groups"
-                android:visibility="gone" />
-
-            <Button
                 android:id="@+id/button_account_sign_out"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

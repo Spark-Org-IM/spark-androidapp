@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Forum discussion list: search, tag filter, account row and paginated list. -->
+<!-- Forum discussion list: search field, tag filter and paginated list.
+     Signing in and out lives on the Account screen, not here. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -59,32 +60,6 @@
                 app:singleLine="true"
                 app:singleSelection="true" />
         </HorizontalScrollView>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="@dimen/screen_margin"
-            android:paddingEnd="@dimen/space_s">
-
-            <TextView
-                android:id="@+id/text_forum_account"
-                style="@style/TextAppearance.Spark.Meta"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:maxLines="2"
-                android:text="@string/forum_account_signed_out" />
-
-            <Button
-                android:id="@+id/button_forum_account"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="@dimen/touch_target"
-                android:minWidth="0dp"
-                android:text="@string/forum_login" />
-        </LinearLayout>
 
         <FrameLayout
             android:layout_width="match_parent"

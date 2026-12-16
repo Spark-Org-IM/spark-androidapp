@@ -14,30 +14,40 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
+import org.sparkorg.sparkorg.MainActivity
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppThemeManager
+import org.sparkorg.sparkorg.data.ForumNotification
+import org.sparkorg.sparkorg.data.ForumRepository
 import org.sparkorg.sparkorg.data.NoticeApi
 import org.sparkorg.sparkorg.databinding.ActivityNoticeCenterBinding
+import org.sparkorg.sparkorg.ui.forum.ForumNotificationAdapter
 import org.sparkorg.sparkorg.util.applyEdgeToEdge
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
 /**
- * Notice centre: paginated history, unread markers and "mark all read".
+ * Notice centre: two feeds in one screen.
  *
- * Reading and archiving are deliberately separate:
- *  - a tap opens the full notice in [NoticeDetailActivity] and marks it read;
- *  - a left swipe (or long press) archives it, with an undo snackbar;
- *  - nothing is ever deleted just by reading it.
+ *  - "Site": paginated notice history, unread markers and "mark all read".
+ *    Reading and archiving are deliberately separate: a tap opens the full
+ *    notice in [NoticeDetailActivity] and marks it read, a left swipe (or long
+ *    press) archives it with an undo snackbar, and nothing is deleted just by
+ *    reading it.
+ *  - "Forum": the signed-in Flarum user's notifications. They used to live in
+ *    a separate activity, which meant two places to check for the same thing.
  *
- * The last first page is cached, so the screen paints instantly and stays
- * readable when the network is down; a silent refresh then replaces it.
+ * The last first page of the site feed is cached, so the screen paints
+ * instantly and stays readable when the network is down; a silent refresh then
+ * replaces it.
  */
 class NoticeCenterActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityNoticeCenterBinding
     private val adapter = NoticeAdapter(::openNotice, ::archiveNotice)
+    private val forumAdapter = ForumNotificationAdapter(::openForumNotification)
 
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
@@ -45,6 +55,15 @@ class NoticeCenterActivity : AppCompatActivity() {
     private var generation = 0
     private var hasMore = false
     private var loadingMore = false
+
+    /** Forum notification pagination; separate from the site feed above. */
+    private var forumNextUrl: String? = null
+    private var forumGeneration = 0
+    private var forumLoadingMore = false
+    private var forumLoaded = false
+
+    /** Forum session state at the last resume; a change invalidates the tab. */
+    private var forumSignedIn = false
 
     /** Server-side offset of the next page; never derived from row count. */
     private var nextOffset = 0
@@ -88,6 +107,30 @@ class NoticeCenterActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         binding.toolbarNoticeCenter.setNavigationOnClickListener { finish() }
 
+        // Two sources share this screen: the site feed and the forum feed.
+        binding.tabNoticeCenter.addOnTabSelectedListener(
+            object : TabLayout.OnTabSelectedListener {
+                override fun onTabSelected(tab: TabLayout.Tab) = showTab(tab.position)
+                override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+                override fun onTabReselected(tab: TabLayout.Tab) = Unit
+            }
+        )
+        binding.listForumNotifications.layoutManager = LinearLayoutManager(this)
+        binding.listForumNotifications.adapter = forumAdapter
+        binding.swipeForumNotifications.setOnRefreshListener { reloadForum(fromSwipe = true) }
+        binding.listForumNotifications.addOnScrollListener(
+            object : RecyclerView.OnScrollListener() {
+                override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                    val manager = recyclerView.layoutManager as? LinearLayoutManager ?: return
+                    if (manager.findLastVisibleItemPosition() >= forumAdapter.itemCount - 3) {
+                        loadMoreForum()
+                    }
+                }
+            }
+        )
+        binding.buttonForumNotificationsRetry.setOnClickListener { reloadForum() }
+        showTab(0)
+
         binding.listNoticeCenter.layoutManager = LinearLayoutManager(this)
         binding.listNoticeCenter.adapter = adapter
         binding.swipeNoticeCenter.setOnRefreshListener { reload(fromSwipe = true) }
@@ -130,7 +173,11 @@ class NoticeCenterActivity : AppCompatActivity() {
                 true
             }
             R.id.action_notice_read_all -> {
-                markAllRead()
+                if (binding.tabNoticeCenter.selectedTabPosition == TAB_FORUM) {
+                    markForumAllRead()
+                } else {
+                    markAllRead()
+                }
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -358,12 +405,174 @@ class NoticeCenterActivity : AppCompatActivity() {
     }
 
     private fun updateTitle() {
+        if (binding.tabNoticeCenter.selectedTabPosition == TAB_FORUM) {
+            updateForumTitle()
+            return
+        }
         val unread = adapter.unreadCount()
         supportActionBar?.title = if (unread > 0) {
             getString(R.string.notice_center_title_unread, unread)
         } else {
             getString(R.string.notice_center_title)
         }
+    }
+
+    /**
+     * Reloads the forum tab when the session changed while this screen was
+     * in the background (signed in or out on the Account screen), so the tab
+     * never shows a stale "sign in first" note or the previous account's rows.
+     */
+    override fun onResume() {
+        super.onResume()
+        val signedIn = ForumRepository.isSignedIn(applicationContext)
+        if (signedIn == forumSignedIn) return
+        forumSignedIn = signedIn
+        forumLoaded = false
+        forumNextUrl = null
+        forumAdapter.submit(emptyList())
+        if (binding.tabNoticeCenter.selectedTabPosition == TAB_FORUM) {
+            reloadForum()
+        }
+    }
+
+    /* ── forum notifications (second tab) ───────────────────────────────── */
+
+    /** Shows the tab matching [position] and lazily loads the forum feed. */
+    private fun showTab(position: Int) {
+        val forum = position == TAB_FORUM
+        binding.containerNoticeSite.visibility = if (forum) View.GONE else View.VISIBLE
+        binding.containerNoticeForum.visibility = if (forum) View.VISIBLE else View.GONE
+        if (forum) {
+            if (!forumLoaded) reloadForum()
+            updateForumTitle()
+        } else {
+            updateTitle()
+            refreshChips()
+        }
+    }
+
+    private fun reloadForum(fromSwipe: Boolean = false) {
+        val context = applicationContext
+        if (!ForumRepository.isSignedIn(context)) {
+            forumLoaded = true
+            binding.progressForumNotifications.visibility = View.GONE
+            showForumMessage(R.string.forum_notifications_sign_in, retry = false)
+            updateForumTitle()
+            return
+        }
+        val requested = ++forumGeneration
+        forumLoadingMore = false
+        forumNextUrl = null
+        if (fromSwipe) {
+            binding.swipeForumNotifications.isRefreshing = true
+        } else {
+            binding.progressForumNotifications.visibility = View.VISIBLE
+            binding.groupForumNotificationsMessage.visibility = View.GONE
+        }
+        executor.execute {
+            val page = try {
+                ForumRepository.notifications(context)
+            } catch (e: Exception) {
+                null
+            }
+            handler.post {
+                if (isFinishing || requested != forumGeneration) return@post
+                binding.swipeForumNotifications.isRefreshing = false
+                binding.progressForumNotifications.visibility = View.GONE
+                if (page == null) {
+                    showForumMessage(R.string.forum_notifications_error, retry = true)
+                    return@post
+                }
+                forumLoaded = true
+                forumNextUrl = page.nextUrl
+                forumAdapter.submit(page.items)
+                if (page.items.isEmpty()) {
+                    showForumMessage(R.string.forum_notifications_empty, retry = false)
+                } else {
+                    binding.groupForumNotificationsMessage.visibility = View.GONE
+                }
+                updateForumTitle()
+            }
+        }
+    }
+
+    private fun loadMoreForum() {
+        if (forumLoadingMore) return
+        val url = forumNextUrl ?: return
+        forumLoadingMore = true
+        val requested = forumGeneration
+        executor.execute {
+            val page = try {
+                ForumRepository.notificationsPage(applicationContext, url)
+            } catch (e: Exception) {
+                null
+            }
+            handler.post {
+                if (isFinishing || requested != forumGeneration) return@post
+                forumLoadingMore = false
+                if (page == null) {
+                    toast(R.string.forum_notifications_error)
+                } else {
+                    forumNextUrl = page.nextUrl
+                    forumAdapter.append(page.items)
+                }
+                updateForumTitle()
+            }
+        }
+    }
+
+    private fun updateForumTitle() {
+        val unread = forumAdapter.unreadCount()
+        supportActionBar?.title = if (unread > 0) {
+            getString(R.string.forum_notifications_title_unread, unread)
+        } else {
+            getString(R.string.forum_notifications_title)
+        }
+    }
+
+    /** Opens the discussion behind a forum notification. */
+    private fun openForumNotification(item: ForumNotification) {
+        val id = item.discussionId
+        if (id.isNullOrBlank()) {
+            toast(R.string.forum_notifications_no_target)
+            return
+        }
+        markForumAllRead(silent = true)
+        startActivity(
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                putExtra(MainActivity.EXTRA_FORUM_DISCUSSION_ID, id)
+            }
+        )
+    }
+
+    private fun markForumAllRead(silent: Boolean = false) {
+        executor.execute {
+            val ok = try {
+                ForumRepository.markNotificationsRead(applicationContext)
+                true
+            } catch (e: Exception) {
+                false
+            }
+            handler.post {
+                if (isFinishing) return@post
+                if (ok) {
+                    forumAdapter.markAllRead()
+                    updateForumTitle()
+                    if (!silent) toast(R.string.forum_notifications_marked_read)
+                } else if (!silent) {
+                    toast(R.string.forum_notifications_error)
+                }
+            }
+        }
+    }
+
+    private fun showForumMessage(messageRes: Int, retry: Boolean) {
+        binding.progressForumNotifications.visibility = View.GONE
+        binding.groupForumNotificationsMessage.visibility = View.VISIBLE
+        binding.textForumNotificationsMessage.setText(messageRes)
+        binding.buttonForumNotificationsRetry.visibility =
+            if (retry) View.VISIBLE else View.GONE
     }
 
     /* ── states ─────────────────────────────────────────────────────────── */
@@ -393,5 +602,10 @@ class NoticeCenterActivity : AppCompatActivity() {
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
         executor.shutdownNow()
+    }
+
+    private companion object {
+        /** Second tab: the signed-in forum user's notifications. */
+        const val TAB_FORUM = 1
     }
 }

@@ -1,23 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Drawer entries grouped by function: the official site and the forum.
+<!-- Drawer entries, one flat list.
 
-     Every entry shares one checkable group so the rows can be highlighted by
-     MainActivity; section rows opt out with android:checkable="false" and act
-     only as expand/collapse buttons. The group is not exclusive because
-     MainActivity moves the highlight to the current destination itself.
-     The destinations are the only checkable items, in XML order. -->
+     Ordered by how often they are used: the site pages first, then the
+     forum. Section headers were removed on purpose: they added two rows that
+     needed expanding before the entries were reachable, and the highlight
+     already tells the user where they are. Only the current row is filled;
+     see @color/nav_item_background. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:showIn="navigation_view">
 
-    <group android:checkableBehavior="all">
+    <group android:checkableBehavior="single">
 
-        <!-- Official site: reading, searching and announcements. -->
-        <item
-            android:id="@+id/nav_section_official"
-            android:checkable="false"
-            android:icon="@drawable/ic_expand_more"
-            android:title="@string/menu_section_official" />
         <item
             android:id="@+id/nav_home"
             android:icon="@drawable/ic_home"
@@ -39,23 +33,13 @@
             android:icon="@drawable/ic_notification"
             android:title="@string/menu_notices" />
 
-        <!-- Forum: discussions, notifications and private messages. -->
-        <item
-            android:id="@+id/nav_section_forum"
-            android:checkable="false"
-            android:icon="@drawable/ic_expand_more"
-            android:title="@string/menu_section_forum" />
         <item
             android:id="@+id/nav_forum"
             android:icon="@drawable/ic_forum"
             android:title="@string/menu_forum" />
         <item
-            android:id="@+id/nav_forum_notifications"
-            android:icon="@drawable/ic_notification"
-            android:title="@string/menu_forum_notifications" />
-        <item
             android:id="@+id/nav_forum_messages"
-            android:icon="@drawable/ic_forum"
+            android:icon="@drawable/ic_mail"
             android:title="@string/menu_forum_messages" />
     </group>
 </menu>

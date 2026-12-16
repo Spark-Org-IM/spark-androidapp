@@ -20,47 +20,52 @@
             android:orientation="vertical"
             android:paddingBottom="@dimen/space_xl">
 
-            <!-- Brand header: logo, name and tagline on a soft brand wash. -->
+            <!-- Brand header: a compact row on the plain surface. Keeping it
+                 flat leaves the screen to the content instead of a large
+                 colour block. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_home_header"
-                android:gravity="center"
-                android:orientation="vertical"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
                 android:paddingStart="@dimen/screen_margin"
-                android:paddingTop="@dimen/space_xxl"
+                android:paddingTop="@dimen/space_l"
                 android:paddingEnd="@dimen/screen_margin"
-                android:paddingBottom="@dimen/space_xl">
+                android:paddingBottom="@dimen/space_s">
 
                 <ImageView
                     android:id="@+id/image_home_logo"
-                    android:layout_width="88dp"
-                    android:layout_height="88dp"
-                    android:layout_gravity="center_horizontal"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
                     android:background="@drawable/bg_brand_logo_plate"
                     android:contentDescription="@string/home_logo_desc"
-                    android:padding="12dp"
+                    android:padding="8dp"
                     android:scaleType="fitCenter"
                     android:src="@mipmap/ic_launcher" />
 
-                <TextView
-                    android:id="@+id/text_home_title"
-                    style="@style/TextAppearance.Spark.ScreenTitle"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="@dimen/space_l"
-                    android:text="@string/home_title" />
+                    android:layout_marginStart="@dimen/space_m"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/text_home_subtitle"
-                    style="@style/TextAppearance.Spark.Body"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/space_s"
-                    android:gravity="center"
-                    android:text="@string/home_subtitle"
-                    android:textAlignment="center" />
+                    <TextView
+                        android:id="@+id/text_home_title"
+                        style="@style/TextAppearance.Spark.ScreenTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/home_title" />
+
+                    <TextView
+                        android:id="@+id/text_home_subtitle"
+                        style="@style/TextAppearance.Spark.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/home_subtitle" />
+
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Latest news: the home-page picks, in pick order. Clicking one

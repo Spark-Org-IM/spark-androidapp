@@ -39,6 +39,9 @@ internal class ForumNotificationAdapter(
 
     fun hasItems(): Boolean = items.isNotEmpty()
 
+    /** Unread rows currently loaded; drives the tab title. */
+    fun unreadCount(): Int = items.count { !it.isRead }
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = ItemForumNotificationBinding.inflate(
             LayoutInflater.from(parent.context),

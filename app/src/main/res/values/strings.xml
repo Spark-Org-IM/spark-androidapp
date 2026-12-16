@@ -16,10 +16,7 @@
     <string name="menu_search">Search</string>
     <string name="menu_notices">Notices</string>
     <string name="menu_notices_unread">Notices (%1$d)</string>
-    <string name="menu_forum_notifications">Forum notifications</string>
     <string name="menu_forum_messages">Private messages</string>
-    <string name="menu_section_official">Official</string>
-    <string name="menu_section_forum">Forum</string>
     <string name="news_empty">No news yet.</string>
     <string name="news_group_inactive">Archived (%1$d)</string>
     <string name="news_group_inactive_toggle">Expand or collapse archived news</string>
@@ -47,14 +44,7 @@
     <string name="forum_search_hint">Search discussions</string>
     <string name="forum_search">Search</string>
     <string name="forum_tag_all">All</string>
-    <string name="forum_account_signed_out">Not signed in · browsing only</string>
-    <string name="forum_account_signed_in">Signed in as %1$s</string>
     <string name="forum_account_unnamed">forum user</string>
-    <string name="forum_login">Sign in</string>
-    <string name="forum_logout">Sign out</string>
-    <string name="forum_logout_title">Sign out of the forum?</string>
-    <string name="forum_logout_message">The forum token is removed from this device. Your main site account is not affected.</string>
-    <string name="forum_logout_confirm">Sign out</string>
     <string name="forum_cancel">Cancel</string>
     <string name="forum_retry">Retry</string>
     <string name="forum_empty">No discussions yet.</string>
@@ -126,7 +116,6 @@
     <string name="forum_notifications_title">Forum notifications</string>
     <string name="forum_notifications_empty">No notifications.</string>
     <string name="forum_notifications_error">Could not load notifications.</string>
-    <string name="forum_notifications_read_all">Mark all read</string>
     <string name="forum_notifications_marked_read">Notifications marked as read.</string>
     <string name="forum_notifications_no_target">This notification has no discussion to open.</string>
     <string name="forum_notification_generic">Forum notification</string>
@@ -281,10 +270,7 @@
     <string name="account_manage_edit_profile">Edit profile</string>
     <string name="account_manage_two_factor">Two-factor authentication</string>
     <string name="account_manage_tokens">Personal tokens</string>
-    <string name="account_manage_groups">User groups</string>
     <string name="account_manage_unsupported">This server does not support this feature.</string>
-    <string name="account_groups_title">User groups</string>
-    <string name="account_groups_close">Close</string>
     <string name="profile_edit_title">Edit profile</string>
     <string name="profile_edit_loading">Loading profile…</string>
     <string name="profile_edit_display_name">Display name</string>
@@ -499,7 +485,6 @@
     <string name="link_open_failed">No app can open this link.</string>
     <string name="settings_about_title">About</string>
     <string name="settings_about_line">Spark %1$s</string>
-    <string name="settings_about_message">Spark %1$s\n\nClient for the Spark site and forum. Cached content can be cleared at any time; your accounts and settings are kept.</string>
     <string name="settings_clear_cache">Clear cached content</string>
     <string name="settings_cache_cleared">Cache cleared.</string>
     <string name="instance_sync_confirm_title">Sync now?</string>
@@ -519,4 +504,23 @@
     <string name="notice_filter_all_label">All</string>
     <string name="notice_filter_done_label">Done</string>
     <string name="home_open_website">Open website</string>
+
+    <string name="notice_tab_site">Notices</string>
+    <string name="notice_tab_forum">Forum</string>
+    <string name="forum_notifications_sign_in">Sign in to the forum from Account first.</string>
+    <string name="forum_notifications_title_unread">Forum notifications (%1$d)</string>
+    <string name="settings_export_logs">Export logs (tar)</string>
+    <string name="settings_export_logs_hint">Diagnostic file; tokens, cookies and account details are removed.</string>
+    <string name="settings_export_logs_empty">No logs to export yet.</string>
+    <string name="settings_export_logs_failed">Could not export the logs.</string>
+    <string name="settings_logs_share_title">Share Spark logs</string>
+    <string name="settings_logging_hint">On: detailed logs, possibly private. Off: only errors with private data removed.</string>
+    <string name="about_intro">Client for the site and forum of Spark ORG, a student organisation for free software.</string>
+    <string name="about_copyright">Copyright © Spark ORG</string>
+    <string name="about_author">Made by Jianyin Li</string>
+    <string name="about_source">Source code</string>
+
+    <string name="about_source_url" translatable="false">github.com/Spark-Org-IM/spark-androidapp</string>
+
+    <string name="account_profile_groups">Groups: %1$s</string>
 </resources>

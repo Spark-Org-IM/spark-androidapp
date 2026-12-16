@@ -29,6 +29,10 @@ class SparkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // Bind logging before anything else so process-start failures (push
+        // registration, address sync) reach the exported log as well.
+        AppLog.init(this)
+
         // No-op below Android 12; below that the built-in theme is used.
         ThemeColorManager.install(this)
 

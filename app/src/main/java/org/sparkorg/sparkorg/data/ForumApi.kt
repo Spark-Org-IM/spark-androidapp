@@ -87,7 +87,10 @@ internal object ForumApi {
         params.add("sort" to "number")
         // Flarum 1.x only exposes likes as a relationship, so both the id of
         // the signed-in user and this include are needed to resolve "isLiked".
-        params.add("include" to "likes")
+        // `user` is requested too: passing any include replaces Flarum's
+        // default includes, and without it every post lost its author name
+        // and avatar ("论坛用户").
+        params.add("include" to "user,likes")
         params.add("page[limit]" to PAGE_LIMIT.toString())
         params.add("page[offset]" to "0")
         val json = requestJson(
