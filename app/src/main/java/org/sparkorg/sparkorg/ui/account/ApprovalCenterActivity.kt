@@ -439,13 +439,11 @@ class ApprovalCenterActivity : AppCompatActivity() {
         /** Set by the notification buttons; the row to open on arrival. */
         const val EXTRA_APPROVAL_ID = "approval_id"
         const val EXTRA_APPROVAL_DENY = "approval_deny"
-    }
 
-    private companion object {
         /** List poll interval; the server asks for 2–3 seconds. */
-        const val REFRESH_INTERVAL_MS = 2_500L
+        private const val REFRESH_INTERVAL_MS = 2_500L
 
         /** Countdown refresh; independent of the network. */
-        const val TICK_INTERVAL_MS = 1_000L
+        private const val TICK_INTERVAL_MS = 1_000L
     }
 }
