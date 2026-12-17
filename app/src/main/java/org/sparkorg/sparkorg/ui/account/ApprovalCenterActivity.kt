@@ -1,6 +1,7 @@
 package org.sparkorg.sparkorg.ui.account
 
 import android.content.DialogInterface
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -70,6 +71,16 @@ class ApprovalCenterActivity : AppCompatActivity() {
      */
     private var lastActionAtMs = 0L
 
+    /**
+     * Request a notification asked us to focus (0 = plain list). The code
+     * dialog opens after the first successful refresh, so the request is known
+     * to be live before the user types anything.
+     */
+    private var focusId = 0L
+
+    /** True once [focusId] has been resolved (dialog shown or reported gone). */
+    private var focusHandled = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AppLanguageManager.applyStoredLanguage(this)
@@ -87,8 +98,26 @@ class ApprovalCenterActivity : AppCompatActivity() {
         binding.listApprovals.layoutManager = LinearLayoutManager(this)
         binding.listApprovals.adapter = adapter
 
+        focusId = intent?.getLongExtra(EXTRA_APPROVAL_ID, 0L) ?: 0L
+
         if (SiteAuthApi.credential(applicationContext) == null) {
             showEmpty(R.string.approvals_sign_in)
+        }
+    }
+
+    /**
+     * A notification can arrive while this screen is already open (the
+     * PendingIntent uses CLEAR_TOP); retarget the code dialog instead of
+     * ignoring the tap.
+     */
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        focusId = intent?.getLongExtra(EXTRA_APPROVAL_ID, 0L) ?: 0L
+        focusHandled = false
+        if (focusId > 0L) {
+            // The current list may predate the notification; refresh now.
+            scheduleRefresh(0L)
         }
     }
 
@@ -171,6 +200,28 @@ class ApprovalCenterActivity : AppCompatActivity() {
         knownIds.addAll(current)
         adapter.submit(requests)
         if (requests.isEmpty()) showEmpty(R.string.approvals_empty) else hideEmpty()
+        resolveFocus(requests)
+    }
+
+    /**
+     * Opens the code dialog for the request a notification pointed at.
+     *
+     * Runs only after a successful list refresh, so a request that already
+     * disappeared is reported as handled instead of offering a dead dialog.
+     */
+    private fun resolveFocus(requests: List<ApprovalRequest>) {
+        if (focusHandled || focusId <= 0L) return
+        // An approve/deny is in flight; resolve on a later refresh.
+        if (submitting) return
+        val id = focusId
+        focusHandled = true
+        focusId = 0L
+        val target = requests.firstOrNull { it.id == id }
+        if (target != null) {
+            showCodeDialog(target)
+        } else {
+            alert(R.string.approvals_handled)
+        }
     }
 
     private fun parse(array: org.json.JSONArray?): List<ApprovalRequest> {
@@ -379,11 +430,14 @@ class ApprovalCenterActivity : AppCompatActivity() {
         executor.shutdownNow()
     }
 
-    private companion object {
+    companion object {
+        /** Extra set by the approval notification: focus this request. */
+        const val EXTRA_APPROVAL_ID = "approval_id"
+
         /** List poll interval; the server asks for 2–3 seconds. */
-        const val REFRESH_INTERVAL_MS = 2_500L
+        private const val REFRESH_INTERVAL_MS = 2_500L
 
         /** Countdown refresh; independent of the network. */
-        const val TICK_INTERVAL_MS = 1_000L
+        private const val TICK_INTERVAL_MS = 1_000L
     }
 }

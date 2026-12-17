@@ -154,14 +154,7 @@ internal object PushNotifications {
             return
         }
 
-        val open = PendingIntent.getActivity(
-            context,
-            approvalNotificationId(approval.id),
-            Intent(context, ApprovalCenterActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val open = openApprovalFor(context, approval.id)
 
         // RemoteInput's result PendingIntent must be MUTABLE on Android 12+.
         val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -252,8 +245,84 @@ internal object PushNotifications {
             .notify(approvalNotificationId(approval.id), builder.build())
     }
 
+    /**
+     * Replaces a pending-approval notification with its outcome.
+     *
+     * This is NOT just cosmetic. After an inline reply Android holds the
+     * notification open (`LIFETIME_EXTENDED_BY_DIRECT_REPLY`) until the app
+     * posts an update with the same notification id; a bare `cancel()` is
+     * ignored while that hold is active. The old code cancelled on success, so
+     * the shade kept showing the request (and its reply field) as if nothing
+     * had happened. Posting a short-lived result both releases the hold and
+     * leaves a visible answer for [timeoutMs], which matters because a toast
+     * is drawn behind the notification shade.
+     */
+    @SuppressLint("MissingPermission")
+    fun showApprovalResult(
+        context: Context,
+        id: Long,
+        outcome: CharSequence,
+        detail: CharSequence,
+        timeoutMs: Long
+    ) {
+        if (id <= 0L || !canPost(context)) return
+        ensureApprovalChannel(context)
+
+        val builder = NotificationCompat.Builder(context, APPROVAL_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(outcome)
+            .setAutoCancel(true)
+            .setContentIntent(openApprovalList(context))
+            .setCategory(NotificationCompat.CATEGORY_EVENT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setOnlyAlertOnce(true)
+            .setTimeoutAfter(timeoutMs)
+        if (detail.isNotBlank()) {
+            builder
+                .setContentText(detail)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+        }
+
+        NotificationManagerCompat.from(context)
+            .notify(approvalNotificationId(id), builder.build())
+    }
+
     /** Removes the notification for a request that was handled elsewhere. */
     fun cancelApproval(context: Context, id: Long) {
         NotificationManagerCompat.from(context).cancel(approvalNotificationId(id))
     }
+
+    /**
+     * Opens the approval screen focused on [id]: the screen refreshes first,
+     * then asks for the consent code for exactly this request. A tap on the
+     * notification therefore always reaches a working input, even if the
+     * shade does not offer the inline reply field.
+     */
+    private fun openApprovalFor(context: Context, id: Long): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            approvalNotificationId(id),
+            Intent(context, ApprovalCenterActivity::class.java).apply {
+                // A per-request data URI keeps PendingIntents for different
+                // requests distinct: extras are ignored when the system compares
+                // intents, so two requests sharing a request code would
+                // otherwise resolve to the same PendingIntent.
+                data = Uri.parse("spark://approvals/$id")
+                putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_ID, id)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    /** Plain "open the list" intent for a finished request. */
+    private fun openApprovalList(context: Context): PendingIntent =
+        PendingIntent.getActivity(
+            context,
+            1,
+            Intent(context, ApprovalCenterActivity::class.java).apply {
+                data = Uri.parse("spark://approvals")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 }

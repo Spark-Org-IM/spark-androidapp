@@ -23,8 +23,13 @@ import java.util.concurrent.Executors
  *
  * The work runs in a background executor but the process is kept alive with
  * `goAsync()`, so a result still arrives if the app is not in the foreground.
- * Feedback is a toast plus an updated notification; a handled request removes
- * its own notification.
+ *
+ * Every outcome REPLACES the notification with a short-lived result instead of
+ * cancelling it: after an inline reply the system keeps the notification on
+ * screen until the app posts an update with the same id, so a plain cancel
+ * looks like the tap did nothing. Result text is also the only feedback the
+ * user can actually read while the shade is open, because toasts are drawn
+ * behind it.
  *
  * Nothing here trusts the notification: the server is still the authority and
  * every error is mapped from its response.
@@ -35,12 +40,13 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         val id = intent.getLongExtra(EXTRA_ID, 0L)
         if (id <= 0L) return
+        AppLog.i(TAG, "action=$action id=$id")
         val appContext = context.applicationContext
         val pending = goAsync()
         executor.execute {
             try {
                 when (action) {
-                    ACTION_DENY -> deny(appContext, id)
+                    ACTION_DENY -> deny(appContext, intent, id)
                     ACTION_APPROVE -> {
                         val code = RemoteInput.getResultsFromIntent(intent)
                             ?.getCharSequence(EXTRA_CODE)
@@ -61,19 +67,24 @@ class ApprovalActionReceiver : BroadcastReceiver() {
 
     private fun approve(context: Context, intent: Intent, id: Long, raw: String) {
         val credential = SiteAuthApi.credential(context) ?: run {
-            toast(context, R.string.approvals_sign_in)
+            result(context, intent, R.string.approvals_sign_in, RESULT_LONG)
             return
         }
         val code = normalizeCode(raw)
         if (code == null) {
-            toast(context, R.string.approvals_code_invalid_format)
-            repost(context, intent, string(context, R.string.approvals_code_invalid_format))
+            val message = string(context, R.string.approvals_code_invalid_format)
+            toast(context, message)
+            repost(context, intent, message)
             return
         }
         val response = SiteAuthApi.approve(baseUrl(context), credential, id, code)
         if (response.status in 200..299) {
-            PushNotifications.cancelApproval(context, id)
+            result(context, intent, R.string.approvals_approved, RESULT_SHORT)
             toast(context, R.string.approvals_approved)
+            return
+        }
+        if (response.status == HttpURLConnection.HTTP_UNAUTHORIZED) {
+            result(context, intent, R.string.approvals_sign_in, RESULT_LONG)
             return
         }
         val error = response.body?.optJSONObject("error")
@@ -82,58 +93,89 @@ class ApprovalActionReceiver : BroadcastReceiver() {
                 val remaining = (error?.optInt("remaining", -1) ?: -1).coerceAtLeast(0)
                 val message = string(context, R.string.approvals_code_wrong, remaining)
                 toast(context, message)
+                // Re-post the request so the code can be typed again; this also
+                // releases the direct-reply hold the inline field leaves behind.
                 repost(context, intent, message)
             }
             "approval_locked" -> {
-                PushNotifications.cancelApproval(context, id)
+                result(context, intent, R.string.approvals_code_locked, RESULT_MEDIUM)
                 toast(context, R.string.approvals_code_locked)
             }
             "invalid_request" -> {
-                toast(context, R.string.approvals_code_invalid_format)
-                repost(context, intent, string(context, R.string.approvals_code_invalid_format))
+                val message = string(context, R.string.approvals_code_invalid_format)
+                toast(context, message)
+                repost(context, intent, message)
             }
             "forbidden", "cross_origin" -> {
-                PushNotifications.cancelApproval(context, id)
+                result(context, intent, R.string.approvals_code_forbidden, RESULT_LONG)
                 toast(context, R.string.approvals_code_forbidden)
             }
             "not_found", "approval_not_pending", "approval_expired" -> {
-                PushNotifications.cancelApproval(context, id)
+                result(context, intent, R.string.approvals_handled, RESULT_MEDIUM)
                 toast(context, R.string.approvals_handled)
             }
             "rate_limited" -> {
                 val retry = error?.optInt("retryAfter", 0) ?: 0
-                toast(context, string(context, R.string.approvals_rate_limited, retry))
-                repost(context, intent, string(context, R.string.approvals_rate_limited, retry))
+                val message = string(context, R.string.approvals_rate_limited, retry)
+                toast(context, message)
+                repost(context, intent, message)
             }
             else -> {
-                toast(context, R.string.approvals_approve_failed)
-                repost(context, intent, string(context, R.string.approvals_approve_failed))
+                val message = string(context, R.string.approvals_approve_failed)
+                toast(context, message)
+                // A transient failure (offline, 5xx) leaves the request usable,
+                // so keep the action available for a retry.
+                repost(context, intent, message)
             }
         }
     }
 
     /* ── deny ───────────────────────────────────────────────────────────── */
 
-    private fun deny(context: Context, id: Long) {
+    private fun deny(context: Context, intent: Intent, id: Long) {
         val credential = SiteAuthApi.credential(context) ?: run {
-            toast(context, R.string.approvals_sign_in)
+            result(context, intent, R.string.approvals_sign_in, RESULT_LONG)
             return
         }
         val response = SiteAuthApi.deny(baseUrl(context), credential, id)
         when {
             response.status in 200..299 -> {
-                PushNotifications.cancelApproval(context, id)
+                result(context, intent, R.string.approvals_denied, RESULT_SHORT)
                 toast(context, R.string.approvals_denied)
             }
             response.status == HttpURLConnection.HTTP_NOT_FOUND -> {
-                PushNotifications.cancelApproval(context, id)
+                result(context, intent, R.string.approvals_handled, RESULT_MEDIUM)
                 toast(context, R.string.approvals_handled)
+            }
+            response.status == HttpURLConnection.HTTP_UNAUTHORIZED -> {
+                result(context, intent, R.string.approvals_sign_in, RESULT_LONG)
             }
             else -> toast(context, R.string.approvals_deny_failed)
         }
     }
 
     /* ── helpers ────────────────────────────────────────────────────────── */
+
+    /**
+     * Replaces the notification with the outcome. Must be a notification (not
+     * `cancelApproval`): the system ignores cancels while an inline reply is
+     * being confirmed, and this is the only readable feedback in the shade.
+     */
+    private fun result(context: Context, intent: Intent, outcomeRes: Int, timeoutMs: Long) {
+        val id = intent.getLongExtra(EXTRA_ID, 0L)
+        if (id <= 0L) return
+        val detail = listOf(
+            intent.getStringExtra(EXTRA_DETAIL).orEmpty(),
+            intent.getStringExtra(EXTRA_IP).orEmpty()
+        ).filter { it.isNotBlank() }.joinToString(" · ")
+        PushNotifications.showApprovalResult(
+            context,
+            id,
+            context.getString(outcomeRes),
+            detail,
+            timeoutMs
+        )
+    }
 
     /**
      * Rebuilds the notification with an explanation (wrong code, rate limit,
@@ -145,7 +187,7 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         if (id <= 0L) return
         if (deadline in 1..System.currentTimeMillis()) {
             // The 5-minute window closed while we were talking to the server.
-            PushNotifications.cancelApproval(context, id)
+            result(context, intent, R.string.approvals_handled, RESULT_MEDIUM)
             toast(context, R.string.approvals_handled)
             return
         }
@@ -197,6 +239,11 @@ class ApprovalActionReceiver : BroadcastReceiver() {
         const val EXTRA_USER_AGENT = "approval_user_agent"
         const val EXTRA_EXPIRES_AT = "approval_expires_at"
         const val EXTRA_CODE = "approval_code"
+
+        /** How long the result notification stays on screen. */
+        private const val RESULT_SHORT = 4_000L
+        private const val RESULT_MEDIUM = 8_000L
+        private const val RESULT_LONG = 15_000L
 
         private const val TAG = "ApprovalAction"
 
