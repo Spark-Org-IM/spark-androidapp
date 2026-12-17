@@ -57,6 +57,10 @@
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.TokenListActivity"
             android:exported="false" />
+        <!-- Notification actions for phone approvals open this screen. Inline
+             broadcast/RemoteInput actions were removed in 0.5.3: some ROMs
+             (HONOR MagicOS) never deliver them, so the decision always happens
+             in the activity. -->
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity"
             android:exported="false" />
@@ -79,14 +83,6 @@
                 <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
             </intent-filter>
         </service>
-
-        <!-- Notification actions for phone approvals: denying or replying with
-             the consent code must work without opening the app, so the work
-             happens in this receiver. Not exported; only this app's own
-             PendingIntents reach it. -->
-        <receiver
-            android:name="org.sparkorg.sparkorg.push.ApprovalActionReceiver"
-            android:exported="false" />
 
         <!-- AppCompat persists the per-app locale on API 32 and below through
              this metadata holder; Android 13+ uses localeConfig instead. -->

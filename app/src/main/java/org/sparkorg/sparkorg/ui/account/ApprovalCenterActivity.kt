@@ -1,6 +1,7 @@
 package org.sparkorg.sparkorg.ui.account
 
 import android.content.DialogInterface
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -65,6 +66,13 @@ class ApprovalCenterActivity : AppCompatActivity() {
     private val knownIds = mutableSetOf<Long>()
 
     /**
+     * Request the notification pointed at, plus whether the user tapped
+     * "deny". Consumed once so polling never reopens the dialog.
+     */
+    private var focusId = 0L
+    private var focusDeny = false
+
+    /**
      * Timestamp of the last approve/deny. A list response that started before
      * it is discarded: it may still contain the row the user just handled.
      */
@@ -87,8 +95,43 @@ class ApprovalCenterActivity : AppCompatActivity() {
         binding.listApprovals.layoutManager = LinearLayoutManager(this)
         binding.listApprovals.adapter = adapter
 
+        readFocus(intent)
+
         if (SiteAuthApi.credential(applicationContext) == null) {
             showEmpty(R.string.approvals_sign_in)
+        }
+    }
+
+    /* ── opened from a notification ─────────────────────────────────────── */
+
+    /**
+     * The notification's buttons carry the request id and the direction, so the
+     * user lands straight in the dialog instead of hunting for the row. Reading
+     * extras is safe: only this app's own PendingIntents launch this screen.
+     */
+    private fun readFocus(intent: Intent?) {
+        val id = intent?.getLongExtra(EXTRA_APPROVAL_ID, 0L) ?: 0L
+        focusId = if (id > 0L) id else 0L
+        focusDeny = intent?.getBooleanExtra(EXTRA_APPROVAL_DENY, false) == true
+    }
+
+    /** Opens the code (or deny) dialog for the focused request, once. */
+    private fun actOnFocus(request: ApprovalRequest) {
+        focusId = 0L
+        if (focusDeny) confirmDeny(request) else showCodeDialog(request)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        readFocus(intent)
+        if (focusId <= 0L) return
+        // Already loaded? Act at once. Otherwise the next poll delivers the row.
+        val known = adapter.snapshot().firstOrNull { it.id == focusId }
+        if (known != null) {
+            actOnFocus(known)
+        } else {
+            scheduleRefresh(0L)
         }
     }
 
@@ -171,6 +214,19 @@ class ApprovalCenterActivity : AppCompatActivity() {
         knownIds.addAll(current)
         adapter.submit(requests)
         if (requests.isEmpty()) showEmpty(R.string.approvals_empty) else hideEmpty()
+
+        // Arrived from a notification? Open that row's dialog now that the list
+        // is authoritative. A request the server no longer lists is gone.
+        val focus = focusId
+        if (focus > 0L) {
+            focusId = 0L
+            val request = requests.firstOrNull { it.id == focus }
+            if (request != null) {
+                actOnFocus(request)
+            } else {
+                alert(R.string.approvals_handled)
+            }
+        }
     }
 
     private fun parse(array: org.json.JSONArray?): List<ApprovalRequest> {
@@ -377,6 +433,12 @@ class ApprovalCenterActivity : AppCompatActivity() {
         super.onDestroy()
         handler.removeCallbacksAndMessages(null)
         executor.shutdownNow()
+    }
+
+    companion object {
+        /** Set by the notification buttons; the row to open on arrival. */
+        const val EXTRA_APPROVAL_ID = "approval_id"
+        const val EXTRA_APPROVAL_DENY = "approval_deny"
     }
 
     private companion object {

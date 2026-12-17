@@ -12,10 +12,8 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
 import org.sparkorg.sparkorg.R
-import org.sparkorg.sparkorg.push.ApprovalActionReceiver
 import org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity
 import org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity
 
@@ -128,19 +126,24 @@ internal object PushNotifications {
     }
 
     /**
-     * Shows one browser request: tap to open the approval screen, deny inline,
-     * or reply with the 2-character code to approve.
+     * Shows one browser request. Every button opens the approval screen: the
+     * decision (and the 2-character code) always happens in the app.
+     *
+     * Inline broadcast actions were used up to 0.5.2 and never fired on some
+     * ROMs: on HONOR MagicOS (Android 15) tapping the RemoteInput "approve"
+     * button neither showed the reply field nor delivered the broadcast, so the
+     * app logged no request at all and the browser never got its approval.
+     * Launching the activity is the one path every launcher honours, and the
+     * screen also shows the server's answer.
      *
      * [expiresAtMs] is an absolute deadline (0 = now + `expiresIn`); the
      * notification removes itself at that moment so an unreachable server
-     * cannot leave a dead request on screen. [errorText] is the previous
-     * wrong-code / rate-limit answer when this is a re-post.
+     * cannot leave a dead request on screen.
      */
     @SuppressLint("MissingPermission")
     fun showApproval(
         context: Context,
         approval: ApprovalPush,
-        errorText: String? = null,
         expiresAtMs: Long = 0L
     ) {
         if (!canPost(context)) return
@@ -154,50 +157,25 @@ internal object PushNotifications {
             return
         }
 
+        val list = approvalIntent(context, null, false)
         val open = PendingIntent.getActivity(
             context,
-            approvalNotificationId(approval.id),
-            Intent(context, ApprovalCenterActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            },
+            1,
+            list,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-
-        // RemoteInput's result PendingIntent must be MUTABLE on Android 12+.
-        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            PendingIntent.FLAG_MUTABLE
-        } else {
-            0
-        }
-        val extras = Intent().apply {
-            putExtra(ApprovalActionReceiver.EXTRA_ID, approval.id)
-            putExtra(ApprovalActionReceiver.EXTRA_KIND, approval.kind)
-            putExtra(ApprovalActionReceiver.EXTRA_DETAIL, approval.detail)
-            putExtra(ApprovalActionReceiver.EXTRA_IP, approval.ip)
-            putExtra(ApprovalActionReceiver.EXTRA_USER_AGENT, approval.userAgent)
-            putExtra(ApprovalActionReceiver.EXTRA_EXPIRES_AT, deadline)
-        }
-        val deny = PendingIntent.getBroadcast(
+        val deny = PendingIntent.getActivity(
             context,
             approvalNotificationId(approval.id),
-            Intent(context, ApprovalActionReceiver::class.java).apply {
-                action = ApprovalActionReceiver.ACTION_DENY
-                putExtras(extras)
-            },
+            approvalIntent(context, approval.id, deny = true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val approve = PendingIntent.getBroadcast(
+        val approve = PendingIntent.getActivity(
             context,
             approvalNotificationId(approval.id) + 1,
-            Intent(context, ApprovalActionReceiver::class.java).apply {
-                action = ApprovalActionReceiver.ACTION_APPROVE
-                putExtras(extras)
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or mutable
+            approvalIntent(context, approval.id, deny = false),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val reply = RemoteInput.Builder(ApprovalActionReceiver.EXTRA_CODE)
-            .setLabel(context.getString(R.string.approvals_code_hint))
-            .build()
 
         val kindTitle = context.getString(
             if (approval.isLogin) R.string.approvals_push_title_login
@@ -215,10 +193,6 @@ internal object PushNotifications {
                 if (isNotEmpty()) append('\n')
                 append(meta)
             }
-            if (!errorText.isNullOrBlank()) {
-                if (isNotEmpty()) append("\n\n")
-                append(errorText)
-            }
             append('\n')
             append(context.getString(R.string.approvals_push_hint))
         }
@@ -233,7 +207,6 @@ internal object PushNotifications {
             .setCategory(NotificationCompat.CATEGORY_EVENT)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setOnlyAlertOnce(errorText.isNullOrBlank())
             .setTimeoutAfter(remaining)
             .addAction(
                 0,
@@ -241,16 +214,43 @@ internal object PushNotifications {
                 deny
             )
             .addAction(
-                NotificationCompat.Action.Builder(
-                    0,
-                    context.getString(R.string.approvals_approve),
-                    approve
-                ).addRemoteInput(reply).setAllowGeneratedReplies(false).build()
+                0,
+                context.getString(R.string.approvals_approve),
+                approve
             )
 
         NotificationManagerCompat.from(context)
             .notify(approvalNotificationId(approval.id), builder.build())
     }
+
+    /**
+     * Builds the approval-screen intent for one request.
+     *
+     * The data URI is not decorative: the system ignores extras when it
+     * compares intents, so approve and deny for the same request would resolve
+     * to one PendingIntent and share whichever extras were written last. A
+     * distinct data URI keeps them separate (and also separates requests).
+     * SINGLE_TOP makes the running screen receive onNewIntent instead of being
+     * rebuilt, so tapping a second notification does not lose the current one.
+     */
+    private fun approvalIntent(context: Context, id: Long?, deny: Boolean): Intent =
+        Intent(context, ApprovalCenterActivity::class.java).apply {
+            data = Uri.parse(
+                when (id) {
+                    null -> "spark://approvals"
+                    else -> "spark://approvals/$id" + if (deny) "/deny" else "/approve"
+                }
+            )
+            if (id != null) {
+                putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_ID, id)
+                putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_DENY, deny)
+            }
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
+            )
+        }
 
     /** Removes the notification for a request that was handled elsewhere. */
     fun cancelApproval(context: Context, id: Long) {

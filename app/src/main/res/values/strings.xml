@@ -480,7 +480,7 @@
     <string name="push_channel_approval_description">Browser sign-ins and sudo elevations waiting for this phone.</string>
     <string name="approvals_push_title_login">Sign-in request</string>
     <string name="approvals_push_title_sudo">Sudo elevation</string>
-    <string name="approvals_push_hint">Tap to open. Reply with the 2-character code shown in the browser to approve.</string>
+    <string name="approvals_push_hint">Tap to open. Approving in the app asks for the 2-character code shown in the browser.</string>
 
     <string name="link_open_failed">No app can open this link.</string>
     <string name="settings_about_title">About</string>

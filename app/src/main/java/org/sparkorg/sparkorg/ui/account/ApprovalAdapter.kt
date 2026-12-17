@@ -53,6 +53,9 @@ internal class ApprovalAdapter(
         notifyDataSetChanged()
     }
 
+    /** Copy of the current rows, for resolving a notification's target. */
+    fun snapshot(): List<ApprovalRequest> = ArrayList(items)
+
     /** Drops one row locally, so a handled request disappears immediately. */
     fun remove(id: Long) {
         val index = items.indexOfFirst { it.id == id }
