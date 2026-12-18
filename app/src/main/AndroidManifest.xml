@@ -64,9 +64,14 @@
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity"
             android:exported="false" />
+        <!-- Own task, never listed in recents: the prompt is a dialog, not a
+             screen, and must not leave a black card behind. Removing its task
+             returns to the app if it was open, otherwise to the launcher. -->
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.ApprovalPromptActivity"
             android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="org.sparkorg.sparkorg.approval"
             android:theme="@style/Theme.Spark.ApprovalPrompt" />
 
         <!-- Forum screens reached from the drawer. -->

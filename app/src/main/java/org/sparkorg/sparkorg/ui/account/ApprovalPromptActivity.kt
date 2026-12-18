@@ -63,7 +63,7 @@ class ApprovalPromptActivity : AppCompatActivity() {
         denyRequest = intent.getBooleanExtra(EXTRA_DENY, false)
 
         if (requestId <= 0L) {
-            finish()
+            close()
             return
         }
         if (SiteAuthApi.credential(applicationContext) == null) {
@@ -72,6 +72,19 @@ class ApprovalPromptActivity : AppCompatActivity() {
             openList()
             return
         }
+
+        // The banner disappears at the server's deadline; a prompt that outlived
+        // it could only answer "expired", so close at the same moment.
+        val deadline = intent.getLongExtra(EXTRA_EXPIRES_AT, 0L)
+        if (deadline > 0L) {
+            val left = deadline - System.currentTimeMillis()
+            if (left <= 0L) {
+                close()
+                return
+            }
+            handler.postDelayed({ close() }, left)
+        }
+
         if (denyRequest) showDenyPrompt() else showCodePrompt(null)
     }
 
@@ -106,7 +119,7 @@ class ApprovalPromptActivity : AppCompatActivity() {
             .setMessage(message)
             .setView(input)
             .setPositiveButton(R.string.approvals_approve, null)
-            .setNegativeButton(R.string.account_cancel) { _, _ -> finish() }
+            .setNegativeButton(R.string.account_cancel) { _, _ -> close() }
             .setNeutralButton(R.string.approvals_open_list) { _, _ -> openList() }
             .create()
         shown.setOnShowListener {
@@ -119,7 +132,7 @@ class ApprovalPromptActivity : AppCompatActivity() {
                 approve(code)
             }
         }
-        shown.setOnCancelListener { finish() }
+        shown.setOnCancelListener { close() }
         shown.show()
         dialog = shown
         input.requestFocus()
@@ -130,10 +143,10 @@ class ApprovalPromptActivity : AppCompatActivity() {
             .setTitle(R.string.approvals_deny_title)
             .setMessage(R.string.approvals_deny_message)
             .setPositiveButton(R.string.approvals_deny) { _, _ -> deny() }
-            .setNegativeButton(R.string.account_cancel) { _, _ -> finish() }
+            .setNegativeButton(R.string.account_cancel) { _, _ -> close() }
             .setNeutralButton(R.string.approvals_open_list) { _, _ -> openList() }
             .create()
-        shown.setOnCancelListener { finish() }
+        shown.setOnCancelListener { close() }
         shown.show()
         dialog = shown
     }
@@ -164,7 +177,7 @@ class ApprovalPromptActivity : AppCompatActivity() {
             handler.post {
                 if (isFinishing || isDestroyed) return@post
                 submitting = false
-                handler.removeCallbacksAndMessages(null)
+                handler.removeCallbacks(timeoutRunnable)
                 handleApproval(response)
             }
         }
@@ -174,7 +187,7 @@ class ApprovalPromptActivity : AppCompatActivity() {
         if (response.status in 200..299) {
             PushNotifications.cancelApproval(this, requestId)
             toast(R.string.approvals_approved)
-            finish()
+            close()
             return
         }
         val error = response.body?.optJSONObject("error")
@@ -212,12 +225,12 @@ class ApprovalPromptActivity : AppCompatActivity() {
             handler.post {
                 if (isFinishing || isDestroyed) return@post
                 submitting = false
-                handler.removeCallbacksAndMessages(null)
+                handler.removeCallbacks(timeoutRunnable)
                 when {
                     response.status in 200..299 -> {
                         PushNotifications.cancelApproval(this, requestId)
                         toast(R.string.approvals_denied)
-                        finish()
+                        close()
                     }
                     response.status == HttpURLConnection.HTTP_NOT_FOUND ->
                         handled(R.string.approvals_handled)
@@ -232,11 +245,15 @@ class ApprovalPromptActivity : AppCompatActivity() {
      * busy line is replaced with the failure message after [TIMEOUT_MS].
      */
     private fun guardTimeout() {
-        handler.postDelayed({
-            if (!submitting) return@postDelayed
-            submitting = false
-            finishWithAlert(getString(R.string.approvals_approve_failed))
-        }, TIMEOUT_MS)
+        handler.removeCallbacks(timeoutRunnable)
+        handler.postDelayed(timeoutRunnable, TIMEOUT_MS)
+    }
+
+    /** One-shot failure message for a submit that never answers. */
+    private val timeoutRunnable = Runnable {
+        if (!submitting) return@Runnable
+        submitting = false
+        finishWithAlert(getString(R.string.approvals_approve_failed))
     }
 
     /* ── helpers ────────────────────────────────────────────────────────── */
@@ -251,9 +268,9 @@ class ApprovalPromptActivity : AppCompatActivity() {
         dialog?.dismiss()
         dialog = MaterialAlertDialogBuilder(this)
             .setMessage(message)
-            .setPositiveButton(android.R.string.ok) { _, _ -> finish() }
+            .setPositiveButton(android.R.string.ok) { _, _ -> close() }
             .create()
-        dialog?.setOnCancelListener { finish() }
+        dialog?.setOnCancelListener { close() }
         dialog?.show()
     }
 
@@ -267,11 +284,24 @@ class ApprovalPromptActivity : AppCompatActivity() {
     private fun openList() {
         startActivity(
             Intent(this, ApprovalCenterActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_ID, requestId)
                 putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_DENY, denyRequest)
             }
         )
-        finish()
+        close()
+    }
+
+    /**
+     * Closes the prompt.
+     *
+     * The prompt lives in its own task (`excludeFromRecents`, separate
+     * affinity), so it never leaves a black card in recents. Removing that task
+     * returns to whatever was in front before: the app if it was already open,
+     * otherwise the launcher. The app's own task is never touched.
+     */
+    private fun close() {
+        if (isTaskRoot) finishAndRemoveTask() else finish()
     }
 
     private fun baseUrl(): String =
@@ -293,6 +323,7 @@ class ApprovalPromptActivity : AppCompatActivity() {
         const val EXTRA_KIND = "approval_kind"
         const val EXTRA_DETAIL = "approval_detail"
         const val EXTRA_DENY = "approval_deny"
+        const val EXTRA_EXPIRES_AT = "approval_expires_at"
 
         /** Give up on an unanswered request rather than hang forever. */
         private const val TIMEOUT_MS = 25_000L

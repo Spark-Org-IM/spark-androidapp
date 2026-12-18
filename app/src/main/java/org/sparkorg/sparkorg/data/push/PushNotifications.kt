@@ -167,13 +167,13 @@ internal object PushNotifications {
         val deny = PendingIntent.getActivity(
             context,
             approvalNotificationId(approval.id),
-            approvalPromptIntent(context, approval, deny = true),
+            approvalPromptIntent(context, approval, deny = true, deadline = deadline),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val approve = PendingIntent.getActivity(
             context,
             approvalNotificationId(approval.id) + 1,
-            approvalPromptIntent(context, approval, deny = false),
+            approvalPromptIntent(context, approval, deny = false, deadline = deadline),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -238,22 +238,27 @@ internal object PushNotifications {
      * to one PendingIntent and share whichever extras were written last. A
      * distinct data URI keeps them separate (and also separates requests).
      *
-     * No NEW_TASK: the prompt belongs to this app's task, on top of whatever
-     * screen is open. The system creates a task for it when the app is closed.
+     * The prompt has its own affinity and is excluded from recents, so NEW_TASK
+     * puts the dialog in a task of its own: closing it reveals whatever was in
+     * front (the app or the launcher) and never leaves a black recents card.
+     * [deadline] closes the prompt together with the notification.
      */
     private fun approvalPromptIntent(
         context: Context,
         approval: ApprovalPush,
-        deny: Boolean
+        deny: Boolean,
+        deadline: Long
     ): Intent =
         Intent(context, ApprovalPromptActivity::class.java).apply {
             data = Uri.parse(
                 "spark://approval-prompt/${approval.id}/" + if (deny) "deny" else "approve"
             )
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             putExtra(ApprovalPromptActivity.EXTRA_ID, approval.id)
             putExtra(ApprovalPromptActivity.EXTRA_KIND, approval.kind)
             putExtra(ApprovalPromptActivity.EXTRA_DETAIL, approval.detail)
             putExtra(ApprovalPromptActivity.EXTRA_DENY, deny)
+            putExtra(ApprovalPromptActivity.EXTRA_EXPIRES_AT, deadline)
         }
 
     /** Removes the notification for a request that was handled elsewhere. */
