@@ -35,6 +35,15 @@
 
   <style name="AppTheme" parent="Base.AppTheme" />
 
+  <!-- Undecorated host for the phone-approval consent prompt: the activity
+       only exists to own a Material dialog over whatever is on screen. -->
+  <style name="Theme.Spark.ApprovalPrompt" parent="Base.AppTheme">
+    <item name="android:windowIsTranslucent">true</item>
+    <item name="android:windowBackground">@android:color/transparent</item>
+    <item name="android:windowNoTitle">true</item>
+    <item name="android:windowCloseOnTouchOutside">true</item>
+  </style>
+
   <!-- Circular clip for the drawer avatar. -->
   <style name="ShapeAppearanceOverlay.App.Circle" parent="">
     <item name="cornerFamily">rounded</item>

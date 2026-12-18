@@ -344,6 +344,8 @@
     <string name="approvals_deny_message">发起请求的浏览器将不会登录，也不会获得提权。</string>
     <string name="approvals_denied">已拒绝该请求。</string>
     <string name="approvals_deny_failed">无法拒绝该请求。</string>
+    <string name="approvals_submitting">正在提交…</string>
+    <string name="approvals_open_list">全部请求</string>
 
     <!-- 敏感账号写操作的身份确认（sudo） -->
     <string name="sudo_dialog_title">确认身份</string>
@@ -464,7 +466,7 @@
     <string name="push_channel_approval_description">等待本机批准的浏览器登录与 sudo 提权请求。</string>
     <string name="approvals_push_title_login">登录请求</string>
     <string name="approvals_push_title_sudo">sudo 提权请求</string>
-    <string name="approvals_push_hint">点击打开。在应用内批准时需输入浏览器上显示的 2 位同意码。</string>
+    <string name="approvals_push_hint">点按「批准」，输入浏览器上显示的 2 位同意码。</string>
 
     <string name="link_open_failed">没有可以打开此链接的应用。</string>
     <string name="settings_about_title">关于</string>

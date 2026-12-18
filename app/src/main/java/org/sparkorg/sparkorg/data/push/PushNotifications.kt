@@ -15,6 +15,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity
+import org.sparkorg.sparkorg.ui.account.ApprovalPromptActivity
 import org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity
 
 /**
@@ -126,15 +127,15 @@ internal object PushNotifications {
     }
 
     /**
-     * Shows one browser request. Every button opens the approval screen: the
-     * decision (and the 2-character code) always happens in the app.
+     * Shows one browser request: tap the body for the list, or use the buttons
+     * to open the floating consent prompt for this request.
      *
      * Inline broadcast actions were used up to 0.5.2 and never fired on some
      * ROMs: on HONOR MagicOS (Android 15) tapping the RemoteInput "approve"
      * button neither showed the reply field nor delivered the broadcast, so the
      * app logged no request at all and the browser never got its approval.
-     * Launching the activity is the one path every launcher honours, and the
-     * screen also shows the server's answer.
+     * Starting an activity is the one path every launcher honours, and
+     * [ApprovalPromptActivity] keeps that as light as a dialog.
      *
      * [expiresAtMs] is an absolute deadline (0 = now + `expiresIn`); the
      * notification removes itself at that moment so an unreachable server
@@ -157,23 +158,22 @@ internal object PushNotifications {
             return
         }
 
-        val list = approvalIntent(context, null, false)
         val open = PendingIntent.getActivity(
             context,
             1,
-            list,
+            approvalListIntent(context),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val deny = PendingIntent.getActivity(
             context,
             approvalNotificationId(approval.id),
-            approvalIntent(context, approval.id, deny = true),
+            approvalPromptIntent(context, approval, deny = true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val approve = PendingIntent.getActivity(
             context,
             approvalNotificationId(approval.id) + 1,
-            approvalIntent(context, approval.id, deny = false),
+            approvalPromptIntent(context, approval, deny = false),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -223,33 +223,37 @@ internal object PushNotifications {
             .notify(approvalNotificationId(approval.id), builder.build())
     }
 
+    /** The whole list: what a tap on the notification body opens. */
+    private fun approvalListIntent(context: Context): Intent =
+        Intent(context, ApprovalCenterActivity::class.java).apply {
+            data = Uri.parse("spark://approvals")
+            addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+
     /**
-     * Builds the approval-screen intent for one request.
+     * The floating consent prompt behind the "approve"/"deny" buttons.
      *
      * The data URI is not decorative: the system ignores extras when it
      * compares intents, so approve and deny for the same request would resolve
      * to one PendingIntent and share whichever extras were written last. A
      * distinct data URI keeps them separate (and also separates requests).
-     * SINGLE_TOP makes the running screen receive onNewIntent instead of being
-     * rebuilt, so tapping a second notification does not lose the current one.
+     *
+     * No NEW_TASK: the prompt belongs to this app's task, on top of whatever
+     * screen is open. The system creates a task for it when the app is closed.
      */
-    private fun approvalIntent(context: Context, id: Long?, deny: Boolean): Intent =
-        Intent(context, ApprovalCenterActivity::class.java).apply {
+    private fun approvalPromptIntent(
+        context: Context,
+        approval: ApprovalPush,
+        deny: Boolean
+    ): Intent =
+        Intent(context, ApprovalPromptActivity::class.java).apply {
             data = Uri.parse(
-                when (id) {
-                    null -> "spark://approvals"
-                    else -> "spark://approvals/$id" + if (deny) "/deny" else "/approve"
-                }
+                "spark://approval-prompt/${approval.id}/" + if (deny) "deny" else "approve"
             )
-            if (id != null) {
-                putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_ID, id)
-                putExtra(ApprovalCenterActivity.EXTRA_APPROVAL_DENY, deny)
-            }
-            addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_SINGLE_TOP
-            )
+            putExtra(ApprovalPromptActivity.EXTRA_ID, approval.id)
+            putExtra(ApprovalPromptActivity.EXTRA_KIND, approval.kind)
+            putExtra(ApprovalPromptActivity.EXTRA_DETAIL, approval.detail)
+            putExtra(ApprovalPromptActivity.EXTRA_DENY, deny)
         }
 
     /** Removes the notification for a request that was handled elsewhere. */

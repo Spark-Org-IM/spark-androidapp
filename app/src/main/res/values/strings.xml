@@ -346,6 +346,8 @@
     <string name="approvals_deny_message">The browser that created it will not be signed in or elevated.</string>
     <string name="approvals_denied">Request denied.</string>
     <string name="approvals_deny_failed">Could not deny the request.</string>
+    <string name="approvals_submitting">Submitting…</string>
+    <string name="approvals_open_list">All requests</string>
 
     <!-- Sudo (identity confirmation) for sensitive account writes -->
     <string name="sudo_dialog_title">Confirm identity</string>
@@ -480,7 +482,7 @@
     <string name="push_channel_approval_description">Browser sign-ins and sudo elevations waiting for this phone.</string>
     <string name="approvals_push_title_login">Sign-in request</string>
     <string name="approvals_push_title_sudo">Sudo elevation</string>
-    <string name="approvals_push_hint">Tap to open. Approving in the app asks for the 2-character code shown in the browser.</string>
+    <string name="approvals_push_hint">Tap "Approve" and enter the 2-character code shown in the browser.</string>
 
     <string name="link_open_failed">No app can open this link.</string>
     <string name="settings_about_title">About</string>

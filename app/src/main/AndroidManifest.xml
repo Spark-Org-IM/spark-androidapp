@@ -57,13 +57,17 @@
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.TokenListActivity"
             android:exported="false" />
-        <!-- Notification actions for phone approvals open this screen. Inline
-             broadcast/RemoteInput actions were removed in 0.5.3: some ROMs
-             (HONOR MagicOS) never deliver them, so the decision always happens
-             in the activity. -->
+        <!-- Phone approvals. Notification actions cannot carry the decision:
+             some ROMs (HONOR MagicOS) never deliver inline replies or
+             broadcasts, so the "approve"/"deny" buttons start a dialog-shaped
+             activity instead. The full list lives in ApprovalCenterActivity. -->
         <activity
             android:name="org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity"
             android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.ApprovalPromptActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Spark.ApprovalPrompt" />
 
         <!-- Forum screens reached from the drawer. -->
         <activity
