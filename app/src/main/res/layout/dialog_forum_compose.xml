@@ -106,15 +106,107 @@
             android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
-        <EditText
-            android:id="@+id/input_forum_compose_content"
+        <!-- Markdown editor: a quiet outlined card with the formatting
+             toolbar on top, so the casual post and the edited post look the
+             same and the controls never cover the text. -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Material3.CardView.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="top|start"
-            android:hint="@string/forum_compose_content_hint"
-            android:inputType="textCapSentences|textMultiLine"
-            android:minLines="5"
-            android:scrollbars="vertical" />
+            android:layout_marginTop="@dimen/space_xs"
+            app:cardCornerRadius="@dimen/editor_corner_radius"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/colorSurfaceContainerLow"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="@dimen/space_xs"
+                        android:paddingEnd="@dimen/space_xs"
+                        android:paddingTop="@dimen/space_xs"
+                        android:paddingBottom="@dimen/space_xs">
+
+                        <Button
+                            android:id="@+id/button_forum_md_bold"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_bold"
+                            android:text="@string/forum_md_glyph_bold"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_italic"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_italic"
+                            android:text="@string/forum_md_glyph_italic"
+                            android:textStyle="italic" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_heading"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_heading"
+                            android:text="@string/forum_md_glyph_heading" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_bullet"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_bullet"
+                            android:text="@string/forum_md_glyph_bullet" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_numbered"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_numbered"
+                            android:text="@string/forum_md_glyph_numbered" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_quote"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_quote"
+                            android:text="@string/forum_md_glyph_quote" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_code"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_code"
+                            android:text="@string/forum_md_glyph_code" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_link"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_link"
+                            android:text="@string/forum_md_link" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+
+                <EditText
+                    android:id="@+id/input_forum_compose_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:gravity="top|start"
+                    android:hint="@string/forum_compose_content_hint"
+                    android:inputType="textCapSentences|textMultiLine"
+                    android:minLines="5"
+                    android:padding="@dimen/space_m"
+                    android:scrollbars="vertical"
+                    android:textAppearance="@style/TextAppearance.Spark.Body"
+                    android:textColor="?attr/colorOnSurface" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/text_forum_compose_error"

@@ -17,6 +17,7 @@ import org.sparkorg.sparkorg.data.ForumException
 import org.sparkorg.sparkorg.data.ForumRepository
 import org.sparkorg.sparkorg.data.ForumTag
 import org.sparkorg.sparkorg.databinding.DialogForumComposeBinding
+import org.sparkorg.sparkorg.util.MarkdownEditor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -38,6 +39,9 @@ class ForumComposeDialogFragment : DialogFragment() {
     private val primaryTags = ArrayList<ForumTag>()
     private val secondaryTags = ArrayList<ForumTag>()
     private val tagIdByChipId = HashMap<Int, String>()
+
+    /** Formatting buttons; disabled together while a post is in flight. */
+    private val markdownButtons = ArrayList<View>()
 
     private var tagsLoaded = false
     private var busy = false
@@ -86,6 +90,7 @@ class ForumComposeDialogFragment : DialogFragment() {
         binding.buttonForumComposeCancel.setOnClickListener { dismiss() }
         binding.buttonForumComposeSend.setOnClickListener { send() }
         binding.buttonForumComposeRetryTags.setOnClickListener { loadTags() }
+        bindMarkdownToolbar()
 
         if (isEdit) {
             binding.textForumComposeTitle.setText(R.string.forum_post_edit_title)
@@ -117,6 +122,28 @@ class ForumComposeDialogFragment : DialogFragment() {
             binding.textForumComposeContext.visibility = View.GONE
             binding.inputForumComposeTitle.visibility = View.VISIBLE
             loadTags()
+        }
+    }
+
+    /** Wires the Markdown toolbar to the content field. */
+    private fun bindMarkdownToolbar() {
+        val bindings = listOf(
+            binding.buttonForumMdBold to MarkdownEditor.Action.BOLD,
+            binding.buttonForumMdItalic to MarkdownEditor.Action.ITALIC,
+            binding.buttonForumMdHeading to MarkdownEditor.Action.HEADING,
+            binding.buttonForumMdBullet to MarkdownEditor.Action.BULLET,
+            binding.buttonForumMdNumbered to MarkdownEditor.Action.NUMBERED,
+            binding.buttonForumMdQuote to MarkdownEditor.Action.QUOTE,
+            binding.buttonForumMdCode to MarkdownEditor.Action.CODE,
+            binding.buttonForumMdLink to MarkdownEditor.Action.LINK
+        )
+        markdownButtons.clear()
+        for ((button, action) in bindings) {
+            markdownButtons.add(button)
+            button.setOnClickListener {
+                if (busy || _binding == null) return@setOnClickListener
+                MarkdownEditor.apply(binding.inputForumComposeContent, action)
+            }
         }
     }
 
@@ -319,6 +346,7 @@ class ForumComposeDialogFragment : DialogFragment() {
             !value && (isReply || tagsLoaded)
         binding.buttonForumComposeCancel.isEnabled = !value
         binding.buttonForumComposeRetryTags.isEnabled = !value
+        for (button in markdownButtons) button.isEnabled = !value
         setChipsEnabled(binding.groupForumComposePrimaryTags, !value)
         setChipsEnabled(binding.groupForumComposeSecondaryTags, !value)
         binding.progressForumCompose.visibility =
@@ -397,8 +425,8 @@ class ForumComposeDialogFragment : DialogFragment() {
          * Edits an existing post.
          *
          * Flarum's API only exposes rendered HTML, so [initialContent] is the
-         * plain-text version of the post; Markdown formatting has to be re-added
-         * by the author.
+         * HTML converted back to Markdown ([HtmlToMarkdown]) rather than its
+         * plain text: bold, links, lists, quotes and code survive the edit.
          */
         fun editPost(postId: String, initialContent: String): ForumComposeDialogFragment =
             ForumComposeDialogFragment().apply {

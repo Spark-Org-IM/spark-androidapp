@@ -20,7 +20,7 @@ import org.sparkorg.sparkorg.R
 import org.sparkorg.sparkorg.data.ForumDiscussion
 import org.sparkorg.sparkorg.data.ForumPost
 import org.sparkorg.sparkorg.data.ForumRepository
-import org.sparkorg.sparkorg.data.forumPlainText
+import org.sparkorg.sparkorg.data.HtmlToMarkdown
 import org.sparkorg.sparkorg.databinding.FragmentForumDiscussionBinding
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -296,7 +296,7 @@ class ForumDiscussionFragment : Fragment() {
         if (childFragmentManager.findFragmentByTag(ForumComposeDialogFragment.TAG) != null) return
         ForumComposeDialogFragment.editPost(
             postId = post.id,
-            initialContent = forumPlainText(post.contentHtml)
+            initialContent = HtmlToMarkdown.convert(post.contentHtml)
         ).show(childFragmentManager, ForumComposeDialogFragment.TAG)
     }
 

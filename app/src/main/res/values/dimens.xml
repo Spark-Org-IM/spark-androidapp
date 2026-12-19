@@ -27,4 +27,8 @@
     <dimen name="icon_s">20dp</dimen>
     <dimen name="icon_m">24dp</dimen>
     <dimen name="icon_l">40dp</dimen>
+    <!-- Markdown editor: outlined card radius and 44dp toolbar buttons. -->
+    <dimen name="editor_corner_radius">16dp</dimen>
+    <dimen name="editor_tool_height">44dp</dimen>
+
 </resources>
