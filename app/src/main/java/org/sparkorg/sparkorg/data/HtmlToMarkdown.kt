@@ -286,7 +286,7 @@ internal object HtmlToMarkdown {
         fromClass(pre.attrs["class"])?.let { return it }
         fromClass(pre.attrs["data-lang"])?.let { return it }
         val code = pre.children.firstOrNull { it.tag == "code" }
-        return fromClass(code?.attrs?.class).orEmpty()
+        return fromClass(code?.attrs?.get("class")).orEmpty()
     }
 
     private fun inlineCode(raw: String): String {
