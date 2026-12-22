@@ -83,7 +83,23 @@ class NoticeCenterActivity : AppCompatActivity() {
         when (data.getStringExtra(NoticeDetailActivity.RESULT_ACTION)) {
             NoticeDetailActivity.ACTION_READ -> adapter.markRead(id)
             NoticeDetailActivity.ACTION_DONE -> adapter.setDone(id, true)
-            NoticeDetailActivity.ACTION_RESTORE -> adapter.setDone(id, false)
+            NoticeDetailActivity.ACTION_RESTORE -> adapter.restore(id)
+            NoticeDetailActivity.ACTION_SNOOZE -> {
+                val until = data.getStringExtra(NoticeDetailActivity.RESULT_UNTIL)
+                adapter.setSnoozed(id, until)
+                if (until != null) {
+                    Snackbar.make(
+                        binding.root,
+                        getString(
+                            R.string.notice_snooze_done,
+                            NoticeTime.format(until)
+                        ),
+                        Snackbar.LENGTH_LONG
+                    ).setAction(R.string.notice_action_undo) {
+                        undo(id, "restore")
+                    }.show()
+                }
+            }
             NoticeDetailActivity.ACTION_DELETE -> {
                 adapter.remove(id)
                 if (!adapter.hasVisibleItems()) showMessage(R.string.notice_center_empty)
@@ -304,6 +320,7 @@ class NoticeCenterActivity : AppCompatActivity() {
             putExtra(NoticeDetailActivity.EXTRA_CREATED_AT, item.createdAt)
             putExtra(NoticeDetailActivity.EXTRA_READ, item.read)
             putExtra(NoticeDetailActivity.EXTRA_DONE, item.done)
+            putExtra(NoticeDetailActivity.EXTRA_SNOOZED_UNTIL, item.snoozedUntil)
         }
         detailLauncher.launch(intent)
     }

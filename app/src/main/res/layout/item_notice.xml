@@ -85,6 +85,15 @@
                 android:textAppearance="@style/TextAppearance.Spark.Body"
                 tools:text="The site will be unavailable from 23:00 to 23:30." />
 
+            <TextView
+                android:id="@+id/text_notice_snoozed"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textAppearance="@style/TextAppearance.Spark.Meta"
+                android:visibility="gone"
+                tools:text="Snoozed until 12-23 09:00" />
+
         </LinearLayout>
 
     </LinearLayout>

@@ -41,14 +41,18 @@ internal class NoticeAdapter(
 
     private fun visible(): List<NoticeApi.Notice> = when (filter) {
         Filter.ALL -> all.filter { !it.done }
-        Filter.UNREAD -> all.filter { !it.done && !it.read }
+        Filter.UNREAD -> all.filter {
+            !it.done && !it.read && !NoticeTime.isFuture(it.snoozedUntil)
+        }
         Filter.DONE -> all.filter { it.done }
     }
 
     /** Number of rows [f] would show; drives the chip labels. */
     fun countFor(f: Filter): Int = when (f) {
         Filter.ALL -> all.count { !it.done }
-        Filter.UNREAD -> all.count { !it.done && !it.read }
+        Filter.UNREAD -> all.count {
+            !it.done && !it.read && !NoticeTime.isFuture(it.snoozedUntil)
+        }
         Filter.DONE -> all.count { it.done }
     }
 
@@ -94,11 +98,41 @@ internal class NoticeAdapter(
         notifyDataSetChanged()
     }
 
-    /** Archives or restores one row, keeping the list order stable. */
+    /** Archives or unarchives one row, keeping the list order stable. */
     fun setDone(id: Long, done: Boolean) {
         val index = all.indexOfFirst { it.id == id }
-        if (index < 0 || all[index].done == done) return
-        all[index] = all[index].copy(done = done)
+        if (index < 0) return
+        val item = all[index]
+        val updated = if (done) {
+            item.copy(done = true, read = true, snoozedUntil = null)
+        } else {
+            item.copy(done = false)
+        }
+        if (updated == item) return
+        all[index] = updated
+        notifyDataSetChanged()
+    }
+
+    /** Restores one row to unread (server `restore` clears done/snooze/read). */
+    fun restore(id: Long) {
+        val index = all.indexOfFirst { it.id == id }
+        if (index < 0) return
+        all[index] = all[index].copy(done = false, read = false, snoozedUntil = null)
+        notifyDataSetChanged()
+    }
+
+    /** Records a snooze (or clears it when [until] is null). */
+    fun setSnoozed(id: Long, until: String?) {
+        val index = all.indexOfFirst { it.id == id }
+        if (index < 0) return
+        val item = all[index]
+        val updated = if (until == null) {
+            item.copy(snoozedUntil = null)
+        } else {
+            item.copy(read = false, done = false, snoozedUntil = until)
+        }
+        if (updated == item) return
+        all[index] = updated
         notifyDataSetChanged()
     }
 
@@ -112,7 +146,9 @@ internal class NoticeAdapter(
 
     fun hasVisibleItems(): Boolean = visible().isNotEmpty()
 
-    fun unreadCount(): Int = all.count { !it.read && !it.done }
+    fun unreadCount(): Int = all.count {
+        !it.read && !it.done && !NoticeTime.isFuture(it.snoozedUntil)
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
         val binding = ItemNoticeBinding.inflate(
@@ -148,8 +184,18 @@ internal class NoticeAdapter(
             binding.textNoticeTime.visibility =
                 if (time.isBlank()) View.GONE else View.VISIBLE
 
+            val snoozed = NoticeTime.isFuture(item.snoozedUntil)
             binding.textNoticeUnread.visibility =
-                if (item.read || item.done) View.GONE else View.VISIBLE
+                if (item.read || item.done || snoozed) View.GONE else View.VISIBLE
+            binding.textNoticeSnoozed.visibility = if (snoozed) View.VISIBLE else View.GONE
+            binding.textNoticeSnoozed.text = if (snoozed) {
+                context.getString(
+                    R.string.notice_snoozed_until,
+                    NoticeTime.format(item.snoozedUntil)
+                )
+            } else {
+                ""
+            }
 
             val color = when (item.level) {
                 "danger" -> R.color.notice_danger
@@ -180,6 +226,14 @@ internal object NoticeTime {
 
     private val SQL = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
     private val ISO = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+
+    /** True when [raw] is a valid timestamp strictly in the future. */
+    fun isFuture(raw: String?): Boolean {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty() || text == "null") return false
+        val date = parse(text) ?: return false
+        return date.time > System.currentTimeMillis()
+    }
 
     fun format(raw: String?): String {
         val text = raw?.trim().orEmpty()
