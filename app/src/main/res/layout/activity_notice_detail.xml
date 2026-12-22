@@ -78,6 +78,21 @@
                     android:textColor="?attr/colorOnSecondaryContainer"
                     android:visibility="gone" />
 
+                <TextView
+                    android:id="@+id/text_notice_detail_snoozed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/space_s"
+                    android:background="@drawable/bg_badge_neutral"
+                    android:paddingStart="@dimen/space_s"
+                    android:paddingTop="1dp"
+                    android:paddingEnd="@dimen/space_s"
+                    android:paddingBottom="1dp"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:visibility="gone"
+                    tools:text="Snoozed until 12-23 09:00" />
+
             </LinearLayout>
 
             <TextView

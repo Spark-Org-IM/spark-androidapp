@@ -12,7 +12,11 @@ internal data class PersonalTokenItem(
     val id: Long,
     val label: String,
     val createdAt: String?,
-    val lastUsedAt: String?
+    val lastUsedAt: String?,
+    val scopes: List<String> = emptyList(),
+    val expiresAt: String? = null,
+    val expired: Boolean = false,
+    val usable: Boolean = true
 )
 
 internal class TokenAdapter(
@@ -67,6 +71,35 @@ internal class TokenAdapter(
                 context.getString(R.string.token_list_never_used)
             } else {
                 context.getString(R.string.token_list_last_used, used.take(16))
+            }
+
+            binding.textTokenStatus.text = context.getString(
+                when {
+                    item.expired -> R.string.token_list_expired
+                    !item.usable -> R.string.token_list_unusable
+                    else -> R.string.token_list_usable
+                }
+            )
+            binding.textTokenStatus.setTextColor(
+                context.getColor(
+                    if (item.usable) R.color.notice_success else R.color.notice_danger
+                )
+            )
+
+            val expires = item.expiresAt
+            binding.textTokenExpires.text = if (expires.isNullOrBlank()) {
+                context.getString(R.string.token_list_never_expires)
+            } else {
+                context.getString(R.string.token_list_expires, expires.take(16))
+            }
+
+            binding.textTokenScopes.text = if (item.scopes.isEmpty()) {
+                context.getString(R.string.token_list_scopes_none)
+            } else {
+                context.getString(
+                    R.string.token_list_scopes,
+                    item.scopes.joinToString(", ")
+                )
             }
 
             binding.buttonTokenRevoke.setOnClickListener { onRevoke(item) }

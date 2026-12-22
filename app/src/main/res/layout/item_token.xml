@@ -47,6 +47,29 @@
                 android:layout_height="wrap_content"
                 tools:text="Last used: 2026-12-02 12:00" />
 
+            <TextView
+                android:id="@+id/text_token_status"
+                style="@style/TextAppearance.Spark.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                tools:text="Usable" />
+
+            <TextView
+                android:id="@+id/text_token_expires"
+                style="@style/TextAppearance.Spark.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                tools:text="Expires: 2026-12-31 23:59" />
+
+            <TextView
+                android:id="@+id/text_token_scopes"
+                style="@style/TextAppearance.Spark.Meta"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                tools:text="Scopes: news.view, history.view" />
+
         </LinearLayout>
 
         <Button

@@ -108,6 +108,19 @@ class TokenListActivity : AppCompatActivity() {
             val item = array.optJSONObject(i) ?: continue
             val id = item.optLong("id", 0L)
             if (id <= 0L) continue
+            val scopes = ArrayList<String>()
+            item.optJSONArray("scopes")?.let { array ->
+                for (j in 0 until array.length()) {
+                    val scope = array.optString(j)
+                    if (scope.isNotBlank()) scopes.add(scope)
+                }
+            }
+            val expired = item.optBoolean("expired", false)
+            val usable = if (item.has("usable")) {
+                item.optBoolean("usable", !expired)
+            } else {
+                !expired && item.optString("revoked_at").let { it.isBlank() || it == "null" }
+            }
             result.add(
                 PersonalTokenItem(
                     id = id,
@@ -117,7 +130,13 @@ class TokenListActivity : AppCompatActivity() {
                         .takeIf { it.isNotBlank() },
                     lastUsedAt = item.optString("last_used_at")
                         .ifBlank { item.optString("lastUsedAt") }
-                        .takeIf { it.isNotBlank() }
+                        .takeIf { it.isNotBlank() },
+                    scopes = scopes,
+                    expiresAt = item.optString("expires_at")
+                        .ifBlank { item.optString("expiresAt") }
+                        .takeIf { it.isNotBlank() && it != "null" },
+                    expired = expired,
+                    usable = usable
                 )
             )
         }

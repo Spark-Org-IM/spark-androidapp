@@ -23,6 +23,9 @@ import org.sparkorg.sparkorg.data.NoticeApi
 import org.sparkorg.sparkorg.data.SiteApi
 import org.sparkorg.sparkorg.databinding.ActivityNoticeDetailBinding
 import org.sparkorg.sparkorg.util.applyEdgeToEdge
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -42,6 +45,7 @@ class NoticeDetailActivity : AppCompatActivity() {
     private var id = 0L
     private var link: String? = null
     private var done = false
+    private var snoozedUntil: String? = null
     private var stateChanged = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -60,6 +64,7 @@ class NoticeDetailActivity : AppCompatActivity() {
 
         id = intent.getLongExtra(EXTRA_ID, 0L)
         done = intent.getBooleanExtra(EXTRA_DONE, false)
+        snoozedUntil = intent.getStringExtra(EXTRA_SNOOZED_UNTIL)?.takeIf { it.isNotBlank() }
         link = intent.getStringExtra(EXTRA_LINK)?.takeIf { it.isNotBlank() }
 
         render()
@@ -81,6 +86,10 @@ class NoticeDetailActivity : AppCompatActivity() {
         return when (item.itemId) {
             android.R.id.home -> {
                 finish()
+                true
+            }
+            R.id.action_notice_snooze -> {
+                showSnoozeDialog()
                 true
             }
             R.id.action_notice_done -> {
@@ -107,6 +116,7 @@ class NoticeDetailActivity : AppCompatActivity() {
         binding.textNoticeDetailTime.visibility =
             if (time.isBlank()) View.GONE else View.VISIBLE
         binding.textNoticeDetailBadge.visibility = if (done) View.VISIBLE else View.GONE
+        renderSnoozed()
 
         val level = intent.getStringExtra(EXTRA_LEVEL).orEmpty()
         binding.viewNoticeDetailLevel.setBackgroundColor(
@@ -137,6 +147,19 @@ class NoticeDetailActivity : AppCompatActivity() {
             binding.buttonNoticeDetailLink.setOnClickListener { openExternal(target) }
         } else {
             binding.buttonNoticeDetailLink.visibility = View.GONE
+        }
+    }
+
+    private fun renderSnoozed() {
+        val active = NoticeTime.isFuture(snoozedUntil)
+        binding.textNoticeDetailSnoozed.visibility = if (active) View.VISIBLE else View.GONE
+        binding.textNoticeDetailSnoozed.text = if (active) {
+            getString(
+                R.string.notice_snoozed_until,
+                NoticeTime.format(snoozedUntil)
+            )
+        } else {
+            ""
         }
     }
 
@@ -187,28 +210,67 @@ class NoticeDetailActivity : AppCompatActivity() {
         finishWith(ACTION_READ)
     }
 
-    private fun setState(action: String) {
+    private fun showSnoozeDialog() {
+        if (id <= 0L) return
+        val options = ArrayList<Pair<String, Int?>>()
+        if (NoticeTime.isFuture(snoozedUntil)) {
+            options.add(getString(R.string.notice_snooze_cancel) to null)
+        }
+        options.add(getString(R.string.notice_snooze_1h) to 60)
+        options.add(getString(R.string.notice_snooze_3h) to 180)
+        options.add(getString(R.string.notice_snooze_1d) to 1440)
+        options.add(getString(R.string.notice_snooze_3d) to 4320)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.notice_detail_snooze_title)
+            .setItems(options.map { it.first }.toTypedArray()) { _, which ->
+                when (val minutes = options[which].second) {
+                    null -> setState("restore", null)
+                    else -> setState("snooze", snoozeUntil(minutes))
+                }
+            }
+            .setNegativeButton(R.string.account_cancel, null)
+            .show()
+    }
+
+    private fun snoozeUntil(minutes: Int): String {
+        val calendar = Calendar.getInstance()
+        calendar.add(Calendar.MINUTE, minutes)
+        return SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(calendar.time)
+    }
+
+    private fun setState(action: String, until: String? = null) {
         if (id <= 0L) {
             finish()
             return
         }
         executor.execute {
-            val result = NoticeApi.setState(applicationContext, id, action)
+            val result = NoticeApi.setState(applicationContext, id, action, until)
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 when (result) {
                     is NoticeApi.Result.Ok -> {
-                        done = action == "done"
+                        if (action == "done") {
+                            done = true
+                            snoozedUntil = null
+                        } else if (action == "restore") {
+                            done = false
+                            snoozedUntil = null
+                        } else if (action == "snooze") {
+                            done = false
+                            snoozedUntil = until
+                        }
                         invalidateOptionsMenu()
                         binding.textNoticeDetailBadge.visibility =
                             if (done) View.VISIBLE else View.GONE
+                        renderSnoozed()
                         stateChanged = true
                         val name = when (action) {
                             "done" -> ACTION_DONE
                             "restore" -> ACTION_RESTORE
+                            "snooze" -> ACTION_SNOOZE
                             else -> ACTION_READ
                         }
-                        finishWith(name)
+                        finishWith(name, until)
                     }
                     is NoticeApi.Result.Unauthorized -> toast(R.string.notice_center_sign_in_required)
                     is NoticeApi.Result.Failed -> toast(R.string.notice_action_failed)
@@ -244,11 +306,12 @@ class NoticeDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun finishWith(action: String) {
-        setResult(
-            RESULT_OK,
-            Intent().putExtra(RESULT_ID, id).putExtra(RESULT_ACTION, action)
-        )
+    private fun finishWith(action: String, until: String? = null) {
+        val data = Intent()
+            .putExtra(RESULT_ID, id)
+            .putExtra(RESULT_ACTION, action)
+        if (until != null) data.putExtra(RESULT_UNTIL, until)
+        setResult(RESULT_OK, data)
         if (action != ACTION_READ) finish()
     }
 
@@ -270,14 +333,17 @@ class NoticeDetailActivity : AppCompatActivity() {
         const val EXTRA_CREATED_AT = "notice_created_at"
         const val EXTRA_READ = "notice_read"
         const val EXTRA_DONE = "notice_done"
+        const val EXTRA_SNOOZED_UNTIL = "notice_snoozed_until"
 
         const val RESULT_ID = "notice_result_id"
         const val RESULT_ACTION = "notice_result_action"
+        const val RESULT_UNTIL = "notice_result_until"
 
         const val ACTION_READ = "read"
         const val ACTION_DONE = "done"
         const val ACTION_RESTORE = "restore"
         const val ACTION_DELETE = "delete"
+        const val ACTION_SNOOZE = "snooze"
 
         private const val TAG = "NoticeDetail"
     }
