@@ -5,11 +5,12 @@
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
     android:gravity="center_vertical"
+    android:minHeight="@dimen/touch_target"
     android:orientation="horizontal"
-    android:paddingStart="16dp"
-    android:paddingTop="12dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
+    android:paddingStart="@dimen/screen_margin"
+    android:paddingTop="@dimen/space_s"
+    android:paddingEnd="@dimen/screen_margin"
+    android:paddingBottom="@dimen/space_s">
 
     <ImageView
         android:id="@+id/image_news_group_arrow"
@@ -20,10 +21,9 @@
 
     <TextView
         android:id="@+id/text_news_group_title"
+        style="@style/TextAppearance.Spark.CardTitle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
-        android:layout_weight="1"
-        android:textSize="15sp"
-        android:textStyle="bold" />
+        android:layout_marginStart="@dimen/space_m"
+        android:layout_weight="1" />
 </LinearLayout>

@@ -1,10 +1,15 @@
 package org.sparkorg.sparkorg.ui.forum
 
 import android.content.Context
+import android.text.Spannable
+import android.text.SpannableString
 import android.text.method.LinkMovementMethod
+import android.text.style.URLSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.core.text.HtmlCompat
 import androidx.recyclerview.widget.RecyclerView
 import org.sparkorg.sparkorg.R
@@ -12,8 +17,10 @@ import org.sparkorg.sparkorg.data.ForumDiscussion
 import org.sparkorg.sparkorg.data.ForumPost
 import org.sparkorg.sparkorg.data.ForumTime
 import org.sparkorg.sparkorg.data.ImageLoader
+import org.sparkorg.sparkorg.data.InstanceConfigRepository
 import org.sparkorg.sparkorg.databinding.ItemForumPostBinding
 import org.sparkorg.sparkorg.databinding.ItemForumPostHeaderBinding
+import org.sparkorg.sparkorg.util.RelativeTime
 
 /**
  * Discussion detail: row 0 is the discussion header, the rest are posts.
@@ -22,7 +29,10 @@ import org.sparkorg.sparkorg.databinding.ItemForumPostHeaderBinding
  * `discussionStickied`, …); the latter are rendered as muted event lines.
  */
 internal class ForumPostAdapter(
-    private val onReply: () -> Unit
+    private val onReply: () -> Unit,
+    private val isSignedIn: () -> Boolean,
+    private val onPostMenu: (View, ForumPost) -> Unit,
+    private val onAuthorClick: (String) -> Unit
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private var discussion: ForumDiscussion? = null
@@ -42,6 +52,14 @@ internal class ForumPostAdapter(
         notifyItemRangeInserted(start, newPosts.size)
     }
 
+    /** Replaces one post in place (used by the optimistic like toggle). */
+    fun updatePost(post: ForumPost) {
+        val index = posts.indexOfFirst { it.id == post.id }
+        if (index < 0) return
+        posts[index] = post
+        notifyItemChanged(index + 1)
+    }
+
     override fun getItemCount(): Int =
         (if (discussion == null) 0 else 1) + posts.size
 
@@ -57,7 +75,10 @@ internal class ForumPostAdapter(
             )
         } else {
             PostHolder(
-                ItemForumPostBinding.inflate(inflater, parent, false)
+                ItemForumPostBinding.inflate(inflater, parent, false),
+                isSignedIn,
+                onPostMenu,
+                onAuthorClick
             )
         }
     }
@@ -102,7 +123,10 @@ internal class ForumPostAdapter(
     }
 
     private class PostHolder(
-        private val binding: ItemForumPostBinding
+        private val binding: ItemForumPostBinding,
+        private val isSignedIn: () -> Boolean,
+        private val onPostMenu: (View, ForumPost) -> Unit,
+        private val onAuthorClick: (String) -> Unit
     ) : RecyclerView.ViewHolder(binding.root) {
 
         fun bind(post: ForumPost) {
@@ -111,7 +135,18 @@ internal class ForumPostAdapter(
                 context.getString(R.string.forum_account_unnamed)
             }
             binding.textForumPostAuthor.text = author
-            binding.textForumPostTime.text = ForumTime.format(post.createdAt)
+            binding.textForumPostTime.text = RelativeTime.format(context, post.createdAt)
+            binding.imageForumPostAvatar.contentDescription = author
+
+            val authorId = post.authorId
+            if (authorId.isNullOrBlank()) {
+                binding.textForumPostAuthor.setOnClickListener(null)
+                binding.imageForumPostAvatar.setOnClickListener(null)
+            } else {
+                val open = View.OnClickListener { onAuthorClick(authorId) }
+                binding.textForumPostAuthor.setOnClickListener(open)
+                binding.imageForumPostAvatar.setOnClickListener(open)
+            }
 
             if (post.number > 0) {
                 binding.textForumPostFloor.text = context.getString(
@@ -146,39 +181,118 @@ internal class ForumPostAdapter(
                 )
             }
 
+            val hasMenu = post.isComment &&
+                (isSignedIn() || post.canEdit || post.canDelete || post.canFlag)
+            binding.buttonForumPostMore.visibility =
+                if (hasMenu) View.VISIBLE else View.GONE
+            binding.buttonForumPostMore.setOnClickListener {
+                onPostMenu(it, post)
+            }
+
             bindContent(context, post)
         }
 
         private fun bindContent(context: Context, post: ForumPost) {
             val event = if (post.isComment) null else eventText(context, post)
+            binding.textForumPostContent.alpha = 1f
+            val bodyColor = com.google.android.material.color.MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorOnSurface
+            )
+            val mutedColor = com.google.android.material.color.MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorOnSurfaceVariant
+            )
             when {
                 event != null -> {
                     binding.textForumPostContent.text = event
-                    binding.textForumPostContent.alpha = 0.7f
+                    binding.textForumPostContent.setTextColor(mutedColor)
                     binding.textForumPostContent.movementMethod = null
                 }
                 post.contentHtml.isNotBlank() -> {
                     binding.textForumPostContent.text = HtmlCompat.fromHtml(
                         post.contentHtml,
                         HtmlCompat.FROM_HTML_MODE_LEGACY
-                    )
-                    binding.textForumPostContent.alpha = 1f
+                    ).withAbsoluteLinks(context)
+                    binding.textForumPostContent.setTextColor(bodyColor)
                     binding.textForumPostContent.movementMethod =
                         LinkMovementMethod.getInstance()
                 }
                 post.isComment -> {
                     binding.textForumPostContent.text =
                         context.getString(R.string.forum_content_empty)
-                    binding.textForumPostContent.alpha = 0.7f
+                    binding.textForumPostContent.setTextColor(mutedColor)
                     binding.textForumPostContent.movementMethod = null
                 }
                 else -> {
                     binding.textForumPostContent.text =
                         context.getString(R.string.forum_event_unknown)
-                    binding.textForumPostContent.alpha = 0.7f
+                    binding.textForumPostContent.setTextColor(mutedColor)
                     binding.textForumPostContent.movementMethod = null
                 }
             }
+            renderImages(context, post)
+        }
+
+        /**
+         * Flarum stores inline attachments as `<img>` in the rendered HTML,
+         * which Html.fromHtml drops. Each source becomes its own image view so
+         * a screenshot or photo post keeps its content.
+         */
+        private fun renderImages(context: Context, post: ForumPost) {
+            val container = binding.imageForumPostImages
+            container.removeAllViews()
+            val sources = if (post.contentHtml.isBlank()) {
+                emptyList<String>()
+            } else {
+                IMG_SRC.findAll(post.contentHtml)
+                    .map { it.groupValues[1] }
+                    .filter { it.isNotBlank() }
+                    .take(MAX_IMAGES)
+                    .toList()
+            }
+            container.visibility = if (sources.isEmpty()) View.GONE else View.VISIBLE
+            for (raw in sources) {
+                val image = ImageView(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = (4 * context.resources.displayMetrics.density).toInt() }
+                    adjustViewBounds = true
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = context.getString(R.string.forum_post_image)
+                }
+                container.addView(image)
+                ImageLoader.load(image, absoluteUrl(context, raw))
+            }
+        }
+
+        /** Makes hrefs inside a post openable (Flarum emits site-relative URLs). */
+        private fun CharSequence.withAbsoluteLinks(context: Context): CharSequence {
+            val spannable: Spannable = if (this is Spannable) this else SpannableString(this)
+            val spans = spannable.getSpans(0, spannable.length, URLSpan::class.java)
+            for (span in spans) {
+                val raw = span.url ?: continue
+                val absolute = absoluteUrl(context, raw)
+                if (absolute == raw) continue
+                val start = spannable.getSpanStart(span)
+                val end = spannable.getSpanEnd(span)
+                val flags = spannable.getSpanFlags(span)
+                spannable.removeSpan(span)
+                spannable.setSpan(URLSpan(absolute), start, end, flags)
+            }
+            return spannable
+        }
+
+        /**
+         * Flarum emits site-relative paths for its own pages. Resolving them
+         * against the forum host (not the main site) keeps in-post links and
+         * attachments pointing at the right server.
+         */
+        private fun absoluteUrl(context: Context, raw: String): String {
+            if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) return raw
+            val base = InstanceConfigRepository.effectiveForum(context).trimEnd('/')
+            return if (raw.startsWith("/")) base + raw else "$base/$raw"
         }
 
         /** Localized text for Flarum's system/event posts; null when unknown. */
@@ -203,5 +317,13 @@ internal class ForumPostAdapter(
     private companion object {
         const val TYPE_HEADER = 0
         const val TYPE_POST = 1
+
+        /** Inline attachments: enough for a post, bounded so a thread stays light. */
+        const val MAX_IMAGES = 4
+
+        val IMG_SRC = Regex(
+            """<img[^>]+src\s*=\s*["']([^"']+)["']""",
+            RegexOption.IGNORE_CASE
+        )
     }
 }

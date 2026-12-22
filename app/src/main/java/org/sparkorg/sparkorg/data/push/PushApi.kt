@@ -114,6 +114,17 @@ internal object PushApi {
         return response.isSuccess
     }
 
+    /**
+     * True when the stored credential still authenticates for `/api/v2/me.json`.
+     *
+     * Used only to tell "the whole session died" from "the hooks endpoint alone
+     * said no", so the user is told to sign in only when that actually helps.
+     */
+    fun sessionValid(context: Context): Boolean {
+        val credential = credential(context) ?: return false
+        return request(context, "GET", "/api/v2/me.json", null, credential).isSuccess
+    }
+
     /* ── plumbing ─────────────────────────────────────────────────────── */
 
     private data class Credential(val bearer: String?, val cookie: String?)

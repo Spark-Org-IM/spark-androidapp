@@ -13,6 +13,8 @@
     <application 
         android:name="org.sparkorg.sparkorg.SparkApplication" 
         android:allowBackup="true" 
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher" 
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round" 
@@ -37,6 +39,49 @@
             android:name="org.sparkorg.sparkorg.AccountActivity"
             android:exported="false" />
 
+        <!-- Notice centre opened from the drawer or a push message. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.notices.NoticeDetailActivity"
+            android:exported="false" />
+
+        <!-- Self-service account screens reached from the Account page. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.ProfileEditActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.TwoFactorActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.TokenListActivity"
+            android:exported="false" />
+        <!-- Phone approvals. Notification actions cannot carry the decision:
+             some ROMs (HONOR MagicOS) never deliver inline replies or
+             broadcasts, so the "approve"/"deny" buttons start a dialog-shaped
+             activity instead. The full list lives in ApprovalCenterActivity. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity"
+            android:exported="false" />
+        <!-- Own task, never listed in recents: the prompt is a dialog, not a
+             screen, and must not leave a black card behind. Removing its task
+             returns to the app if it was open, otherwise to the launcher. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.account.ApprovalPromptActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity="org.sparkorg.sparkorg.approval"
+            android:theme="@style/Theme.Spark.ApprovalPrompt" />
+
+        <!-- Forum screens reached from the drawer. -->
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.forum.ForumMessagesActivity"
+            android:exported="false" />
+        <activity
+            android:name="org.sparkorg.sparkorg.ui.forum.ForumUserActivity"
+            android:exported="false" />
+
         <!-- UnifiedPush: the distributor (ntfy, NextPush, …) calls this
              service with new endpoints, messages and errors. Not exported;
              the connector's action is the only entry point. -->
@@ -58,6 +103,18 @@
                 android:name="autoStoreLocales"
                 android:value="true" />
         </service>
+
+        <!-- Shares the exported log tar; the provider exposes cache/exports
+             only, so no other app file can be requested. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!-- Digital Asset Links declaration for the Autofill service (Bitwarden).
              Tells the system which website this app is associated with, so that

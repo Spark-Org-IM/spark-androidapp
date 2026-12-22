@@ -28,5 +28,7 @@ class ContactViewModel : ViewModel() {
 data class ContactItem(
     val slug: String,
     val name: String,
-    val title: String
+    val title: String,
+    /** Absolute avatar URL of the linked account, when known. */
+    val avatarUrl: String? = null
 )

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Forum discussion list: search, tag filter, account row and paginated list. -->
+<!-- Forum discussion list: search field, tag filter and paginated list.
+     Signing in and out lives on the Account screen, not here. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
@@ -17,19 +18,21 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="4dp"
-            android:paddingEnd="8dp">
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingTop="@dimen/space_s"
+            android:paddingEnd="@dimen/space_s">
 
             <EditText
                 android:id="@+id/edit_forum_search"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
+                android:background="@drawable/bg_search_field"
                 android:hint="@string/forum_search_hint"
                 android:imeOptions="actionSearch"
                 android:inputType="text"
-                android:maxLines="1" />
+                android:maxLines="1"
+                android:minHeight="@dimen/touch_target" />
 
             <ImageButton
                 android:id="@+id/button_forum_search"
@@ -44,8 +47,8 @@
             android:id="@+id/scroll_forum_tags"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="@dimen/screen_margin"
+            android:paddingEnd="@dimen/screen_margin"
             android:scrollbars="none">
 
             <com.google.android.material.chip.ChipGroup
@@ -57,32 +60,6 @@
                 app:singleLine="true"
                 app:singleSelection="true" />
         </HorizontalScrollView>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingEnd="8dp">
-
-            <TextView
-                android:id="@+id/text_forum_account"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:maxLines="2"
-                android:text="@string/forum_account_signed_out"
-                android:textSize="12sp" />
-
-            <Button
-                android:id="@+id/button_forum_account"
-                style="?attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="0dp"
-                android:text="@string/forum_login" />
-        </LinearLayout>
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -116,15 +93,15 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:padding="24dp"
+                android:padding="@dimen/space_xl"
                 android:visibility="gone">
 
                 <TextView
                     android:id="@+id/text_forum_message"
+                    style="@style/TextAppearance.Spark.Body"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:textSize="14sp" />
+                    android:gravity="center" />
 
                 <Button
                     android:id="@+id/button_forum_retry"
@@ -141,7 +118,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|end"
-        android:layout_margin="16dp"
+        android:layout_margin="@dimen/space_l"
         android:text="@string/forum_new_discussion" />
 
 </FrameLayout>

@@ -10,30 +10,29 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="24dp">
+        android:padding="@dimen/space_xl">
 
         <TextView
             android:id="@+id/text_forum_compose_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/forum_compose_discussion_title"
-            android:textSize="20sp"
+            android:textAppearance="?attr/textAppearanceTitleLarge"
             android:textStyle="bold" />
 
         <TextView
             android:id="@+id/text_forum_compose_context"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textColor="?android:attr/textColorSecondary"
-            android:textSize="12sp"
+            android:layout_marginTop="@dimen/space_xs"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
             android:visibility="gone" />
 
         <EditText
             android:id="@+id/input_forum_compose_title"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:hint="@string/forum_compose_title_hint"
             android:imeOptions="actionNext"
             android:inputType="textCapSentences"
@@ -43,9 +42,9 @@
             android:id="@+id/text_forum_compose_primary_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:text="@string/forum_compose_primary_tags"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
         <HorizontalScrollView
@@ -60,7 +59,7 @@
                 android:id="@+id/group_forum_compose_primary_tags"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingHorizontal="@dimen/space_s"
                 app:selectionRequired="false"
                 app:singleLine="true"
                 app:singleSelection="true" />
@@ -70,9 +69,9 @@
             android:id="@+id/text_forum_compose_secondary_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:text="@string/forum_compose_secondary_tags"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
         <HorizontalScrollView
@@ -85,7 +84,7 @@
                 android:id="@+id/group_forum_compose_secondary_tags"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:chipSpacingHorizontal="8dp"
+                app:chipSpacingHorizontal="@dimen/space_s"
                 app:singleLine="true" />
         </HorizontalScrollView>
 
@@ -102,33 +101,126 @@
             android:id="@+id/text_forum_compose_content_label"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:text="@string/forum_compose_content_label"
-            android:textSize="13sp"
+            android:textAppearance="@style/TextAppearance.Spark.Label"
             android:textStyle="bold" />
 
-        <EditText
-            android:id="@+id/input_forum_compose_content"
+        <!-- Markdown editor: a quiet outlined card with the formatting
+             toolbar on top, so the casual post and the edited post look the
+             same and the controls never cover the text. -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.Material3.CardView.Outlined"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="top|start"
-            android:hint="@string/forum_compose_content_hint"
-            android:inputType="textCapSentences|textMultiLine"
-            android:minLines="5"
-            android:scrollbars="vertical" />
+            android:layout_marginTop="@dimen/space_xs"
+            app:cardCornerRadius="@dimen/editor_corner_radius"
+            app:cardElevation="0dp"
+            app:strokeColor="?attr/colorOutlineVariant"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/colorSurfaceContainerLow"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="@dimen/space_xs"
+                        android:paddingEnd="@dimen/space_xs"
+                        android:paddingTop="@dimen/space_xs"
+                        android:paddingBottom="@dimen/space_xs">
+
+                        <Button
+                            android:id="@+id/button_forum_md_bold"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_bold"
+                            android:text="@string/forum_md_glyph_bold"
+                            android:textStyle="bold" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_italic"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_italic"
+                            android:text="@string/forum_md_glyph_italic"
+                            android:textStyle="italic" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_heading"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_heading"
+                            android:text="@string/forum_md_glyph_heading" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_bullet"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_bullet"
+                            android:text="@string/forum_md_glyph_bullet" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_numbered"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_numbered"
+                            android:text="@string/forum_md_glyph_numbered" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_quote"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_quote"
+                            android:text="@string/forum_md_glyph_quote" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_code"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_code"
+                            android:text="@string/forum_md_glyph_code" />
+
+                        <Button
+                            android:id="@+id/button_forum_md_link"
+                            style="@style/Widget.Spark.EditorTool"
+                            android:contentDescription="@string/forum_md_link"
+                            android:text="@string/forum_md_link" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+
+                <EditText
+                    android:id="@+id/input_forum_compose_content"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:gravity="top|start"
+                    android:hint="@string/forum_compose_content_hint"
+                    android:inputType="textCapSentences|textMultiLine"
+                    android:minLines="5"
+                    android:padding="@dimen/space_m"
+                    android:scrollbars="vertical"
+                    android:textAppearance="@style/TextAppearance.Spark.Body"
+                    android:textColor="?attr/colorOnSurface" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
 
         <TextView
             android:id="@+id/text_forum_compose_error"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:textSize="13sp"
+            android:layout_marginTop="@dimen/space_s"
+            android:textAppearance="@style/TextAppearance.Spark.Meta"
+            android:textColor="?attr/colorError"
             android:visibility="gone" />
 
         <ProgressBar
             android:id="@+id/progress_forum_compose"
-            android:layout_width="32dp"
-            android:layout_height="32dp"
+            android:layout_width="@dimen/icon_l"
+            android:layout_height="@dimen/icon_l"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="10dp"
             android:visibility="gone" />
@@ -136,7 +228,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_marginTop="@dimen/space_m"
             android:gravity="end"
             android:orientation="horizontal">
 
@@ -151,7 +243,7 @@
                 android:id="@+id/button_forum_compose_send"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="@dimen/space_s"
                 android:text="@string/forum_compose_send" />
         </LinearLayout>
 

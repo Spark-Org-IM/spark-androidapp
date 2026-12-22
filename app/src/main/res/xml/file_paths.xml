@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shareable files: only the log export directory is exposed. -->
+<paths>
+    <cache-path
+        name="log_exports"
+        path="exports/" />
+</paths>

@@ -5,8 +5,8 @@
     android:layout_height="wrap_content"
     android:ellipsize="end"
     android:maxLines="1"
-    android:paddingStart="16dp"
-    android:paddingTop="14dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="14dp"
+    android:minHeight="@dimen/touch_target"
+    android:gravity="center_vertical"
+    android:paddingStart="@dimen/space_l"
+    android:paddingEnd="@dimen/space_l"
     android:textAppearance="?attr/textAppearanceBodyLarge" />

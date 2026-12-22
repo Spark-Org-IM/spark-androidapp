@@ -1,54 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One search result row: kind badge, title, snippet. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<!-- One search result as a card: kind badge, title, subtitle and snippet. -->
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/Widget.Spark.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground"
-    android:orientation="vertical"
-    android:paddingStart="16dp"
-    android:paddingTop="12dp"
-    android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
+    android:clickable="true"
+    android:focusable="true">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:padding="@dimen/space_l">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/text_search_kind"
+                style="@style/TextAppearance.Spark.Label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_badge_neutral"
+                android:paddingStart="@dimen/space_s"
+                android:paddingTop="1dp"
+                android:paddingEnd="@dimen/space_s"
+                android:paddingBottom="1dp"
+                android:textColor="?attr/colorOnSecondaryContainer"
+                tools:text="NEWS" />
+
+            <TextView
+                android:id="@+id/text_search_title"
+                style="@style/TextAppearance.Spark.CardTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="@dimen/space_s"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="2"
+                tools:text="Spark ORG domain rollback" />
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/text_search_kind"
-            android:layout_width="wrap_content"
+            android:id="@+id/text_search_subtitle"
+            style="@style/TextAppearance.Spark.Meta"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackground"
-            android:paddingStart="6dp"
-            android:paddingTop="2dp"
-            android:paddingEnd="6dp"
-            android:paddingBottom="2dp"
-            android:textSize="11sp" />
+            android:layout_marginTop="2dp"
+            tools:text="2026-09-25" />
 
         <TextView
-            android:id="@+id/text_search_title"
-            android:layout_width="0dp"
+            android:id="@+id/text_search_snippet"
+            style="@style/TextAppearance.Spark.Body"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_weight="1"
-            android:textSize="16sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="@dimen/space_xs"
+            android:ellipsize="end"
+            android:maxLines="3"
+            tools:text="The domain will roll back to the previous provider…" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/text_search_subtitle"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
-        android:textSize="12sp" />
-
-    <TextView
-        android:id="@+id/text_search_snippet"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="3"
-        android:textSize="13sp" />
-</LinearLayout>
+</com.google.android.material.card.MaterialCardView>

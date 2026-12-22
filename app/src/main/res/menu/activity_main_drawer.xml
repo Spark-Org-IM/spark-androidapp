@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Drawer entries, one flat list.
+
+     Ordered by how often they are used: the site pages first, then the
+     forum. Section headers were removed on purpose: they added two rows that
+     needed expanding before the entries were reachable, and the highlight
+     already tells the user where they are. Only the current row is filled;
+     see @color/nav_item_background. -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     tools:showIn="navigation_view">
 
     <group android:checkableBehavior="single">
+
         <item
             android:id="@+id/nav_home"
             android:icon="@drawable/ic_home"
@@ -13,16 +21,25 @@
             android:icon="@drawable/ic_news"
             android:title="@string/menu_news" />
         <item
+            android:id="@+id/nav_search"
+            android:icon="@drawable/ic_search"
+            android:title="@string/menu_search" />
+        <item
             android:id="@+id/nav_contact"
             android:icon="@drawable/ic_contact"
             android:title="@string/menu_contact" />
+        <item
+            android:id="@+id/nav_notices"
+            android:icon="@drawable/ic_notification"
+            android:title="@string/menu_notices" />
+
         <item
             android:id="@+id/nav_forum"
             android:icon="@drawable/ic_forum"
             android:title="@string/menu_forum" />
         <item
-            android:id="@+id/nav_search"
-            android:icon="@drawable/ic_search"
-            android:title="@string/menu_search" />
+            android:id="@+id/nav_forum_messages"
+            android:icon="@drawable/ic_mail"
+            android:title="@string/menu_forum_messages" />
     </group>
 </menu>

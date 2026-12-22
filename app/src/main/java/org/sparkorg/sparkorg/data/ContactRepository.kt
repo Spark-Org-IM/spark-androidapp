@@ -31,6 +31,18 @@ object ContactRepository {
     /** A named link (homepage / extra link) attached to a contact. */
     data class ContactLink(val name: String, val url: String)
 
+    /**
+     * The site account a contact is linked to ("账号为主", 2026-12-03).
+     *
+     * The web card shows this account's avatar and `@handle`; [avatarUrl] may
+     * be a site-relative path, so callers resolve it against the base URL.
+     */
+    data class ContactUser(
+        val name: String,
+        val handle: String,
+        val avatarUrl: String?
+    )
+
     /** Full contact detail as returned by the item endpoint. */
     data class ContactDetail(
         val slug: String,
@@ -44,7 +56,9 @@ object ContactRepository {
         val homepageExtra: List<ContactLink>,
         val social: List<ContactLink>,
         val pgpFingerprint: String,
-        val pgpKey: String
+        val pgpKey: String,
+        /** Linked account, when the site returns one. */
+        val user: ContactUser? = null
     ) {
         /** Primary phone numbers first, then the extra ones. */
         val allTel: List<String> get() = tel + telExtra
@@ -147,8 +161,19 @@ object ContactRepository {
             homepageExtra = json.optJSONArray("homepageExtra").toLinkList(),
             social = json.optJSONArray("social").toLinkList(),
             pgpFingerprint = json.optString("pgpFingerprint"),
-            pgpKey = json.optString("pgpKey")
+            pgpKey = json.optString("pgpKey"),
+            user = parseContactUser(json.optJSONObject("user"))
         )
+    }
+
+    /** Maps the optional `user` object of a contact item. */
+    private fun parseContactUser(json: JSONObject?): ContactUser? {
+        if (json == null) return null
+        val name = json.optString("name")
+        val handle = json.optString("handle")
+        val avatar = json.optString("avatar").takeIf { it.isNotBlank() }
+        if (name.isBlank() && handle.isBlank() && avatar == null) return null
+        return ContactUser(name = name, handle = handle, avatarUrl = avatar)
     }
 
     /** Parses a plain string array, dropping blank entries. */
@@ -174,5 +199,60 @@ object ContactRepository {
             }
         }
         return result
+    }
+
+    /* ── linked-account avatars ─────────────────────────────────────────── */
+
+    /**
+     * Avatars of the site accounts behind contact rows.
+     *
+     * The list endpoint does not carry the `user` object, so rows start with
+     * the letter fallback and this cache fills in the real picture after a
+     * detail request. Only successful results are stored: a contact without a
+     * linked account (or without an avatar) is retried on the next visit
+     * instead of being remembered as "no avatar" forever.
+     */
+    private const val AVATAR_PREFS = "spark_contact_avatars"
+
+    private fun avatarPrefs(context: Context) =
+        context.applicationContext.getSharedPreferences(AVATAR_PREFS, Context.MODE_PRIVATE)
+
+    /** Returns the last known absolute avatar URL for [slug], if cached. */
+    fun cachedAvatar(context: Context, slug: String): String? {
+        if (slug.isBlank()) return null
+        val value = avatarPrefs(context).getString(slug, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        // A custom instance address may have changed since the entry was
+        // stored; an avatar on the previous host would 404, so treat it as
+        // unknown and let the next detail request resolve it again.
+        val base = HomeUrlRepository.getHomeUrl(context).trimEnd('/')
+        return if (value.startsWith(base)) value else null
+    }
+
+    /**
+     * Resolves the linked account's avatar for one contact. Runs off the main
+     * thread.
+     *
+     * A cached item payload is consulted first: the list endpoint carries no
+     * `user`, so this is the only way to learn the avatar, and reusing the
+     * cached copy keeps a warm start from hitting the network once per row.
+     * Only when there is no cached payload (first run, or a cached copy from
+     * before the site started returning `user`) is the item endpoint called.
+     */
+    fun loadContactAvatar(context: Context, slug: String): String? {
+        cachedAvatar(context, slug)?.let { return it }
+        val cached = loadContactDetailCached(context, slug)?.user?.avatarUrl
+        if (!cached.isNullOrBlank()) return rememberAvatar(context, slug, cached)
+        val fresh = loadContactDetail(context, slug)?.user?.avatarUrl
+        if (fresh.isNullOrBlank()) return null
+        return rememberAvatar(context, slug, fresh)
+    }
+
+    /** Resolves a site-relative avatar path and stores it for the list rows. */
+    private fun rememberAvatar(context: Context, slug: String, avatar: String): String {
+        val absolute = SiteApi.toAbsoluteUrl(context, avatar)
+        avatarPrefs(context).edit().putString(slug, absolute).apply()
+        return absolute
     }
 }

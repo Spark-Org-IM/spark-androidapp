@@ -29,11 +29,25 @@ class SparkApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // Bind logging before anything else so process-start failures (push
+        // registration, address sync) reach the exported log as well.
+        AppLog.init(this)
+
         // No-op below Android 12; below that the built-in theme is used.
         ThemeColorManager.install(this)
 
         // The channel must exist before the first notification is posted.
         PushNotifications.ensureChannel(this)
+
+        // UnifiedPush asks every client to register on each start so the
+        // connector and the distributor stay in sync. Without this a reboot
+        // or distributor update can leave a dead endpoint behind even though
+        // push is shown as enabled.
+        try {
+            PushManager.renew(this)
+        } catch (e: Exception) {
+            AppLog.w(TAG, "Push re-registration failed", e)
+        }
 
         // Never blocks startup: the lists are only needed once a screen opens.
         prefetchExecutor.execute {
@@ -58,9 +72,10 @@ class SparkApplication : Application() {
             }
             // Recreate a hook that was lost (reinstall, new endpoint, or a
             // sign-in that happened after push was enabled). No-op when push
-            // is off or an endpoint has not arrived yet.
+            // is off or an endpoint has not arrived yet; transient network
+            // failures are retried with backoff.
             try {
-                PushManager.syncHook(context)
+                PushManager.requestSync(context)
             } catch (e: Exception) {
                 AppLog.w(TAG, "Push hook sync failed", e)
             }

@@ -18,49 +18,54 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingBottom="24dp">
+            android:paddingBottom="@dimen/space_xl">
 
-            <!-- Brand header: logo, name and tagline. -->
+            <!-- Brand header: a compact row on the plain surface. Keeping it
+                 flat leaves the screen to the content instead of a large
+                 colour block. -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingLeft="24dp"
-                android:paddingTop="32dp"
-                android:paddingRight="24dp"
-                android:paddingBottom="24dp">
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="@dimen/screen_margin"
+                android:paddingTop="@dimen/space_l"
+                android:paddingEnd="@dimen/screen_margin"
+                android:paddingBottom="@dimen/space_s">
 
                 <ImageView
                     android:id="@+id/image_home_logo"
-                    android:layout_width="96dp"
-                    android:layout_height="96dp"
-                    android:layout_gravity="center_horizontal"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
                     android:background="@drawable/bg_brand_logo_plate"
                     android:contentDescription="@string/home_logo_desc"
-                    android:padding="12dp"
+                    android:padding="8dp"
                     android:scaleType="fitCenter"
                     android:src="@mipmap/ic_launcher" />
 
-                <TextView
-                    android:id="@+id/text_home_title"
-                    android:layout_width="wrap_content"
+                <LinearLayout
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/home_title"
-                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
-                    android:textStyle="bold" />
+                    android:layout_marginStart="@dimen/space_m"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                <TextView
-                    android:id="@+id/text_home_subtitle"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center"
-                    android:text="@string/home_subtitle"
-                    android:textAlignment="center"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                    <TextView
+                        android:id="@+id/text_home_title"
+                        style="@style/TextAppearance.Spark.ScreenTitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/home_title" />
+
+                    <TextView
+                        android:id="@+id/text_home_subtitle"
+                        style="@style/TextAppearance.Spark.Body"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="@string/home_subtitle" />
+
+                </LinearLayout>
             </LinearLayout>
 
             <!-- Latest news: the home-page picks, in pick order. Clicking one
@@ -68,13 +73,13 @@
                  picks (the API does not fall back to all news). -->
             <TextView
                 android:id="@+id/text_home_news_title"
+                style="@style/TextAppearance.Spark.SectionTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:layout_marginBottom="8dp"
-                android:text="@string/home_section_news"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorPrimary" />
+                android:layout_marginStart="@dimen/screen_margin"
+                android:layout_marginTop="@dimen/space_xl"
+                android:layout_marginBottom="@dimen/space_s"
+                android:text="@string/home_section_news" />
 
             <LinearLayout
                 android:id="@+id/container_home_news"
@@ -84,14 +89,13 @@
 
             <!-- Quick entry cards. Each card opens the matching web page. -->
             <TextView
+                style="@style/TextAppearance.Spark.SectionTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:layout_marginTop="24dp"
-                android:layout_marginBottom="8dp"
-                android:text="@string/home_section_explore"
-                android:textAppearance="?attr/textAppearanceTitleMedium"
-                android:textColor="?attr/colorPrimary" />
+                android:layout_marginStart="@dimen/screen_margin"
+                android:layout_marginTop="@dimen/space_xl"
+                android:layout_marginBottom="@dimen/space_xs"
+                android:text="@string/home_section_explore" />
 
             <LinearLayout
                 android:id="@+id/container_home_cards"
@@ -102,13 +106,15 @@
             <!-- Footer, same line as the website. -->
             <TextView
                 android:id="@+id/text_home_footer"
+                style="@style/TextAppearance.Spark.Meta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
+                android:layout_marginStart="@dimen/screen_margin"
+                android:layout_marginTop="@dimen/space_xl"
+                android:layout_marginEnd="@dimen/screen_margin"
                 android:gravity="center"
                 android:text="@string/home_footer"
-                android:textAlignment="center"
-                android:textAppearance="?attr/textAppearanceBodySmall" />
+                android:textAlignment="center" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </FrameLayout>

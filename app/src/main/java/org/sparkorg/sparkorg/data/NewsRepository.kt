@@ -157,7 +157,23 @@ object NewsRepository {
      * access. Must run off the main thread. Returns null when there is no cache.
      */
     fun loadNewsCached(context: Context): List<NewsSummary>? {
-        val json = ContentCache.load(context, ContentCache.KEY_NEWS_LIST) ?: return null
+        // `loadAny` instead of `load`: dropping the expired file here would
+        // also destroy the stale fallback the caller needs when offline.
+        val entry = ContentCache.loadAny(context, ContentCache.KEY_NEWS_LIST) ?: return null
+        if (!entry.isFresh()) return null
+        return parseNewsList(entry.payload)
+    }
+
+    /**
+     * The cached news list even when its TTL has passed.
+     *
+     * A dead network must not turn yesterday's readable list into an error
+     * page, so the fragment falls back to this after a failed refresh and
+     * marks the content as possibly outdated.
+     */
+    fun loadNewsStale(context: Context): List<NewsSummary>? {
+        val json = ContentCache.loadAny(context, ContentCache.KEY_NEWS_LIST)?.payload
+            ?: return null
         return parseNewsList(json)
     }
 
@@ -227,9 +243,16 @@ object NewsRepository {
     }
 
     /** Returns the cached home-news payload, or null when absent/stale. */
-    fun loadHomeNewsCached(context: Context): HomeNews? {
-        val json = ContentCache.load(context, ContentCache.KEY_HOME_NEWS) ?: return null
+    fun loadHomeNewsStale(context: Context): HomeNews? {
+        val json = ContentCache.loadAny(context, ContentCache.KEY_HOME_NEWS)?.payload
+            ?: return null
         return parseHomeNews(json)
+    }
+
+    fun loadHomeNewsCached(context: Context): HomeNews? {
+        val entry = ContentCache.loadAny(context, ContentCache.KEY_HOME_NEWS) ?: return null
+        if (!entry.isFresh()) return null
+        return parseHomeNews(entry.payload)
     }
 
     /** Parses `/api/v2/home-news.json` (public or editor response). */

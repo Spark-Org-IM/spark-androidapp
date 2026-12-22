@@ -39,6 +39,9 @@ class ContactFragment : Fragment() {
 
     private val adapter = ContactAdapter { slug -> openDetail(slug) }
 
+    /** Slugs already looked up in this view; retries wait for the next visit. */
+    private val requestedAvatars = HashSet<String>()
+
     override fun onCreateView(
         inflater: LayoutInflater,
         container: ViewGroup?,
@@ -72,7 +75,7 @@ class ContactFragment : Fragment() {
         executor.execute {
             val cached = ContactRepository.loadContactsCached(context)
             if (cached != null) {
-                val items = cached.toItems()
+                val items = cached.toItems(context)
                 mainHandler.post {
                     if (_binding == null) return@post
                     // Cache hit: render straight away, no spinner at all.
@@ -92,7 +95,7 @@ class ContactFragment : Fragment() {
             val refreshed = ContactRepository.refreshContacts(context)
             mainHandler.post {
                 if (_binding == null) return@post
-                if (refreshed != null) applyItems(refreshed.toItems())
+                if (refreshed != null) applyItems(refreshed.toItems(context))
                 binding.progressContact.visibility = View.GONE
             }
         }
@@ -108,10 +111,45 @@ class ContactFragment : Fragment() {
     private fun applyItems(items: List<ContactItem>) {
         binding.textContactEmpty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         adapter.submit(items)
+        loadMissingAvatars(items)
     }
 
-    private fun List<ContactRepository.ContactSummary>.toItems(): List<ContactItem> =
-        map { ContactItem(it.slug, it.name, it.title) }
+    /**
+     * Fills in linked-account avatars that are not cached yet.
+     *
+     * Rows render immediately with the letter fallback; each lookup only
+     * updates its own row when it succeeds. [requestedAvatars] keeps a failed
+     * lookup from retrying on every pull-to-refresh, and is cleared with the
+     * view so the next visit tries again.
+     */
+    private fun loadMissingAvatars(items: List<ContactItem>) {
+        val context = requireContext().applicationContext
+        val executor = networkExecutor ?: return
+        val pending = items.filter { it.avatarUrl == null && requestedAvatars.add(it.slug) }
+        if (pending.isEmpty()) return
+        executor.execute {
+            for (item in pending) {
+                val avatar = ContactRepository.loadContactAvatar(context, item.slug) ?: continue
+                mainHandler.post {
+                    if (_binding == null) return@post
+                    adapter.updateAvatar(item.slug, avatar)
+                }
+            }
+        }
+    }
+
+    private fun List<ContactRepository.ContactSummary>.toItems(
+        context: android.content.Context
+    ): List<ContactItem> {
+        return map {
+            ContactItem(
+                slug = it.slug,
+                name = it.name,
+                title = it.title,
+                avatarUrl = ContactRepository.cachedAvatar(context, it.slug)
+            )
+        }
+    }
 
     /** Navigates to the detail screen for the tapped contact. */
     private fun openDetail(slug: String) {
@@ -130,6 +168,7 @@ class ContactFragment : Fragment() {
         mainHandler.removeCallbacksAndMessages(null)
         networkExecutor?.shutdownNow()
         networkExecutor = null
+        requestedAvatars.clear()
         _binding = null
     }
 

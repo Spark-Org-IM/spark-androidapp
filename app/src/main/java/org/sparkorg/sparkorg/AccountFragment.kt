@@ -11,6 +11,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import org.sparkorg.sparkorg.data.AccountProfile
@@ -24,7 +25,13 @@ import org.sparkorg.sparkorg.data.SignInResult
 import org.sparkorg.sparkorg.data.TokenLabelRepository
 import org.sparkorg.sparkorg.data.WebLoginPollResult
 import org.sparkorg.sparkorg.data.WebLoginRequest
+import org.sparkorg.sparkorg.data.push.PushManager
+import org.sparkorg.sparkorg.data.push.PushStore
 import org.sparkorg.sparkorg.databinding.FragmentAccountBinding
+import org.sparkorg.sparkorg.ui.account.ApprovalCenterActivity
+import org.sparkorg.sparkorg.ui.account.ProfileEditActivity
+import org.sparkorg.sparkorg.ui.account.TokenListActivity
+import org.sparkorg.sparkorg.ui.account.TwoFactorActivity
 import java.util.concurrent.Executors
 
 /**
@@ -138,6 +145,18 @@ class AccountFragment : Fragment() {
         binding.buttonAccountTwoFactorSubmit.setOnClickListener { submitTwoFactor(account) }
         binding.buttonAccountTwoFactorCancel.setOnClickListener { cancelTwoFactor() }
         binding.buttonAccountSignOut.setOnClickListener { confirmSignOut(account) }
+        binding.buttonAccountEditProfile.setOnClickListener {
+            startActivity(Intent(requireContext(), ProfileEditActivity::class.java))
+        }
+        binding.buttonAccountTwoFactor.setOnClickListener {
+            startActivity(Intent(requireContext(), TwoFactorActivity::class.java))
+        }
+        binding.buttonAccountTokens.setOnClickListener {
+            startActivity(Intent(requireContext(), TokenListActivity::class.java))
+        }
+        binding.buttonAccountApprovals.setOnClickListener {
+            startActivity(Intent(requireContext(), ApprovalCenterActivity::class.java))
+        }
 
         setupTokenName(account)
         setupForumUi(account)
@@ -154,6 +173,11 @@ class AccountFragment : Fragment() {
         binding.buttonAccountWebLogin.visibility = View.GONE
         binding.textAccountWebLoginHint.visibility = View.GONE
         binding.textAccountWebLoginStatus.visibility = View.GONE
+        // The site's self-service account API does not apply to the forum.
+        binding.buttonAccountEditProfile.visibility = View.GONE
+        binding.buttonAccountTwoFactor.visibility = View.GONE
+        binding.buttonAccountTokens.visibility = View.GONE
+        binding.buttonAccountApprovals.visibility = View.GONE
     }
 
     /**
@@ -348,6 +372,7 @@ class AccountFragment : Fragment() {
             is WebLoginPollResult.SlowDown -> schedulePoll(result.intervalMs)
             is WebLoginPollResult.Approved -> {
                 stopWebLogin(clearPending = false)
+                resyncPushIfEnabled(account)
                 renderState(account)
             }
             WebLoginPollResult.Denied -> {
@@ -450,6 +475,7 @@ class AccountFragment : Fragment() {
                 when (result) {
                     is SignInResult.Success -> {
                         binding.groupAccountForm.visibility = View.GONE
+                        resyncPushIfEnabled(account)
                         renderState(account)
                     }
                     is SignInResult.TwoFactorRequired -> handleTwoFactorRequired(result)
@@ -485,6 +511,20 @@ class AccountFragment : Fragment() {
         } catch (e: Exception) {
             SignInResult.Failure(SignInResult.FailureKind.UNREACHABLE)
         }
+    }
+
+    /**
+     * Re-creates the site hook after a main-site sign-in.
+     *
+     * Push can be enabled before the user logs in; without this the endpoint
+     * is known but no hook exists until the next app start or Settings visit,
+     * and the registration error stays visible in the meantime.
+     */
+    private fun resyncPushIfEnabled(account: Account) {
+        if (account.id != "home") return
+        val context = requireContext().applicationContext
+        if (!PushStore.isEnabled(context)) return
+        PushManager.requestSync(context)
     }
 
     /**
@@ -537,6 +577,7 @@ class AccountFragment : Fragment() {
                     is SignInResult.Success -> {
                         pendingTwoFactorToken = null
                         binding.groupAccountTwoFactor.visibility = View.GONE
+                        resyncPushIfEnabled(account)
                         renderState(account)
                     }
                     is SignInResult.Failure -> {
@@ -573,7 +614,7 @@ class AccountFragment : Fragment() {
     /** Asks before signing out, so a stray tap cannot drop the session. */
     private fun confirmSignOut(account: Account) {
         if (busy) return
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.account_sign_out_confirm_title)
             .setMessage(R.string.account_sign_out_confirm_message)
             .setPositiveButton(R.string.account_sign_out_confirm_yes) { _, _ ->
@@ -682,6 +723,8 @@ class AccountFragment : Fragment() {
             SignInResult.FailureKind.UNREACHABLE -> R.string.account_error_unreachable
             SignInResult.FailureKind.STORAGE_UNAVAILABLE ->
                 R.string.forum_login_storage_failed
+            SignInResult.FailureKind.TOKEN_UNAVAILABLE ->
+                R.string.account_error_token_unavailable
         }
         // Success / pending never reach the error row; keep the mapping total.
         is SignInResult.Success -> R.string.account_error_unreachable
@@ -700,8 +743,11 @@ class AccountFragment : Fragment() {
         } else {
             AccountRepository.isSignedIn(context, account.id)
         }
+        // Signed in: the real user name replaces this placeholder as soon as
+        // the profile (or the forum session) is read. Avoid showing a generic
+        // "Profile"/"Signed in" label in the meantime.
         binding.textAccountState.text = if (signedIn) {
-            getString(R.string.account_profile_title)
+            getString(R.string.account_profile_loading)
         } else {
             getString(R.string.account_name_unknown)
         }
@@ -731,6 +777,7 @@ class AccountFragment : Fragment() {
             // token itself is never shown.
             val name = ForumRepository.displayName(context)
                 .ifBlank { getString(R.string.forum_account_unnamed) }
+            binding.textAccountState.text = name
             binding.textAccountProfile.text =
                 getString(R.string.account_profile_username, name)
             return
@@ -770,6 +817,14 @@ class AccountFragment : Fragment() {
         if (profile.role.isNotBlank()) {
             lines.add(
                 getString(R.string.account_profile_role, roleLabel(profile.role))
+            )
+        }
+        if (profile.groups.isNotEmpty()) {
+            lines.add(
+                getString(
+                    R.string.account_profile_groups,
+                    profile.groups.joinToString(", ")
+                )
             )
         }
         profile.createdAt?.let {

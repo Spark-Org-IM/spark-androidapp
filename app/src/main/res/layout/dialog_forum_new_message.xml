@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Composer for a private discussion with one recipient. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="@dimen/space_xl">
+
+    <TextView
+        android:id="@+id/text_forum_message_recipient"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="@style/TextAppearance.Spark.Label"
+        android:textStyle="bold" />
+
+    <EditText
+        android:id="@+id/input_forum_message_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_m"
+        android:hint="@string/forum_messages_title_hint"
+        android:inputType="textCapSentences"
+        android:maxLines="1" />
+
+    <EditText
+        android:id="@+id/input_forum_message_content"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:gravity="top|start"
+        android:hint="@string/forum_messages_content_hint"
+        android:inputType="textCapSentences|textMultiLine"
+        android:minLines="5"
+        android:scrollbars="vertical" />
+
+    <TextView
+        android:id="@+id/text_forum_message_error"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:textAppearance="@style/TextAppearance.Spark.Meta"
+        android:textColor="?attr/colorError"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/progress_forum_message"
+        android:layout_width="@dimen/icon_l"
+        android:layout_height="@dimen/icon_l"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="@dimen/space_s"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/space_s"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/button_forum_message_cancel"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/forum_cancel" />
+
+        <Button
+            android:id="@+id/button_forum_message_send"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_s"
+            android:text="@string/forum_messages_send" />
+    </LinearLayout>
+
+</LinearLayout>

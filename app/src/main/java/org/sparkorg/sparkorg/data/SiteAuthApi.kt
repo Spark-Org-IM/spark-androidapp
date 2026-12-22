@@ -1,5 +1,6 @@
 package org.sparkorg.sparkorg.data
 
+import android.content.Context
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -32,8 +33,29 @@ internal object SiteAuthApi {
     data class Response(
         val status: Int,
         val body: JSONObject?,
-        val cookie: String?
+        val cookie: String?,
+        /** Raw response text, kept for endpoints that may answer an array. */
+        val raw: String? = null
     )
+
+    /**
+     * How a request authenticates: an old `spark_admin` cookie session or a
+     * v2 personal token (Bearer). Exactly one field is set.
+     */
+    data class Credential(val cookie: String? = null, val bearer: String? = null)
+
+    /** Resolves the stored credential of [accountId] for an authorized call. */
+    fun credential(context: Context, accountId: String = "home"): Credential? {
+        val stored = SessionStore.getToken(context, accountId)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val personal = SiteWebLogin.PersonalToken.decode(stored)
+        return if (personal != null) {
+            Credential(bearer = personal.token)
+        } else {
+            Credential(cookie = stored)
+        }
+    }
 
     fun login(baseUrl: String, username: String, password: String): Response =
         postJson(
@@ -41,6 +63,32 @@ internal object SiteAuthApi {
             JSONObject().apply {
                 put("username", username)
                 put("password", password)
+            },
+            cookie = null
+        )
+
+    /**
+     * Exchanges username + password for a personal token in ONE request.
+     *
+     * This is the server's documented machine-client path
+     * (`POST /api/v2/auth/token`). Unlike login-then-mint it needs no browser
+     * session and no sudo elevation, so it works for accounts that have no
+     * second factor. An account with TOTP enabled is refused with
+     * `403 login_requires_2fa`; callers then fall back to [login] and the
+     * second-factor endpoint.
+     */
+    fun loginForToken(
+        baseUrl: String,
+        username: String,
+        password: String,
+        label: String
+    ): Response =
+        postJson(
+            "$baseUrl/api/v2/auth/token",
+            JSONObject().apply {
+                put("username", username)
+                put("password", password)
+                if (label.isNotBlank()) put("label", label)
             },
             cookie = null
         )
@@ -124,6 +172,170 @@ internal object SiteAuthApi {
             bearer = token
         )
 
+    /* ── self-service account API ─────────────────────────────────────── */
+
+    /** Generic authenticated GET; [path] starts with `/api/v2`. */
+    fun getAuthorized(baseUrl: String, path: String, credential: Credential): Response =
+        getJson(baseUrl.trimEnd('/') + path, credential.cookie, credential.bearer)
+
+    /** Generic authenticated POST; [path] starts with `/api/v2`. */
+    fun postAuthorized(
+        baseUrl: String,
+        path: String,
+        payload: JSONObject,
+        credential: Credential
+    ): Response = postJson(
+        baseUrl.trimEnd('/') + path,
+        payload,
+        cookie = credential.cookie,
+        bearer = credential.bearer
+    )
+
+    /**
+     * Updates the caller's profile. Only non-null fields are sent, so the
+     * display name can change without resending the password and vice versa.
+     *
+     * `visibility` is a JSON OBJECT (`{"searchable":true,"profile":true,
+     * "email":true}`), not a mode string: since server 0.10.1 the API treats the
+     * three keys as independent booleans and rejects a string with
+     * `400 invalid_request`.
+     */
+    fun updateMe(
+        baseUrl: String,
+        credential: Credential,
+        displayName: String? = null,
+        currentPassword: String? = null,
+        newPassword: String? = null,
+        visibility: JSONObject? = null
+    ): Response {
+        val payload = JSONObject()
+        if (displayName != null) payload.put("display_name", displayName)
+        if (currentPassword != null) payload.put("current_password", currentPassword)
+        if (newPassword != null) payload.put("password", newPassword)
+        if (visibility != null) payload.put("visibility", visibility)
+        return postAuthorized(baseUrl, "/api/v2/me", payload, credential)
+    }
+
+    /** Lists the caller's personal tokens. */
+    fun myTokens(baseUrl: String, credential: Credential): Response =
+        getAuthorized(baseUrl, "/api/v2/me/tokens.json", credential)
+
+    /* ── phone approvals (server 0.18.0) ───────────────────────────────── */
+
+    /**
+     * Pending browser requests waiting for this phone: sign-ins and sudo
+     * elevations, newest first. Never carries the consent code (it is shown
+     * on the browser screen and typed here) and never the browser token.
+     */
+    fun approvals(baseUrl: String, credential: Credential): Response =
+        getAuthorized(baseUrl, "/api/v2/me/approvals.json", credential)
+
+    /**
+     * Approves one request with the 2-character consent code from the browser.
+     *
+     * The server only accepts the code via this call; passing it proves the
+     * person holding the phone can see the browser screen, so a stray tap or a
+     * remote attacker cannot approve anything.
+     */
+    fun approve(
+        baseUrl: String,
+        credential: Credential,
+        id: Long,
+        code: String
+    ): Response = postAuthorized(
+        baseUrl,
+        "/api/v2/me/approvals/$id/approve",
+        JSONObject().put("code", code),
+        credential
+    )
+
+    /** Refuses one request; a refusal can only ever subtract authority. */
+    fun deny(baseUrl: String, credential: Credential, id: Long): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/approvals/$id/deny",
+            JSONObject(),
+            credential
+        )
+
+    /** Revokes a personal token by id. */
+    fun revokeToken(baseUrl: String, credential: Credential, tokenId: Long): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/tokens/$tokenId/revoke",
+            JSONObject(),
+            credential
+        )
+
+    /** Starts TOTP enrolment; answers `{secret, otpauthUrl}`. */
+    fun totpStart(baseUrl: String, credential: Credential): Response =
+        postAuthorized(baseUrl, "/api/v2/me/totp/start", JSONObject(), credential)
+
+    /** Confirms TOTP enrolment with a code from the authenticator. */
+    fun totpEnable(baseUrl: String, credential: Credential, code: String): Response =
+        postAuthorized(
+            baseUrl,
+            "/api/v2/me/totp/enable",
+            JSONObject().put("code", code),
+            credential
+        )
+
+    /** Disables TOTP; the server accepts a password and/or a code. */
+    fun totpDisable(
+        baseUrl: String,
+        credential: Credential,
+        password: String?,
+        code: String?
+    ): Response {
+        val payload = JSONObject()
+        if (!password.isNullOrBlank()) payload.put("password", password)
+        if (!code.isNullOrBlank()) payload.put("code", code)
+        return postAuthorized(baseUrl, "/api/v2/me/totp/disable", payload, credential)
+    }
+
+    /** Regenerates recovery codes; the server requires a recent sudo step. */
+    fun recoveryRegenerate(baseUrl: String, credential: Credential): Response =
+        postAuthorized(baseUrl, "/api/v2/me/recovery/regenerate", JSONObject(), credential)
+
+    /**
+     * Confirms ONE sudo factor: either the current password, or a TOTP /
+     * recovery / mailed code (`method` selects the channel; TOTP is the
+     * default when omitted). Answers `{method, points, level, expiresIn}`.
+     */
+    fun sudoVerify(
+        baseUrl: String,
+        credential: Credential,
+        password: String? = null,
+        code: String? = null,
+        method: String? = null
+    ): Response {
+        val payload = JSONObject()
+        if (!password.isNullOrBlank()) payload.put("password", password)
+        if (!code.isNullOrBlank()) {
+            payload.put("code", code)
+            if (!method.isNullOrBlank()) payload.put("method", method)
+        }
+        return postAuthorized(baseUrl, "/api/v2/me/sudo/verify", payload, credential)
+    }
+
+    /**
+     * Reads the sudo state: `required`, `need`, `points`, `methods` and the
+     * per-method hint. Lets a caller ask for the factor the account actually
+     * has instead of guessing (a TOTP account cannot elevate with a password).
+     */
+    fun sudoStatus(baseUrl: String, credential: Credential, need: Int = 1): Response =
+        getAuthorized(baseUrl, "/api/v2/me/sudo.json?need=$need", credential)
+
+    /**
+     * Mails a sudo code to the account's verified security address.
+     *
+     * Answers `{email, method, points, expiresIn}`; the app then verifies it
+     * with [sudoVerify] and `method = "email"`. Worth 2 points, so it is how
+     * an account that also has a verified mailbox reaches `need_policy`.
+     */
+    fun sudoSendCode(baseUrl: String, credential: Credential): Response =
+        postAuthorized(baseUrl, "/api/v2/me/sudo/send-code", JSONObject(), credential)
+
     private fun postJson(
         url: String,
         payload: JSONObject,
@@ -193,7 +405,7 @@ internal object SiteAuthApi {
             // Logout / revoke answer an empty body: success without an object.
             null
         }
-        return Response(status, body, extractCookie(connection.headerFields))
+        return Response(status, body, extractCookie(connection.headerFields), text)
     }
 
     /**

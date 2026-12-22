@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import org.sparkorg.sparkorg.AccountActivity
@@ -199,7 +200,7 @@ class InstanceAddressFragment : Fragment() {
             popBack()
             return
         }
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.instance_unsaved_title)
             .setMessage(R.string.instance_unsaved_message)
             .setPositiveButton(R.string.instance_save_changes) { _, _ -> save(thenExit = true) }
@@ -255,7 +256,7 @@ class InstanceAddressFragment : Fragment() {
         }
         if (mainConflict) diff.add(getString(R.string.instance_conflict_home))
 
-        val builder = AlertDialog.Builder(requireContext())
+        val builder = MaterialAlertDialogBuilder(requireContext())
             .setTitle(
                 if (hasConflict) R.string.instance_conflict_title
                 else R.string.instance_changes_title
@@ -339,6 +340,18 @@ class InstanceAddressFragment : Fragment() {
             return
         }
         binding.inputInstanceSync.error = null
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.instance_sync_confirm_title)
+            .setMessage(R.string.instance_sync_confirm_message)
+            .setNegativeButton(R.string.account_cancel, null)
+            .setPositiveButton(R.string.instance_sync_confirm_ok) { _, _ ->
+                performSync(context, sync)
+            }
+            .show()
+    }
+
+    private fun performSync(context: android.content.Context, sync: String) {
+        if (busy || _binding == null) return
         if (!InstanceConfigRepository.setSyncUrl(context, sync)) {
             binding.inputInstanceSync.error = getString(R.string.instance_error_invalid_url)
             return

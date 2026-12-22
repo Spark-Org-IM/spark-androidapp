@@ -192,6 +192,9 @@ GET /api/v2/{lang}/search.json?q=...&snippet=1
 ```
 
 - 旧缓存里的图片字符串仍兼容。
+- 联系人详情可选带 `user`（`name` / `handle` / `avatar`），对应网页「账号为主」的关联账号：
+  有值时详情页显示圆形头像与 `@用户名`，`avatar` 为相对路径时按实例地址补全；
+  字段缺失（未关联）时界面与旧版完全一致。服务端契约见 `~/Reslove/needch.md`。
 
 ### 3.3 首页置顶（home-news）
 
@@ -444,7 +447,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 ### 7.7 论坛（Flarum）
 
-- 范围：**只读浏览 + 登录发帖**。不包含编辑、删除、点赞、通知、私信、举报、管理操作。
+- 范围：浏览、登录发帖/回复、编辑、删除、点赞、通知、私信、举报与他人资料；管理操作全部在 `spark-manage-aapp`。
 - 入口：侧栏「论坛」→ `nav_forum`；讨论详情 `nav_forum_detail`。
 - 侧栏进入论坛使用干净的 `navigate`（不 restore 旧 back stack），避免发帖后从后台返回时恢复过期状态。
 - 列表：`GET /api/discussions?sort=-lastPostedAt&page[limit]=20&page[offset]=0`；
@@ -474,6 +477,9 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
   - 论坛当前 `maxPrimaryTags=1`、`minPrimaryTags=1`、`maxSecondaryTags=10`；
   - 发帖 UI：主标签单选必选（论坛存在主标签时），其它标签可选多选；
   - 次标签上限未在客户端强制，超限由服务端报错。
+- 他人资料：讨论内点作者头像 / 用户名打开 `ForumUserActivity`，读取
+  `/api/users/{id}` 的 bio、加入时间、最后在线、主题 / 回复数与用户组徽标；
+  可匿名查看，只读，不提供资料编辑或管理动作。
 - 登录态：
   - 公开读取带过期 token 收到 401 → 清 token → 匿名重试一次，浏览不中断；
   - 写操作 401 → 清 token 并提示重新登录；
@@ -491,6 +497,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 - 登录：账户页「论坛」Tab 错误密码提示；正确登录显示已登录；退出只清论坛 token。
 - 论坛页/讨论页点「登录」能直接打开账户页论坛 Tab；返回后自动刷新并按需继续发帖。
 - 发帖：主标签必选且只能一个；其它标签可选；成功后列表/详情刷新。
+- 他人资料：点作者头像/用户名打开资料页；游客可看；返回讨论位置不丢。
 - 权限：锁定主题/无回复权限在打开编辑器前提示；403 显示服务端 detail。
 - 异常：过期 token 浏览自动降级游客；发帖提示重新登录；401/400/网络超时均有可读提示。
 - 构建：CodeOnTheGo `./gradlew :app:assembleDebug` 无 Kotlin 编译错误。
@@ -515,7 +522,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 
 ## 8. 待办 / 已知限制
 
-1. 本轮新闻体系 + 论坛改动尚未在目标机构建；先构建再继续。
+1. 构建统一走 CI（推送 `dev-*` 分支），本机不做编译；产物从 run 的 artifact 取。
 3. Web 端 device token label 仍写死；当前靠 App 二次铸造。
 4. 密码登录若铸令牌失败会回退 Cookie（老服务器/令牌上限）。
 5. `HomeUrlRepository` 仍保留一些未使用的旧方法（`setCustomHomeUrl` 等），可在后续清理。
@@ -525,7 +532,7 @@ Auth::tokenCreate('Spark ORG Android', DeviceCode::scopesOf($fresh), $username, 
 12. 默认主站 `https://sparkorg.dpdns.org` 的 `/api/v2` 仍 404。按已确认决定，暂不改默认值、不做探测回退；等新网站 1.0.0 成为主站后统一切换。当前代码在不可达时优雅降级。
 13. 首页 `picks` 是置顶唯一依据，**不要再用 `active` 过滤置顶**；`picks` 为空也不回退全部新闻。
 14. 新闻 Phase 5 未做：本地“新新闻”标记、服务端 search 兜底、最后更新时间。
-15. 论坛前台只做只读 + 登录发帖：编辑/点赞/通知/私信/举报未做；管理操作位于管理应用。
+15. 论坛前台已含编辑 / 删除 / 点赞 / 通知 / 私信 / 举报与他人资料；管理操作位于管理应用。
 16. 论坛无离线缓存；无 Markdown 预览；次标签上限未在客户端强制。
 17. Flarum 返回的服务端校验文案默认英文，App 不翻译 `errors[0].detail`。
 20. Flarum 的 Pusher / WebSocket push 未接入；当前用下拉刷新手动获取最新内容。接入 push 需要 Pusher 客户端、频道鉴权和后台/前台生命周期处理，单独立项。

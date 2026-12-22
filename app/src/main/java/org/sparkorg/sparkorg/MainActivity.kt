@@ -8,8 +8,8 @@ import android.os.Looper
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextUtils
-import android.view.Menu
 import android.view.View
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.ActionBarDrawerToggle
 import androidx.appcompat.app.AppCompatActivity
@@ -27,9 +27,14 @@ import org.sparkorg.sparkorg.data.AccountRepository
 import org.sparkorg.sparkorg.data.AppLanguageManager
 import org.sparkorg.sparkorg.data.AppLog
 import org.sparkorg.sparkorg.data.AppThemeManager
+import org.sparkorg.sparkorg.data.ForumRepository
 import org.sparkorg.sparkorg.data.HomeUrlRepository
 import org.sparkorg.sparkorg.data.ImageLoader
+import org.sparkorg.sparkorg.data.NoticeApi
+import org.sparkorg.sparkorg.data.ProfileCache
 import org.sparkorg.sparkorg.databinding.ActivityMainBinding
+import org.sparkorg.sparkorg.ui.forum.ForumMessagesActivity
+import org.sparkorg.sparkorg.ui.notices.NoticeCenterActivity
 import org.sparkorg.sparkorg.util.applyEdgeToEdge
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -93,18 +98,31 @@ class MainActivity : AppCompatActivity() {
         setupActionBarWithNavController(navController, appBarConfiguration)
         binding.navView.setupWithNavController(navController)
 
+        // Paint the last known identity before the profile request starts, so
+        // the drawer never shows an empty row after a cold start.
+        showCachedDrawerIdentity()
+
         // The drawer menu carries the graph destinations. The user and
         // settings entries live in the custom bottom row so they stay pinned
         // to the bottom of the drawer.
         binding.navView.setNavigationItemSelectedListener { item ->
-            val handled = if (item.itemId == R.id.nav_forum) {
-                // Open a fresh forum list instead of restoring the state saved
-                // when the user left it (for example after posting a topic and
-                // backgrounding the app).
-                navigateForumFromDrawer()
-                true
-            } else {
-                NavigationUI.onNavDestinationSelected(item, navController) ||
+            val handled = when (item.itemId) {
+                R.id.nav_forum -> {
+                    // Open a fresh forum list instead of restoring the state
+                    // saved when the user left it (for example after posting a
+                    // topic and backgrounding the app).
+                    navigateForumFromDrawer()
+                    true
+                }
+                R.id.nav_notices -> {
+                    startActivity(Intent(this, NoticeCenterActivity::class.java))
+                    true
+                }
+                R.id.nav_forum_messages -> {
+                    openForumScreen(ForumMessagesActivity::class.java)
+                    true
+                }
+                else -> NavigationUI.onNavDestinationSelected(item, navController) ||
                     super.onOptionsItemSelected(item)
             }
             if (handled) {
@@ -143,8 +161,10 @@ class MainActivity : AppCompatActivity() {
         binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
             override fun onDrawerOpened(drawerView: View) {
                 refreshDrawerUser()
+                refreshNoticeBadge()
             }
         })
+        refreshNoticeBadge()
 
         // On non top-level screens the hamburger must turn back into an up
         // arrow, otherwise a detail screen would still offer the drawer icon
@@ -164,6 +184,10 @@ class MainActivity : AppCompatActivity() {
             // floating buttons (for example the forum composer).
             binding.appBarMain.fab.visibility =
                 if (destination.id == R.id.nav_home) View.VISIBLE else View.GONE
+
+            // Keep the drawer highlight on the screen that is actually shown,
+            // for example after returning from a standalone screen.
+            syncDrawerSelection(destination.id)
         }
 
         // The physical back button must walk the back stack instead of closing
@@ -193,24 +217,46 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         )
+
+        openForumDiscussionFrom(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openForumDiscussionFrom(intent)
+    }
+
+    /**
+     * Pushes a discussion detail when another screen (forum notifications or
+     * private messages) asked for one.
+     */
+    private fun openForumDiscussionFrom(intent: Intent?) {
+        val discussionId = intent?.getStringExtra(EXTRA_FORUM_DISCUSSION_ID).orEmpty()
+        if (discussionId.isBlank() || !::navController.isInitialized) return
+        intent?.removeExtra(EXTRA_FORUM_DISCUSSION_ID)
+        navigateForumFromDrawer()
+        navController.navigate(
+            R.id.action_nav_forum_to_nav_forum_detail,
+            Bundle().apply { putString("discussionId", discussionId) }
+        )
     }
 
     override fun onResume() {
         super.onResume()
-        // Coming back from AccountActivity must update the drawer identity.
+        // Coming back from AccountActivity must update the drawer identity,
+        // and the notice badge must reflect any row read in the centre.
         refreshDrawerUser()
+        refreshNoticeBadge()
+        // Standalone screens (notices, settings via the bottom row) do not
+        // emit a destination change, so realign the highlight here as well.
+        navController.currentDestination?.let { syncDrawerSelection(it.id) }
     }
 
     override fun onDestroy() {
         super.onDestroy()
         mainHandler.removeCallbacksAndMessages(null)
         profileExecutor.shutdownNow()
-    }
-
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        // Overlay menu temporarily disabled.
-        // menuInflater.inflate(R.menu.main, menu)
-        return true
     }
 
     override fun onSupportNavigateUp(): Boolean {
@@ -242,22 +288,111 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    /** Opens [url] in the system browser. Shared with the home screen cards. */
+    /**
+     * Opens [url] in the system browser. Shared with the home screen cards.
+     *
+     * A device without a browser (or with the URL handler disabled) used to
+     * crash here; fail with a toast instead.
+     */
     internal fun openUrl(url: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-        startActivity(intent)
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (e: android.content.ActivityNotFoundException) {
+            org.sparkorg.sparkorg.data.AppLog.w("MainActivity", "No browser for $url", e)
+            Toast.makeText(this, R.string.link_open_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /**
+     * Opens a forum account screen. The forum has its own token, so these
+     * entries are only usable after signing in to the forum.
+     */
+    private fun openForumScreen(target: Class<*>) {
+        if (!ForumRepository.isSignedIn(applicationContext)) {
+            Toast.makeText(this, R.string.forum_login_required, Toast.LENGTH_SHORT).show()
+            return
+        }
+        startActivity(Intent(this, target))
+    }
+
+    /**
+     * Shows the unread count next to the drawer's notice entry.
+     *
+     * This Material version has no badge support on [NavigationView], so the
+     * count is appended to the menu title instead of pulling in a new view.
+     */
+    private fun refreshNoticeBadge() {
+        val item = binding.navView.menu.findItem(R.id.nav_notices) ?: return
+        if (!AccountRepository.isSignedIn(applicationContext, "home")) {
+            item.title = getString(R.string.menu_notices)
+            return
+        }
+        profileExecutor.execute {
+            val result = NoticeApi.unread(applicationContext)
+            mainHandler.post {
+                if (isFinishing) return@post
+                val count = when (result) {
+                    is NoticeApi.Result.Ok -> result.value
+                    else -> 0
+                }
+                item.title = if (count > 0) {
+                    getString(R.string.menu_notices_unread, count)
+                } else {
+                    getString(R.string.menu_notices)
+                }
+            }
+        }
+    }
+
+    /** Highlights the drawer entry that matches [destinationId], if any. */
+    private fun syncDrawerSelection(destinationId: Int) {
+        val menu = binding.navView.menu
+        // Detail screens have no drawer entry; keep the section highlight they
+        // were opened from instead of clearing the whole drawer.
+        if (menu.findItem(destinationId) == null) return
+        for (index in 0 until menu.size()) {
+            val item = menu.getItem(index)
+            item.isChecked = item.itemId == destinationId
+        }
+    }
+
+    /**
+     * Paints the cached identity before the profile request finishes.
+     *
+     * A cache miss leaves the default row in place; [refreshDrawerUser] then
+     * fills it from the network as before.
+     */
+    private fun showCachedDrawerIdentity() {
+        val context = applicationContext
+        when {
+            AccountRepository.isSignedIn(context, "home") -> {
+                val cached = ProfileCache.load(context, "home") ?: return
+                bindDrawerName(cached.displayName)
+                val avatar = cached.avatarUrl
+                if (avatar.isNullOrBlank()) {
+                    binding.imageDrawerAvatar.setImageResource(R.drawable.ic_account)
+                } else {
+                    ImageLoader.load(binding.imageDrawerAvatar, avatar, R.drawable.ic_account)
+                }
+            }
+            ForumRepository.isSignedIn(context) ->
+                showDrawerForumName(ForumRepository.displayName(context))
+        }
     }
 
     /**
      * Refreshes the drawer's user row.
      *
-     * Not signed in to the main site: default icon + "用户". Signed in: the
-     * avatar from /api/v2/me.json and the full display name. Only the main
-     * (`home`) account controls this row; the status account does not.
+     * Signed in to the main site: the avatar from /api/v2/me.json and the
+     * full display name. Signed in to the forum only: the forum display name.
+     * Nothing signed in: default icon + "用户".
      */
     private fun refreshDrawerUser() {
         val context = applicationContext
-        if (!AccountRepository.isSignedIn(context, "home")) {
+        val homeSignedIn = AccountRepository.isSignedIn(context, "home")
+        val forumSignedIn = ForumRepository.isSignedIn(context)
+
+        if (!homeSignedIn && !forumSignedIn) {
             // Invalidate any in-flight profile request from before logout.
             profileGeneration++
             showDrawerSignedOut()
@@ -265,17 +400,37 @@ class MainActivity : AppCompatActivity() {
         }
 
         val generation = ++profileGeneration
+        if (!homeSignedIn) {
+            profileExecutor.execute {
+                val name = ForumRepository.displayName(context)
+                mainHandler.post {
+                    if (isFinishing || generation != profileGeneration) return@post
+                    showDrawerForumName(name)
+                }
+            }
+            return
+        }
+
         profileExecutor.execute {
             val profile = AccountRepository.loadProfile(context, "home")
             mainHandler.post {
                 if (isFinishing || generation != profileGeneration) return@post
                 if (profile == null) {
-                    showDrawerSignedOut()
+                    // A failed refresh keeps the cached identity: an offline
+                    // start should still show who is signed in.
+                    if (ProfileCache.load(context, "home") == null) showDrawerSignedOut()
                 } else {
                     showDrawerProfile(profile)
                 }
             }
         }
+    }
+
+    /** Shows the forum identity when only the forum is signed in. */
+    private fun showDrawerForumName(name: String) {
+        val display = name.ifBlank { getString(R.string.drawer_user_default) }
+        bindDrawerName(display)
+        binding.imageDrawerAvatar.setImageResource(R.drawable.ic_account)
     }
 
     /** Resets the user row to its logged-out state. */
@@ -293,15 +448,19 @@ class MainActivity : AppCompatActivity() {
             .ifBlank { profile.username }
             .ifBlank { getString(R.string.drawer_user_default) }
         bindDrawerName(fullName)
+        ProfileCache.save(applicationContext, "home", fullName, profile.avatarUrl)
 
         val avatar = profile.avatarUrl
         if (avatar.isNullOrBlank()) {
             binding.imageDrawerAvatar.setImageResource(R.drawable.ic_account)
         } else {
+            // Show the cached bitmap first, then replace it with the fresh
+            // copy so an avatar changed under the same URL also updates.
             ImageLoader.load(
                 binding.imageDrawerAvatar,
                 avatar,
-                R.drawable.ic_account
+                R.drawable.ic_account,
+                refresh = true
             )
         }
     }
@@ -354,8 +513,11 @@ class MainActivity : AppCompatActivity() {
     private fun visualWidth(text: String): Int =
         text.sumOf { if (it.code >= 0x1100) 2 else 1 }
 
-    private companion object {
+    companion object {
+        /** Extra used by the forum notification/message screens. */
+        const val EXTRA_FORUM_DISCUSSION_ID = "forumDiscussionId"
+
         /** "10 half-width characters" from the design note. */
-        const val DRAWER_NAME_MAX_UNITS = 10
+        private const val DRAWER_NAME_MAX_UNITS = 10
     }
 }
