@@ -55,6 +55,7 @@ GitHub Actions（`.github/workflows/android.yml`）：
 
 - [`dev-docs/account-login.md`](dev-docs/account-login.md)：账户登录与 v2 个人令牌流程。
 - [`dev-docs/unifiedpush.md`](dev-docs/unifiedpush.md)：站内通知推送（UnifiedPush + ntfy）。
+- [`dev-docs/translating.md`](dev-docs/translating.md)：界面翻译规范与 Weblate 组件配置。
 
 ## 仓库
 
